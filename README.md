@@ -62,6 +62,8 @@ How a request notification flows: a loan mutation checks authorisation, writes t
 
 Overdue reminders: n8n calls the signed `GET /n8n/overdue-loans` at 09:00 (`GENERIC_TIMEZONE`, default Asia/Kolkata), sends one Discord message per loan, and posts `reminder-status` back. Convex decides what "today" and "overdue" mean (UTC) and hands n8n a `reminderKey`, so the two sides cannot disagree about which day a reminder belongs to.
 
+All dates are calendar days in UTC, for everyone. A user in the Americas cannot pick "today" late in their evening, and a user in India can still pick "yesterday" early in their morning. Per-neighbourhood timezones are on the production list.
+
 ## Local setup
 
 You need bun, Docker, and free accounts for Clerk, Convex and a Discord server (for a webhook URL). Use bun throughout, not npm.
@@ -146,7 +148,6 @@ Names only; no values are committed. [`.env.example`](./.env.example) and [`n8n/
 | Name | Where it lives | Purpose |
 |---|---|---|
 | `NEXT_PUBLIC_CONVEX_URL` | `.env.local`, Vercel | Convex deployment URL for the browser client. Written by `convex dev`. |
-| `NEXT_PUBLIC_CONVEX_SITE_URL` | `.env.local`, Vercel | Convex HTTP actions URL (`.convex.site`). Listed in `.env.example`; the app code does not read it. n8n gets the same value through its Config node. |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `.env.local`, Vercel | Clerk publishable key. |
 | `CLERK_SECRET_KEY` | `.env.local`, Vercel (server only) | Clerk secret key used by the Next.js middleware. |
 | `CONVEX_DEPLOY_KEY` | Vercel build only | Lets the build deploy Convex functions. |
@@ -175,6 +176,7 @@ Roles are `admin` and `user`. The role is stored in `users.role` in Convex and c
 - **Admin bootstrap.** The first admin comes from the `ADMIN_EMAILS` Convex env var. `users.ensureCurrent` recomputes the role on each sign-in: admin exactly when the token's email is verified and listed. An unverified sign-up with an admin's address gets nothing, removing an address demotes that person at their next visit (with an audit row), and no function or UI path changes roles.
 - **Errors** are `ConvexError<{ code, message }>` with codes `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `INVALID_INPUT`, `CONFLICT` and `LIMIT`.
 - **Next.js layer.** `proxy.ts` runs Clerk middleware and protects `/tools`, `/listings`, `/requests`, `/incoming`, `/loans` and `/admin`. That is a convenience; Convex enforces access independently.
+- **Security headers** (`next.config.ts`): a Content-Security-Policy that allows only the app itself, Clerk's Frontend API and bot protection, and the Convex deployment; `frame-ancestors 'none'` and `X-Frame-Options: DENY` against clickjacking; HSTS, `nosniff`, a strict referrer policy and a Permissions-Policy that turns off camera, microphone and geolocation. The policy is static rather than nonce-based because every page has a prerendered shell, and a prerendered page cannot carry a per-request nonce; that is why `script-src` keeps `'unsafe-inline'`. Next.js's experimental Subresource Integrity is the way to tighten it.
 
 ## Integration security and reliability
 
@@ -214,7 +216,7 @@ bun run lint
 bun run check:n8n
 ```
 
-`bun run test` ran 9 files and 87 tests, all passing, when this README was written. I did not rerun typecheck, lint or `check:n8n` for it. The suites in `tests/`:
+All four pass: `bun run test` runs 9 files and 87 tests, and typecheck, lint and `check:n8n` report no errors. GitHub Actions (`.github/workflows/ci.yml`) runs the same four checks plus `bun run build` on every push and pull request, with no secrets. The suites in `tests/`:
 
 | Suite | Covers |
 |---|---|
@@ -239,7 +241,7 @@ The short list is below; the reasoning is in [`docs/PRODUCTION.md`](./docs/PRODU
 - Claim a reminder before sending it, so a manual re-run after a lost write-back cannot double-send.
 - Deliver to individuals (email or DM) with consent instead of a shared channel.
 - Handle Clerk `user.deleted` to anonymise user rows, and add per-user rate limits.
-- Compute overdue per neighbourhood timezone, stream logs to an observability tool, alert on dead deliveries, missed runs and workflow errors, and add CI.
+- Compute overdue per neighbourhood timezone, stream logs to an observability tool, and alert on dead deliveries, missed runs and workflow errors.
 
 ## More documentation
 
