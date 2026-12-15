@@ -6,7 +6,7 @@ import type {
   conditionValidator,
   loanStatusValidator,
 } from "../schema";
-import { todayUtc } from "./dates";
+import { heldRange, rangesOverlap, todayUtc } from "./dates";
 
 export type Category = Infer<typeof categoryValidator>;
 export type Condition = Infer<typeof conditionValidator>;
@@ -58,6 +58,7 @@ export type LoanView = {
   decidedAt?: number;
   returnedAt?: number;
   cancelledAt?: number;
+  cancelReason?: NonNullable<Doc<"loans">["cancelReason"]>;
   declineReason?: string;
   conflict?: boolean;
   lastActivity: ActivityItem | null;
@@ -92,25 +93,38 @@ export function toPublicPerson(user: Doc<"users"> | null): PublicPerson {
     : { firstName: "Former neighbour", trustedLender: false };
 }
 
-export function isLoanOverdue(loan: Doc<"loans">, today = todayUtc()): boolean {
+// Convex re-runs a query when what it read changes, not when the clock does. Reading the clock
+// document, which a cron touches at UTC midnight, makes every date-dependent query re-run then.
+// The value still comes from the real clock so a late cron can't serve a wrong date.
+export async function currentDay(ctx: QueryCtx): Promise<string> {
+  await ctx.db
+    .query("clock")
+    .withIndex("by_key", (q) => q.eq("key", "day"))
+    .unique();
+  return todayUtc();
+}
+
+export function isLoanOverdue(loan: Doc<"loans">, today: string): boolean {
   return loan.status === "approved" && loan.endDate < today;
 }
 
 export async function upcomingApprovedRanges(
   ctx: QueryCtx,
   toolId: Id<"tools">,
+  today: string,
 ): Promise<DateRange[]> {
   const approved = await ctx.db
     .query("loans")
     .withIndex("by_tool", (q) => q.eq("toolId", toolId).eq("status", "approved"))
     .collect();
-  // Every approved loan matters: future ones block dates, past-due ones keep the tool out.
+  // Every approved loan matters: future ones block dates, past-due ones keep the tool out
+  // through today.
   return approved
-    .map((l) => ({ startDate: l.startDate, endDate: l.endDate }))
+    .map((l) => heldRange(l, today))
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
 }
 
-export function availabilityFrom(ranges: DateRange[], today = todayUtc()): Availability {
+export function availabilityFrom(ranges: DateRange[], today: string): Availability {
   // An approved loan that is past its end date but not returned still means the tool is out.
   if (ranges.some((r) => r.startDate <= today)) return "on_loan";
   if (ranges.some((r) => r.startDate > today)) return "booked";
@@ -121,16 +135,17 @@ export async function toToolCard(
   ctx: QueryCtx,
   tool: Doc<"tools">,
   viewerId: Id<"users">,
+  today: string,
 ): Promise<ToolCard> {
   const owner = await ctx.db.get(tool.ownerId);
-  const ranges = await upcomingApprovedRanges(ctx, tool._id);
+  const ranges = await upcomingApprovedRanges(ctx, tool._id, today);
   return {
     id: tool._id,
     name: tool.name,
     category: tool.category,
     condition: tool.condition,
     description: tool.description,
-    availability: availabilityFrom(ranges),
+    availability: availabilityFrom(ranges, today),
     owner: toPublicPerson(owner),
     isMine: tool.ownerId === viewerId,
   };
@@ -161,21 +176,20 @@ export function toActivityItem(row: Doc<"automationEvents">): ActivityItem {
 export async function hasApprovedOverlap(
   ctx: QueryCtx,
   loan: Doc<"loans">,
+  today: string,
 ): Promise<boolean> {
   const approved = await ctx.db
     .query("loans")
     .withIndex("by_tool", (q) => q.eq("toolId", loan.toolId).eq("status", "approved"))
     .collect();
-  return approved.some(
-    (a) => a._id !== loan._id && a.startDate <= loan.endDate && loan.startDate <= a.endDate,
-  );
+  return approved.some((a) => a._id !== loan._id && rangesOverlap(heldRange(a, today), loan));
 }
 
 export async function toLoanView(
   ctx: QueryCtx,
   loan: Doc<"loans">,
   viewerId: Id<"users">,
-  opts: { asAdmin?: boolean } = {},
+  opts: { today: string; asAdmin?: boolean },
 ): Promise<LoanView> {
   const tool = await ctx.db.get(loan.toolId);
   const myRole =
@@ -187,7 +201,7 @@ export async function toLoanView(
     status: loan.status,
     startDate: loan.startDate,
     endDate: loan.endDate,
-    isOverdue: isLoanOverdue(loan),
+    isOverdue: isLoanOverdue(loan, opts.today),
     myRole: opts.asAdmin && myRole === "admin" ? "admin" : myRole,
     tool: {
       id: loan.toolId,
@@ -202,9 +216,13 @@ export async function toLoanView(
   if (loan.decidedAt !== undefined) view.decidedAt = loan.decidedAt;
   if (loan.returnedAt !== undefined) view.returnedAt = loan.returnedAt;
   if (loan.cancelledAt !== undefined) view.cancelledAt = loan.cancelledAt;
-  if (loan.declineReason !== undefined) view.declineReason = loan.declineReason;
+  if (loan.cancelReason !== undefined) view.cancelReason = loan.cancelReason;
+  // Like the note, the decline reason is between the two parties; admins don't see it.
+  if (loan.declineReason !== undefined && myRole !== "admin") {
+    view.declineReason = loan.declineReason;
+  }
   if (myRole === "owner" && loan.status === "requested") {
-    view.conflict = await hasApprovedOverlap(ctx, loan);
+    view.conflict = await hasApprovedOverlap(ctx, loan, opts.today);
   }
   return view;
 }

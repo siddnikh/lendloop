@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { internalMutation, type MutationCtx } from "./_generated/server";
 import { writeAudit } from "./lib/audit";
 import { requireLoanParty } from "./lib/auth";
 import {
@@ -8,6 +9,8 @@ import {
   MAX_LOAN_DAYS,
   addDays,
   daysBetween,
+  heldRange,
+  isExpiredRequest,
   parseIsoDate,
   rangesOverlap,
   todayUtc,
@@ -15,12 +18,13 @@ import {
 import { appError } from "./lib/errors";
 import { userMutation, userQuery } from "./lib/functions";
 import { cleanText, requireLength } from "./lib/sanitize";
-import { toLoanView, type LoanStatus, type LoanView } from "./lib/views";
+import { currentDay, toLoanView, type LoanStatus, type LoanView } from "./lib/views";
 import { enqueue } from "./outbox";
 import { loanStatusValidator } from "./schema";
 
 export const MAX_OPEN_REQUESTS = 10;
 const LIST_LIMIT = 100;
+const EXPIRE_BATCH = 200;
 
 function conflictForStatus(status: LoanStatus) {
   return appError("CONFLICT", `This request is already ${status}.`);
@@ -30,14 +34,23 @@ async function assertNoApprovedOverlap(
   ctx: MutationCtx,
   toolId: Id<"tools">,
   range: { startDate: string; endDate: string },
+  today: string,
   ignoreLoanId?: Id<"loans">,
 ) {
   const approved = await ctx.db
     .query("loans")
     .withIndex("by_tool", (q) => q.eq("toolId", toolId).eq("status", "approved"))
     .collect();
-  if (approved.some((a) => a._id !== ignoreLoanId && rangesOverlap(a, range))) {
-    throw appError("CONFLICT", "Those dates are already booked.");
+  const clash = approved.find(
+    (a) => a._id !== ignoreLoanId && rangesOverlap(heldRange(a, today), range),
+  );
+  if (clash) {
+    throw appError(
+      "CONFLICT",
+      clash.endDate < today
+        ? "This tool hasn't been returned from its last loan yet. Pick dates from tomorrow on."
+        : "Those dates are already booked.",
+    );
   }
 }
 
@@ -79,14 +92,18 @@ export const request = userMutation({
     const note =
       args.note === undefined ? undefined : requireLength(cleanText(args.note), "Note", 0, 280);
 
-    await assertNoApprovedOverlap(ctx, tool._id, { startDate, endDate });
+    await assertNoApprovedOverlap(ctx, tool._id, { startDate, endDate }, today);
 
-    const open = await ctx.db
-      .query("loans")
-      .withIndex("by_borrower", (q) =>
-        q.eq("borrowerId", ctx.user._id).eq("status", "requested"),
-      )
-      .take(MAX_OPEN_REQUESTS + 1);
+    // Collected, not taken: expired rows must not crowd live ones out of the window. The
+    // daily rollover keeps this small.
+    const open = (
+      await ctx.db
+        .query("loans")
+        .withIndex("by_borrower", (q) =>
+          q.eq("borrowerId", ctx.user._id).eq("status", "requested"),
+        )
+        .collect()
+    ).filter((l) => !isExpiredRequest(l, today));
     if (open.some((l) => l.toolId === tool._id)) {
       throw appError("CONFLICT", "You already have an open request for this tool.");
     }
@@ -126,7 +143,8 @@ export const approve = userMutation({
   handler: async (ctx, { loanId }): Promise<null> => {
     const { loan } = await requireLoanParty(ctx, ctx.user, loanId, ["owner"]);
     if (loan.status !== "requested") throw conflictForStatus(loan.status);
-    if (loan.startDate < todayUtc()) {
+    const today = todayUtc();
+    if (isExpiredRequest(loan, today)) {
       throw appError(
         "CONFLICT",
         "This request has expired. Ask the borrower to send new dates.",
@@ -138,7 +156,7 @@ export const approve = userMutation({
     }
     // Re-checked inside the transaction: serializable mutations mean two racing approvals
     // for overlapping dates cannot both commit.
-    await assertNoApprovedOverlap(ctx, loan.toolId, loan, loan._id);
+    await assertNoApprovedOverlap(ctx, loan.toolId, loan, today, loan._id);
     const now = Date.now();
     await ctx.db.patch(loanId, { status: "approved", decidedAt: now, decidedBy: ctx.user._id });
     await writeAudit(ctx, {
@@ -189,13 +207,21 @@ export const decline = userMutation({
 export const cancel = userMutation({
   args: { loanId: v.id("loans") },
   handler: async (ctx, { loanId }): Promise<null> => {
-    const { loan } = await requireLoanParty(ctx, ctx.user, loanId, ["borrower"]);
+    const { loan, as } = await requireLoanParty(ctx, ctx.user, loanId, ["borrower", "owner"]);
+    if (as === "owner" && loan.status === "requested") {
+      throw appError("FORBIDDEN", "Decline the request instead.");
+    }
     const cancellable =
       loan.status === "requested" ||
       (loan.status === "approved" && loan.startDate > todayUtc());
     if (!cancellable) {
       if (loan.status === "approved") {
-        throw appError("CONFLICT", "This loan has already started. Return the tool instead.");
+        throw appError(
+          "CONFLICT",
+          as === "owner"
+            ? "This loan has already started. Mark it returned when the tool is back."
+            : "This loan has already started. Return the tool instead.",
+        );
       }
       throw conflictForStatus(loan.status);
     }
@@ -203,20 +229,20 @@ export const cancel = userMutation({
       status: "cancelled",
       cancelledAt: Date.now(),
       cancelledBy: ctx.user._id,
-      cancelReason: "borrower",
+      cancelReason: as,
     });
     await writeAudit(ctx, {
       actorId: ctx.user._id,
       action: "loan.cancel",
       targetTable: "loans",
       targetId: loanId,
-      details: { from: loan.status },
+      details: { from: loan.status, by: as },
     });
     await enqueue(ctx, {
       type: "loan.cancelled",
       loan: { ...loan, status: "cancelled" },
       toolName: await toolNameFor(ctx, loan),
-      recipientRole: "owner",
+      recipientRole: as === "owner" ? "borrower" : "owner",
     });
     return null;
   },
@@ -230,7 +256,7 @@ export const markReturned = userMutation({
     if (loan.startDate > todayUtc()) {
       throw appError(
         "CONFLICT",
-        "This loan hasn't started yet. The borrower can cancel it instead.",
+        "This loan hasn't started yet. Cancel the booking instead.",
       );
     }
     await ctx.db.patch(loanId, {
@@ -257,6 +283,7 @@ export const markReturned = userMutation({
 export const listMyRequests = userQuery({
   args: { status: v.optional(loanStatusValidator) },
   handler: async (ctx, { status }): Promise<LoanView[]> => {
+    const today = await currentDay(ctx);
     const loans = await ctx.db
       .query("loans")
       .withIndex("by_borrower", (q) =>
@@ -269,7 +296,7 @@ export const listMyRequests = userQuery({
       loans
         .sort((a, b) => b.requestedAt - a.requestedAt)
         .slice(0, LIST_LIMIT)
-        .map((l) => toLoanView(ctx, l, ctx.user._id)),
+        .map((l) => toLoanView(ctx, l, ctx.user._id, { today })),
     );
   },
 });
@@ -277,6 +304,7 @@ export const listMyRequests = userQuery({
 export const listIncoming = userQuery({
   args: { status: v.optional(loanStatusValidator) },
   handler: async (ctx, { status }): Promise<LoanView[]> => {
+    const today = await currentDay(ctx);
     const loans = await ctx.db
       .query("loans")
       .withIndex("by_owner", (q) =>
@@ -287,7 +315,7 @@ export const listIncoming = userQuery({
       loans
         .sort((a, b) => b.requestedAt - a.requestedAt)
         .slice(0, LIST_LIMIT)
-        .map((l) => toLoanView(ctx, l, ctx.user._id)),
+        .map((l) => toLoanView(ctx, l, ctx.user._id, { today })),
     );
   },
 });
@@ -301,7 +329,62 @@ export const get = userQuery({
     if (!loan || (!isParty && ctx.user.role !== "admin")) {
       throw appError("NOT_FOUND", "That request doesn't exist.");
     }
-    const view = await toLoanView(ctx, loan, ctx.user._id, { asAdmin: !isParty });
+    const view = await toLoanView(ctx, loan, ctx.user._id, {
+      today: await currentDay(ctx),
+      asAdmin: !isParty,
+    });
     return isParty && loan.note ? { ...view, note: loan.note } : view;
+  },
+});
+
+async function expireStaleRequests(ctx: MutationCtx, today: string): Promise<number> {
+  // A request's end date is at most MAX_LOAN_DAYS - 1 after its start, so every expired
+  // request (start before today) ends before today + MAX_LOAN_DAYS - 1.
+  const candidates = await ctx.db
+    .query("loans")
+    .withIndex("by_status_endDate", (q) =>
+      q.eq("status", "requested").lt("endDate", addDays(today, MAX_LOAN_DAYS - 1)),
+    )
+    .collect();
+  const stale = candidates.filter((l) => isExpiredRequest(l, today));
+  const now = Date.now();
+  for (const loan of stale.slice(0, EXPIRE_BATCH)) {
+    await ctx.db.patch(loan._id, {
+      status: "cancelled",
+      cancelledAt: now,
+      cancelReason: "expired",
+    });
+    await writeAudit(ctx, {
+      actorId: null,
+      action: "loan.expire",
+      targetTable: "loans",
+      targetId: loan._id,
+    });
+  }
+  if (stale.length > EXPIRE_BATCH) {
+    await ctx.scheduler.runAfter(0, internal.loans.expireRequests, {});
+  }
+  return Math.min(stale.length, EXPIRE_BATCH);
+}
+
+export const expireRequests = internalMutation({
+  args: {},
+  handler: async (ctx) => ({ expired: await expireStaleRequests(ctx, todayUtc()) }),
+});
+
+// Runs just after UTC midnight: touching the clock document re-runs every date-dependent
+// query (see currentDay), and requests whose start date has passed are closed.
+export const dailyRollover = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const day = todayUtc(now);
+    const clock = await ctx.db
+      .query("clock")
+      .withIndex("by_key", (q) => q.eq("key", "day"))
+      .unique();
+    if (clock) await ctx.db.patch(clock._id, { day, tickedAt: now });
+    else await ctx.db.insert("clock", { key: "day", day, tickedAt: now });
+    return { day, expired: await expireStaleRequests(ctx, day) };
   },
 });

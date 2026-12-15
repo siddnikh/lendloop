@@ -36,7 +36,7 @@ test("plain users get FORBIDDEN on every admin function", async () => {
   );
 });
 
-test("admin removes a listing mid-loan: loan stays approved, pending cancelled, audit written", async () => {
+test("admin removes a listing mid-loan: started loan stays approved, future booking and pending cancelled", async () => {
   const { t, a, b, c, admin, toolId } = await world();
   const approved = await b.client.mutation(api.loans.request, {
     toolId,
@@ -44,6 +44,12 @@ test("admin removes a listing mid-loan: loan stays approved, pending cancelled, 
     endDate: "2026-12-16",
   });
   await a.client.mutation(api.loans.approve, { loanId: approved });
+  const booked = await c.client.mutation(api.loans.request, {
+    toolId,
+    startDate: "2026-12-20",
+    endDate: "2026-12-21",
+  });
+  await a.client.mutation(api.loans.approve, { loanId: booked });
   const pending = await c.client.mutation(api.loans.request, {
     toolId,
     startDate: "2026-12-25",
@@ -53,15 +59,17 @@ test("admin removes a listing mid-loan: loan stays approved, pending cancelled, 
 
   const tool = await t.run((ctx) => ctx.db.get(toolId));
   expect(tool).toMatchObject({ listingStatus: "removed", removalReason: "admin_removed", removalNote: "policy" });
+  // The tool is physically with the borrower, so that loan still has to be returned.
   expect((await t.run((ctx) => ctx.db.get(approved)))?.status).toBe("approved");
-  const p = await t.run((ctx) => ctx.db.get(pending));
-  expect(p).toMatchObject({ status: "cancelled", cancelReason: "listing_removed" });
+  for (const id of [booked, pending]) {
+    const doc = await t.run((ctx) => ctx.db.get(id));
+    expect(doc).toMatchObject({ status: "cancelled", cancelReason: "listing_removed", cancelledBy: admin.id });
+  }
 
   const rows = await t.run((ctx) => ctx.db.query("webhookOutbox").collect());
   const cancelled = rows.filter((r) => r.eventType === "loan.cancelled");
-  expect(cancelled).toHaveLength(1);
-  expect(cancelled[0].loanId).toBe(pending);
-  expect(cancelled[0].payload.recipient.role).toBe("borrower");
+  expect(cancelled.map((r) => r.loanId).sort()).toEqual([booked, pending].sort());
+  expect(cancelled.every((r) => r.payload.recipient.role === "borrower")).toBe(true);
 
   const audit = await admin.client.query(api.admin.auditFor, { targetTable: "tools", targetId: toolId });
   expect(audit.map((r) => r.action)).toContain("tool.admin_remove");

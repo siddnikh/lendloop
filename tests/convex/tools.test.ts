@@ -147,8 +147,15 @@ test("owner cannot remove a tool with an approved loan", async () => {
   const drill = await createTool(alice.client);
   const loan = await loanOn(bob.client, drill, "2026-12-20", "2026-12-21");
   await alice.client.mutation(api.loans.approve, { loanId: loan });
-  await expectAppError(alice.client.mutation(api.tools.remove, { toolId: drill }), "CONFLICT");
+  const booked = await expectAppError(alice.client.mutation(api.tools.remove, { toolId: drill }), "CONFLICT");
+  expect(booked.message).toContain("Cancel the booking");
   expect((await t.run((ctx) => ctx.db.get(drill)))?.listingStatus).toBe("active");
+
+  const saw = await createTool(alice.client, { name: "Saw" });
+  const started = await loanOn(bob.client, saw, TODAY, "2026-12-16");
+  await alice.client.mutation(api.loans.approve, { loanId: started });
+  const out = await expectAppError(alice.client.mutation(api.tools.remove, { toolId: saw }), "CONFLICT");
+  expect(out.message).toBe("This tool is out on loan. Mark it returned first.");
 });
 
 test("removing a tool cancels pending requests and notifies borrowers", async () => {

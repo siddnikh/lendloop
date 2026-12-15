@@ -1,18 +1,9 @@
 /* eslint-disable no-restricted-imports */
-import { env, mutation, query } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
 import { writeAudit } from "./lib/audit";
-import { findUser, requireIdentity } from "./lib/auth";
+import { findStoredUser, findUser, requireIdentity, roleForIdentity } from "./lib/auth";
 import { cleanSingleLine } from "./lib/sanitize";
-import { toMe, type Me, type Role } from "./lib/views";
-
-export function adminEmailSet(raw: string | undefined): Set<string> {
-  return new Set(
-    (raw ?? "")
-      .split(",")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean),
-  );
-}
+import { toMe, type Me } from "./lib/views";
 
 export const ensureCurrent = mutation({
   args: {},
@@ -20,14 +11,9 @@ export const ensureCurrent = mutation({
     const identity = await requireIdentity(ctx);
     const now = Date.now();
     const firstName = cleanSingleLine(identity.givenName ?? "").slice(0, 40) || "Neighbour";
-    // Only a verified email may grant admin; the email itself is never stored.
-    const email = identity.email?.toLowerCase();
-    const role: Role =
-      identity.emailVerified === true && email && adminEmailSet(env.ADMIN_EMAILS).has(email)
-        ? "admin"
-        : "user";
+    const role = roleForIdentity(identity);
 
-    const existing = await findUser(ctx);
+    const existing = await findStoredUser(ctx);
     if (!existing) {
       const id = await ctx.db.insert("users", {
         tokenIdentifier: identity.tokenIdentifier,

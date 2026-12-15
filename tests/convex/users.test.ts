@@ -1,6 +1,6 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { api } from "../../convex/_generated/api";
-import { expectAppError, setupTest, signIn, teardownTest } from "./setup";
+import { createTool, expectAppError, setupTest, signIn, teardownTest } from "./setup";
 
 afterEach(teardownTest);
 
@@ -104,4 +104,66 @@ test("the users row stores no email", async () => {
     "trustedLender",
   ]);
   expect(JSON.stringify(doc)).not.toContain("alice@example.com");
+});
+
+describe("admin revocation without ensureCurrent", () => {
+  async function exAdmin(change: "env" | "email") {
+    const { t } = setupTest();
+    const owner = await signIn(t, "Alice");
+    const borrower = await signIn(t, "Bob");
+    const admin = await signIn(t, "Ada", { email: "admin@example.com" });
+    const toolId = await createTool(owner.client);
+    const loanId = await borrower.client.mutation(api.loans.request, {
+      toolId,
+      startDate: "2026-12-20",
+      endDate: "2026-12-21",
+    });
+    let client = admin.client;
+    if (change === "env") {
+      vi.stubEnv("ADMIN_EMAILS", "someone-else@example.com");
+    } else {
+      client = t.withIdentity({
+        tokenIdentifier: "https://test.clerk.accounts.dev|Ada",
+        subject: "Ada",
+        issuer: "https://test.clerk.accounts.dev",
+        givenName: "Ada",
+        email: "ada.personal@example.com",
+        emailVerified: true,
+      });
+    }
+    return { t, client, admin, owner, toolId, loanId };
+  }
+
+  test.each(["env", "email"] as const)("is refused everywhere after a %s change", async (change) => {
+    const { t, client, owner, toolId, loanId } = await exAdmin(change);
+    expect((await t.run((ctx) => ctx.db.query("users").collect())).find((u) => u.firstName === "Ada")?.role).toBe(
+      "admin",
+    );
+    await expectAppError(client.mutation(api.admin.removeTool, { toolId }), "FORBIDDEN");
+    await expectAppError(
+      client.mutation(api.admin.setTrustedLender, { userId: owner.id, trusted: true }),
+      "FORBIDDEN",
+    );
+    await expectAppError(
+      client.query(api.admin.listAllLoans, { paginationOpts: { numItems: 10, cursor: null } }),
+      "FORBIDDEN",
+    );
+    await expectAppError(
+      client.query(api.admin.auditFor, { targetTable: "tools", targetId: toolId }),
+      "FORBIDDEN",
+    );
+    await expectAppError(client.query(api.loans.get, { loanId }), "NOT_FOUND");
+    await expectAppError(client.query(api.activity.forLoan, { loanId }), "NOT_FOUND");
+    expect((await client.query(api.users.me, {}))?.role).toBe("user");
+    expect((await t.run((ctx) => ctx.db.get(toolId)))?.listingStatus).toBe("active");
+  });
+
+  test("an address newly added to ADMIN_EMAILS needs ensureCurrent before it counts", async () => {
+    const { t } = setupTest();
+    const user = await signIn(t, "Zed", { email: "zed@example.com" });
+    vi.stubEnv("ADMIN_EMAILS", "zed@example.com");
+    expect((await user.client.query(api.users.me, {}))?.role).toBe("user");
+    await user.client.mutation(api.users.ensureCurrent, {});
+    expect((await user.client.query(api.users.me, {}))?.role).toBe("admin");
+  });
 });

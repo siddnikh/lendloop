@@ -118,6 +118,37 @@ export function CancelRequestButton({ loan, ...props }: { loan: LoanRef } & Butt
   );
 }
 
+export function CancelBookingButton({ loan, ...props }: { loan: LoanRef } & ButtonProps) {
+  const [open, setOpen] = useState(false);
+  const name = loan.counterpart.firstName;
+  const { run, pending } = useAppMutation(api.loans.cancel, {
+    success: `Booking cancelled. ${name} has been notified.`,
+    failure: "Couldn’t cancel the booking.",
+  });
+  return (
+    <>
+      <ActionButton variant="ghost" {...props} onClick={() => setOpen(true)}>
+        Cancel Booking
+      </ActionButton>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={`Cancel ${name}’s booking?`}
+        description={`${name} will be told you can’t lend ${loan.tool.name} for these dates after all. It can’t be undone.`}
+        confirmLabel="Cancel Booking"
+        pendingLabel="Cancelling…"
+        cancelLabel="Keep Booking"
+        destructive
+        pending={pending}
+        onConfirm={async () => {
+          const result = await run({ loanId: loan.id });
+          if (result !== undefined) setOpen(false);
+        }}
+      />
+    </>
+  );
+}
+
 export function MarkReturnedButton({ loan, ...props }: { loan: LoanRef } & ButtonProps) {
   const [open, setOpen] = useState(false);
   const { run, pending } = useAppMutation(api.loans.markReturned, {

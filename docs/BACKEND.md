@@ -55,7 +55,7 @@ Overdue reminders: n8n's schedule runs daily at 09:00 Asia/Kolkata. It calls `GE
 - **Identity.** Clerk issues the token through its Convex integration (`aud: "convex"`). Convex verifies it against `CLERK_JWT_ISSUER_DOMAIN`. The frontend calls `users.ensureCurrent` once per session. That call upserts the `users` row keyed by `tokenIdentifier`. Queries never create rows.
 - **Role.** The role is stored in `users.role` and recomputed on every `ensureCurrent`. The rule is `admin` exactly when the token has `emailVerified === true` and its email is in `ADMIN_EMAILS`.
   - Only a verified email counts, so an unverified sign-up using an admin's address gets nothing.
-  - Removing an address from `ADMIN_EMAILS` demotes that person at their next visit, and an audit row (`user.role_sync`) is written.
+  - `requireAdmin` and `users.me` also re-check the current token's verified email against `ADMIN_EMAILS` on every call, so removing an address (or changing the email in Clerk) revokes admin on that person's next call even if they never call `ensureCurrent` again. The stored role catches up, with an audit row (`user.role_sync`), at their next `ensureCurrent`.
   - No function changes roles. The email is read from the token for this comparison and never stored.
 - **Enforcement.** Every public function except `tools.listPublic`, `users.me` and `users.ensureCurrent` is built with one of the four builders.
   - The builders load the user from the database, so the role never comes from the client.
@@ -233,7 +233,7 @@ Not run: real Discord, Clerk sign-in, a cloud Convex deployment, and Tailscale F
 - Tests live in `tests/convex/` rather than next to the code, so `convex dev` never bundles them.
 - The missed-run check and retention live in `convex/maintenance.ts`, and `crons.ts` only schedules them.
 - `ConvexClientProvider` and `proxy.ts` belong to the frontend track (task B0 in the plan).
-- An owner cannot delete a tool while an approved booking exists, even a future one. The borrower has to cancel it first.
+- An owner cannot delete a tool while an approved booking exists, even a future one. The owner can cancel a booking that has not started (`loans.cancel`) and then delete the tool.
 
 ## 8. Production changes
 

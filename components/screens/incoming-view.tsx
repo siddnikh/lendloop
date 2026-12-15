@@ -1,7 +1,7 @@
 "use client";
 
 import { LastActivity, LoanRowSkeleton } from "@/components/app/loan-bits";
-import { ApproveButton, DeclineButton, MarkReturnedButton } from "@/components/app/loan-actions";
+import { ApproveButton, CancelBookingButton, DeclineButton, MarkReturnedButton } from "@/components/app/loan-actions";
 import { PageHeader } from "@/components/app/page-header";
 import { RelativeTime } from "@/components/app/relative-time";
 import { Retryable } from "@/components/app/retryable";
@@ -63,7 +63,11 @@ function IncomingRow({ loan }: { loan: LoanView }) {
 
   if (display === "approved") {
     return (
-      <LoanRow loan={loan} counterpartRole="Borrower">
+      <LoanRow
+        loan={loan}
+        counterpartRole="Borrower"
+        actions={<CancelBookingButton loan={loan} variant="outline" className={full} />}
+      >
         <p className="text-sm text-muted-foreground">Starts {formatDay(loan.startDate, true)}</p>
       </LoanRow>
     );

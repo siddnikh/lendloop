@@ -24,7 +24,7 @@ export function DeleteToolDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`Delete ${tool.name}?`}
-      description="Pending requests for it will be cancelled automatically and borrowers notified. Tools that are on loan or have an approved booking can’t be deleted until that loan is over."
+      description="Pending requests for it will be cancelled automatically and borrowers notified. A tool that’s out on loan can’t be deleted until it’s returned, and an upcoming booking has to be cancelled first."
       confirmLabel="Delete Tool"
       pendingLabel="Deleting…"
       destructive
