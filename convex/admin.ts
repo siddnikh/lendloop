@@ -1,0 +1,222 @@
+import { paginationOptsValidator, type PaginationResult } from "convex/server";
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { writeAudit } from "./lib/audit";
+import { appError } from "./lib/errors";
+import { adminMutation, adminQuery } from "./lib/functions";
+import { cleanSingleLine, requireLength } from "./lib/sanitize";
+import { toLoanView, toPublicPerson, type AdminLoanView } from "./lib/views";
+import { loanStatusValidator } from "./schema";
+import { cancelPendingForRemovedTool } from "./tools";
+
+const OUTBOX_STATUSES = ["pending", "delivering", "delivered", "dead"] as const;
+
+export const removeTool = adminMutation({
+  args: { toolId: v.id("tools"), note: v.optional(v.string()) },
+  handler: async (ctx, { toolId, note }): Promise<null> => {
+    const tool = await ctx.db.get(toolId);
+    if (!tool) throw appError("NOT_FOUND", "That listing doesn't exist.");
+    if (tool.listingStatus === "removed") return null;
+    const removalNote =
+      note === undefined ? undefined : requireLength(cleanSingleLine(note), "Note", 0, 200);
+    const now = Date.now();
+    await ctx.db.patch(toolId, {
+      listingStatus: "removed",
+      removedAt: now,
+      removedBy: ctx.user._id,
+      removalReason: "admin_removed",
+      removalNote: removalNote || undefined,
+      updatedAt: now,
+    });
+    await cancelPendingForRemovedTool(ctx, tool, ctx.user._id);
+    await writeAudit(ctx, {
+      actorId: ctx.user._id,
+      action: "tool.admin_remove",
+      targetTable: "tools",
+      targetId: toolId,
+      details: { ownerId: tool.ownerId },
+    });
+    return null;
+  },
+});
+
+export const listAllLoans = adminQuery({
+  args: { status: v.optional(loanStatusValidator), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { status, paginationOpts }): Promise<PaginationResult<AdminLoanView>> => {
+    const page = status
+      ? await ctx.db
+          .query("loans")
+          .withIndex("by_status_endDate", (q) => q.eq("status", status))
+          .order("desc")
+          .paginate(paginationOpts)
+      : await ctx.db.query("loans").order("desc").paginate(paginationOpts);
+    const views = await Promise.all(
+      page.page.map(async (loan): Promise<AdminLoanView> => {
+        const view = await toLoanView(ctx, loan, ctx.user._id, { asAdmin: true });
+        return {
+          ...view,
+          owner: toPublicPerson(await ctx.db.get(loan.ownerId)),
+          borrower: toPublicPerson(await ctx.db.get(loan.borrowerId)),
+        };
+      }),
+    );
+    return { ...page, page: views };
+  },
+});
+
+export const listLenders = adminQuery({
+  args: {},
+  handler: async (ctx) => {
+    const tools = await ctx.db
+      .query("tools")
+      .withIndex("by_status_category", (q) => q.eq("listingStatus", "active"))
+      .collect();
+    const counts = new Map<Id<"users">, number>();
+    for (const t of tools) counts.set(t.ownerId, (counts.get(t.ownerId) ?? 0) + 1);
+    const lenders = await Promise.all(
+      [...counts.entries()].map(async ([ownerId, activeListings]) => {
+        const user = await ctx.db.get(ownerId);
+        if (!user) return null;
+        const completed = await ctx.db
+          .query("loans")
+          .withIndex("by_owner", (q) => q.eq("ownerId", ownerId).eq("status", "returned"))
+          .collect();
+        return {
+          id: user._id,
+          firstName: user.firstName,
+          activeListings,
+          completedLoans: completed.length,
+          trustedLender: user.trustedLender,
+        };
+      }),
+    );
+    return lenders
+      .filter((l): l is NonNullable<typeof l> => l !== null)
+      .sort((a, b) => a.firstName.localeCompare(b.firstName));
+  },
+});
+
+export const setTrustedLender = adminMutation({
+  args: { userId: v.id("users"), trusted: v.boolean() },
+  handler: async (ctx, { userId, trusted }): Promise<null> => {
+    const user = await ctx.db.get(userId);
+    if (!user) throw appError("NOT_FOUND", "That user doesn't exist.");
+    await ctx.db.patch(userId, {
+      trustedLender: trusted,
+      trustedLenderSetBy: ctx.user._id,
+      trustedLenderSetAt: Date.now(),
+    });
+    await writeAudit(ctx, {
+      actorId: ctx.user._id,
+      action: "user.set_trusted",
+      targetTable: "users",
+      targetId: userId,
+      details: { trusted },
+    });
+    return null;
+  },
+});
+
+function outboxSummary(row: Doc<"webhookOutbox">) {
+  return {
+    id: row._id,
+    eventId: row.eventId,
+    eventType: row.eventType,
+    loanId: row.loanId,
+    attempts: row.attempts,
+    lastHttpStatus: row.lastHttpStatus ?? null,
+    lastError: row.lastError ?? null,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export const integrationHealth = adminQuery({
+  args: {},
+  handler: async (ctx) => {
+    const outbox = {} as Record<(typeof OUTBOX_STATUSES)[number], number>;
+    for (const status of OUTBOX_STATUSES) {
+      // Bounded count: the health page only needs to know "many", not an exact huge number.
+      const rows = await ctx.db
+        .query("webhookOutbox")
+        .withIndex("by_status_next", (q) => q.eq("status", status))
+        .take(1000);
+      outbox[status] = rows.length;
+    }
+    const dead = await ctx.db
+      .query("webhookOutbox")
+      .withIndex("by_status_next", (q) => q.eq("status", "dead"))
+      .order("desc")
+      .take(20);
+    const failureKinds = ["delivery_failure", "workflow_error", "missed_run", "reminder", "notification"] as const;
+    const failures: Doc<"automationEvents">[] = [];
+    for (const kind of failureKinds) {
+      failures.push(
+        ...(await ctx.db
+          .query("automationEvents")
+          .withIndex("by_kind_status", (q) => q.eq("kind", kind).eq("status", "failed"))
+          .order("desc")
+          .take(20)),
+      );
+    }
+    const state = await ctx.db
+      .query("integrationState")
+      .withIndex("by_key", (q) => q.eq("key", "singleton"))
+      .unique();
+    return {
+      outbox,
+      dead: dead.map(outboxSummary),
+      failures: failures
+        .sort((a, b) => b.occurredAt - a.occurredAt)
+        .slice(0, 20)
+        .map((f) => ({
+          id: f._id,
+          kind: f.kind,
+          channel: f.channel,
+          loanId: f.loanId ?? null,
+          workflow: f.workflow ?? null,
+          n8nExecutionId: f.n8nExecutionId ?? null,
+          detail: f.detail ?? null,
+          occurredAt: f.occurredAt,
+        })),
+      lastOverdueFetchAt: state?.lastOverdueFetchAt ?? null,
+    };
+  },
+});
+
+export const retryOutbox = adminMutation({
+  args: { outboxId: v.id("webhookOutbox") },
+  handler: async (ctx, { outboxId }): Promise<null> => {
+    const row = await ctx.db.get(outboxId);
+    if (!row) throw appError("NOT_FOUND", "That delivery doesn't exist.");
+    if (row.status !== "dead") throw appError("CONFLICT", "Only failed deliveries can be retried.");
+    const now = Date.now();
+    await ctx.db.patch(outboxId, { status: "pending", attempts: 0, nextAttemptAt: now, updatedAt: now });
+    await ctx.scheduler.runAfter(0, internal.outbox.deliver, { outboxId });
+    await writeAudit(ctx, {
+      actorId: ctx.user._id,
+      action: "outbox.retry",
+      targetTable: "webhookOutbox",
+      targetId: outboxId,
+    });
+    return null;
+  },
+});
+
+export const auditFor = adminQuery({
+  args: { targetTable: v.string(), targetId: v.string() },
+  handler: async (ctx, { targetTable, targetId }) => {
+    const rows = await ctx.db
+      .query("auditLog")
+      .withIndex("by_target", (q) => q.eq("targetTable", targetTable).eq("targetId", targetId))
+      .order("desc")
+      .take(100);
+    return rows.map((r) => ({
+      id: r._id,
+      action: r.action,
+      actorId: r.actorId,
+      details: r.details ?? null,
+      at: r.at,
+    }));
+  },
+});

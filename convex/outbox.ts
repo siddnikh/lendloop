@@ -1,0 +1,239 @@
+import { v, type Infer } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import {
+  env,
+  internalAction,
+  internalMutation,
+  type MutationCtx,
+} from "./_generated/server";
+import { upsertAutomationEvent } from "./lib/automation";
+import { signRequest } from "./lib/hmac";
+import { redact, sanitizeOutbound } from "./lib/sanitize";
+import type { eventTypeValidator, outboxPayloadValidator } from "./schema";
+
+export type OutboxEventType = Infer<typeof eventTypeValidator>;
+export type OutboxPayload = Infer<typeof outboxPayloadValidator>;
+
+export const MAX_ATTEMPTS = 6;
+export const BACKOFF_MS = [30_000, 120_000, 600_000, 1_800_000, 7_200_000];
+export const DELIVERY_TIMEOUT_MS = 10_000;
+export const STUCK_DELIVERING_MS = 5 * 60_000;
+const SWEEP_GRACE_MS = 2 * 60_000;
+const NON_RETRYABLE = new Set([400, 401, 403, 404, 410, 413, 422]);
+
+export function backoffWithJitter(attempt: number): number {
+  const base = BACKOFF_MS[Math.min(attempt - 1, BACKOFF_MS.length - 1)];
+  return Math.round(base * (0.8 + Math.random() * 0.4));
+}
+
+export function appLink(loanId: Id<"loans">): string {
+  return `${(env.APP_URL ?? "").replace(/\/+$/, "")}/loans/${loanId}`;
+}
+
+export async function enqueue(
+  ctx: MutationCtx,
+  event: {
+    type: OutboxEventType;
+    loan: Doc<"loans">;
+    toolName: string;
+    recipientRole: "owner" | "borrower";
+  },
+): Promise<Id<"webhookOutbox">> {
+  const { loan } = event;
+  const recipient = await ctx.db.get(
+    event.recipientRole === "owner" ? loan.ownerId : loan.borrowerId,
+  );
+  const now = Date.now();
+  const eventId = crypto.randomUUID();
+  const payload: OutboxPayload = {
+    v: 1,
+    eventId,
+    type: event.type,
+    occurredAt: new Date(now).toISOString(),
+    loanId: loan._id,
+    recipient: {
+      role: event.recipientRole,
+      firstName: sanitizeOutbound(recipient?.firstName ?? "Neighbour", 40),
+    },
+    tool: { name: sanitizeOutbound(event.toolName, 60) },
+    dates: { start: loan.startDate, end: loan.endDate },
+    link: appLink(loan._id),
+  };
+  const outboxId = await ctx.db.insert("webhookOutbox", {
+    eventId,
+    eventType: event.type,
+    loanId: loan._id,
+    payload,
+    status: "pending",
+    attempts: 0,
+    nextAttemptAt: now,
+    createdAt: now,
+    updatedAt: now,
+  });
+  await ctx.scheduler.runAfter(0, internal.outbox.deliver, { outboxId });
+  return outboxId;
+}
+
+export const claim = internalMutation({
+  args: { outboxId: v.id("webhookOutbox") },
+  handler: async (ctx, { outboxId }) => {
+    const row = await ctx.db.get(outboxId);
+    const now = Date.now();
+    // The nextAttemptAt check stops a stale duplicate job from retrying ahead of the backoff.
+    if (!row || row.status !== "pending" || row.nextAttemptAt > now + 1_000) return null;
+    await ctx.db.patch(outboxId, {
+      status: "delivering",
+      attempts: row.attempts + 1,
+      claimedAt: now,
+      updatedAt: now,
+    });
+    return row.payload;
+  },
+});
+
+export const markDelivered = internalMutation({
+  args: { outboxId: v.id("webhookOutbox"), httpStatus: v.number() },
+  handler: async (ctx, { outboxId, httpStatus }) => {
+    const row = await ctx.db.get(outboxId);
+    if (!row || row.status !== "delivering") return;
+    const now = Date.now();
+    await ctx.db.patch(outboxId, {
+      status: "delivered",
+      lastHttpStatus: httpStatus,
+      lastError: undefined,
+      deliveredAt: now,
+      updatedAt: now,
+    });
+  },
+});
+
+export const markFailed = internalMutation({
+  args: {
+    outboxId: v.id("webhookOutbox"),
+    retryable: v.boolean(),
+    httpStatus: v.optional(v.number()),
+    error: v.string(),
+  },
+  handler: async (ctx, { outboxId, retryable, httpStatus, error }) => {
+    const row = await ctx.db.get(outboxId);
+    if (!row || row.status !== "delivering") return;
+    const now = Date.now();
+    const lastError = redact(error);
+    if (retryable && row.attempts < MAX_ATTEMPTS) {
+      const delay = backoffWithJitter(row.attempts);
+      await ctx.db.patch(outboxId, {
+        status: "pending",
+        nextAttemptAt: now + delay,
+        lastHttpStatus: httpStatus,
+        lastError,
+        updatedAt: now,
+      });
+      await ctx.scheduler.runAfter(delay, internal.outbox.deliver, { outboxId });
+      return;
+    }
+    await ctx.db.patch(outboxId, {
+      status: "dead",
+      lastHttpStatus: httpStatus,
+      lastError,
+      updatedAt: now,
+    });
+    await upsertAutomationEvent(ctx, {
+      idempotencyKey: `outbox-dead:${row.eventId}`,
+      kind: "delivery_failure",
+      status: "failed",
+      channel: "n8n",
+      loanId: row.loanId,
+      eventId: row.eventId,
+      error: `${row.eventType} undeliverable after ${row.attempts} attempt(s): ${lastError}`,
+    });
+    console.warn("outbox.dead", { eventId: row.eventId, attempts: row.attempts, httpStatus });
+  },
+});
+
+export const deliver = internalAction({
+  args: { outboxId: v.id("webhookOutbox") },
+  handler: async (ctx, { outboxId }) => {
+    const payload = await ctx.runMutation(internal.outbox.claim, { outboxId });
+    if (!payload) return;
+
+    const url = env.N8N_REQUEST_WEBHOOK_URL;
+    const secret = env.CONVEX_TO_N8N_HMAC_SECRET;
+    if (!url || !secret) {
+      await ctx.runMutation(internal.outbox.markFailed, {
+        outboxId,
+        retryable: false,
+        error: "Webhook URL or signing secret is not configured.",
+      });
+      return;
+    }
+
+    const body = JSON.stringify(payload);
+    let response: Response;
+    try {
+      const headers = await signRequest({
+        secret,
+        method: "POST",
+        path: new URL(url).pathname,
+        body,
+      });
+      response = await fetch(url, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body,
+        signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
+      });
+    } catch (err) {
+      await ctx.runMutation(internal.outbox.markFailed, {
+        outboxId,
+        retryable: true,
+        error: err instanceof Error ? `${err.name}: ${err.message}` : "Network error",
+      });
+      return;
+    }
+
+    if (response.ok) {
+      await ctx.runMutation(internal.outbox.markDelivered, {
+        outboxId,
+        httpStatus: response.status,
+      });
+      return;
+    }
+    await ctx.runMutation(internal.outbox.markFailed, {
+      outboxId,
+      retryable: !NON_RETRYABLE.has(response.status),
+      httpStatus: response.status,
+      error: `HTTP ${response.status}`,
+    });
+  },
+});
+
+export const sweep = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    let rescheduled = 0;
+    const stuck = await ctx.db
+      .query("webhookOutbox")
+      .withIndex("by_status_next", (q) => q.eq("status", "delivering"))
+      .take(100);
+    for (const row of stuck) {
+      if ((row.claimedAt ?? row.updatedAt) > now - STUCK_DELIVERING_MS) continue;
+      await ctx.db.patch(row._id, { status: "pending", nextAttemptAt: now, updatedAt: now });
+      await ctx.scheduler.runAfter(0, internal.outbox.deliver, { outboxId: row._id });
+      rescheduled++;
+    }
+    const overdue = await ctx.db
+      .query("webhookOutbox")
+      .withIndex("by_status_next", (q) =>
+        q.eq("status", "pending").lt("nextAttemptAt", now - SWEEP_GRACE_MS),
+      )
+      .take(100);
+    for (const row of overdue) {
+      await ctx.db.patch(row._id, { nextAttemptAt: now, updatedAt: now });
+      await ctx.scheduler.runAfter(0, internal.outbox.deliver, { outboxId: row._id });
+      rescheduled++;
+    }
+    return { rescheduled };
+  },
+});

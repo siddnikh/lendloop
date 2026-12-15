@@ -1,0 +1,189 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+export const categoryValidator = v.union(
+  v.literal("power_tools"),
+  v.literal("hand_tools"),
+  v.literal("garden"),
+  v.literal("kitchen"),
+  v.literal("camping"),
+  v.literal("cleaning"),
+  v.literal("other"),
+);
+
+export const conditionValidator = v.union(
+  v.literal("like_new"),
+  v.literal("good"),
+  v.literal("fair"),
+  v.literal("worn"),
+);
+
+export const loanStatusValidator = v.union(
+  v.literal("requested"),
+  v.literal("approved"),
+  v.literal("declined"),
+  v.literal("cancelled"),
+  v.literal("returned"),
+);
+
+export const roleValidator = v.union(v.literal("admin"), v.literal("user"));
+
+export const eventTypeValidator = v.union(
+  v.literal("loan.requested"),
+  v.literal("loan.approved"),
+  v.literal("loan.declined"),
+  v.literal("loan.cancelled"),
+  v.literal("loan.returned"),
+);
+
+export const automationKindValidator = v.union(
+  v.literal("notification"),
+  v.literal("reminder"),
+  v.literal("workflow_error"),
+  v.literal("delivery_failure"),
+  v.literal("missed_run"),
+);
+
+export const automationStatusValidator = v.union(
+  v.literal("sent"),
+  v.literal("failed"),
+);
+
+export const channelValidator = v.union(
+  v.literal("discord"),
+  v.literal("n8n"),
+  v.literal("convex"),
+);
+
+export const outboxPayloadValidator = v.object({
+  v: v.literal(1),
+  eventId: v.string(),
+  type: eventTypeValidator,
+  occurredAt: v.string(),
+  loanId: v.string(),
+  recipient: v.object({
+    role: v.union(v.literal("owner"), v.literal("borrower")),
+    firstName: v.string(),
+  }),
+  tool: v.object({ name: v.string() }),
+  dates: v.object({ start: v.string(), end: v.string() }),
+  link: v.string(),
+});
+
+export default defineSchema({
+  users: defineTable({
+    tokenIdentifier: v.string(),
+    clerkUserId: v.string(),
+    firstName: v.string(),
+    role: roleValidator,
+    trustedLender: v.boolean(),
+    trustedLenderSetBy: v.optional(v.id("users")),
+    trustedLenderSetAt: v.optional(v.number()),
+    createdAt: v.number(),
+    lastSeenAt: v.number(),
+  })
+    .index("by_tokenIdentifier", ["tokenIdentifier"])
+    .index("by_role", ["role"]),
+
+  tools: defineTable({
+    ownerId: v.id("users"),
+    name: v.string(),
+    category: categoryValidator,
+    condition: conditionValidator,
+    description: v.string(),
+    listingStatus: v.union(v.literal("active"), v.literal("removed")),
+    removedAt: v.optional(v.number()),
+    removedBy: v.optional(v.id("users")),
+    removalReason: v.optional(
+      v.union(v.literal("owner_deleted"), v.literal("admin_removed")),
+    ),
+    removalNote: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_owner", ["ownerId", "listingStatus"])
+    .index("by_status_category", ["listingStatus", "category"]),
+
+  loans: defineTable({
+    toolId: v.id("tools"),
+    ownerId: v.id("users"),
+    borrowerId: v.id("users"),
+    startDate: v.string(),
+    endDate: v.string(),
+    note: v.optional(v.string()),
+    status: loanStatusValidator,
+    requestedAt: v.number(),
+    decidedAt: v.optional(v.number()),
+    decidedBy: v.optional(v.id("users")),
+    declineReason: v.optional(v.string()),
+    cancelledAt: v.optional(v.number()),
+    cancelledBy: v.optional(v.id("users")),
+    cancelReason: v.optional(
+      v.union(v.literal("borrower"), v.literal("listing_removed")),
+    ),
+    returnedAt: v.optional(v.number()),
+    returnedBy: v.optional(v.id("users")),
+  })
+    .index("by_borrower", ["borrowerId", "status"])
+    .index("by_owner", ["ownerId", "status"])
+    .index("by_tool", ["toolId", "status"])
+    .index("by_status_endDate", ["status", "endDate"]),
+
+  automationEvents: defineTable({
+    idempotencyKey: v.string(),
+    kind: automationKindValidator,
+    status: automationStatusValidator,
+    channel: channelValidator,
+    loanId: v.optional(v.id("loans")),
+    eventId: v.optional(v.string()),
+    n8nExecutionId: v.optional(v.string()),
+    workflow: v.optional(v.string()),
+    detail: v.optional(v.string()),
+    occurredAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_idempotencyKey", ["idempotencyKey"])
+    .index("by_loan", ["loanId", "occurredAt"])
+    .index("by_kind_status", ["kind", "status", "occurredAt"]),
+
+  webhookOutbox: defineTable({
+    eventId: v.string(),
+    eventType: eventTypeValidator,
+    loanId: v.id("loans"),
+    payload: outboxPayloadValidator,
+    status: v.union(
+      v.literal("pending"),
+      v.literal("delivering"),
+      v.literal("delivered"),
+      v.literal("dead"),
+    ),
+    attempts: v.number(),
+    nextAttemptAt: v.number(),
+    claimedAt: v.optional(v.number()),
+    lastHttpStatus: v.optional(v.number()),
+    lastError: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    deliveredAt: v.optional(v.number()),
+  })
+    .index("by_eventId", ["eventId"])
+    .index("by_status_next", ["status", "nextAttemptAt"]),
+
+  auditLog: defineTable({
+    actorId: v.union(v.id("users"), v.null()),
+    action: v.string(),
+    targetTable: v.string(),
+    targetId: v.string(),
+    details: v.optional(
+      v.record(v.string(), v.union(v.string(), v.number(), v.boolean(), v.null())),
+    ),
+    at: v.number(),
+  })
+    .index("by_target", ["targetTable", "targetId", "at"])
+    .index("by_actor", ["actorId", "at"]),
+
+  integrationState: defineTable({
+    key: v.literal("singleton"),
+    lastOverdueFetchAt: v.optional(v.number()),
+  }).index("by_key", ["key"]),
+});
