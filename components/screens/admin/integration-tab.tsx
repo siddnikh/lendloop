@@ -12,24 +12,65 @@ import { cn } from "@/lib/utils";
 
 const STALE_MS = 26 * 60 * 60 * 1000;
 
-function RetryButton({ outboxId }: { outboxId: IntegrationHealth["dead"][number]["id"] }) {
+type OutboxRow = IntegrationHealth["dead"][number];
+
+function RetryButton({ outboxId, label, pendingLabel }: { outboxId: OutboxRow["id"]; label: string; pendingLabel: string }) {
   const { run, pending } = useAppMutation(api.admin.retryOutbox, {
     success: "Delivery queued again",
-    failure: "Couldn’t retry the delivery.",
+    failure: "Couldn’t queue the delivery again.",
   });
   return (
-    <ActionButton variant="outline" pending={pending} pendingLabel="Retrying…" onClick={() => void run({ outboxId })}>
-      Retry
+    <ActionButton variant="outline" pending={pending} pendingLabel={pendingLabel} onClick={() => void run({ outboxId })}>
+      {label}
     </ActionButton>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function RetryAllButton() {
+  const { run, pending } = useAppMutation(api.admin.retryAllDead, {
+    success: (r) =>
+      r.remaining ? `${r.retried} deliveries queued. Press again for the rest.` : `${r.retried} deliveries queued again`,
+    failure: "Couldn’t retry the failed deliveries.",
+  });
+  return (
+    <ActionButton size="sm" variant="outline" pending={pending} pendingLabel="Retrying…" onClick={() => void run({})}>
+      Retry All Failed
+    </ActionButton>
+  );
+}
+
+function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-lg leading-7 font-semibold">{title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg leading-7 font-semibold">{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
+  );
+}
+
+function OutboxList({ rows, action }: { rows: OutboxRow[]; action: (row: OutboxRow) => React.ReactNode }) {
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">Nothing to review</p>;
+  return (
+    <ul className="space-y-3">
+      {rows.map((row) => (
+        <li key={row.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-card p-4 shadow-sm">
+          <div className="min-w-0 flex-1 basis-60 space-y-1">
+            <p className="text-sm font-medium break-words">{row.eventType}</p>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {row.attempts} attempts · HTTP {row.lastHttpStatus ?? "none"} · <RelativeTime ms={row.updatedAt} />
+            </p>
+            {row.lastError ? <p className="font-mono text-xs break-words text-muted-foreground">{row.lastError}</p> : null}
+            <Link href={`/loans/${row.loanId}`} className="inline-block text-xs text-link hover:underline">
+              View Loan
+            </Link>
+          </div>
+          {action(row)}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -41,16 +82,17 @@ function Health({ health }: { health: IntegrationHealth }) {
     { label: "Pending", value: health.outbox.pending },
     { label: "Delivering", value: health.outbox.delivering },
     { label: "Delivered", value: health.outbox.delivered },
-    { label: "Dead", value: health.outbox.dead },
+    { label: "Unconfirmed", value: health.outbox.unconfirmed, alert: true },
+    { label: "Dead", value: health.outbox.dead, alert: true },
   ];
 
   return (
     <div className="space-y-8">
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {counts.map((c) => (
           <div key={c.label} className="rounded-xl bg-card p-4 shadow-sm">
             <dt className="text-xs text-muted-foreground">{c.label}</dt>
-            <dd className={cn("text-2xl font-semibold tabular-nums", c.label === "Dead" && c.value > 0 && "text-destructive")}>
+            <dd className={cn("text-2xl font-semibold tabular-nums", c.alert && c.value > 0 && "text-destructive")}>
               {c.value}
             </dd>
           </div>
@@ -64,28 +106,21 @@ function Health({ health }: { health: IntegrationHealth }) {
         </span>
       </p>
 
-      <Section title="Dead Deliveries">
-        {health.dead.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing to review</p>
-        ) : (
-          <ul className="space-y-3">
-            {health.dead.map((row) => (
-              <li key={row.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-card p-4 shadow-sm">
-                <div className="min-w-0 flex-1 basis-60 space-y-1">
-                  <p className="text-sm font-medium break-words">{row.eventType}</p>
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    {row.attempts} attempts · HTTP {row.lastHttpStatus ?? "none"} · <RelativeTime ms={row.updatedAt} />
-                  </p>
-                  {row.lastError ? <p className="font-mono text-xs break-words text-muted-foreground">{row.lastError}</p> : null}
-                  <Link href={`/loans/${row.loanId}`} className="inline-block text-xs text-link hover:underline">
-                    View Loan
-                  </Link>
-                </div>
-                <RetryButton outboxId={row.id} />
-              </li>
-            ))}
-          </ul>
-        )}
+      <Section title="Unconfirmed Notifications">
+        <p className="text-sm text-muted-foreground">
+          n8n accepted these but never confirmed the Discord post. Resending may post twice if only the confirmation was lost.
+        </p>
+        <OutboxList
+          rows={health.unconfirmed}
+          action={(row) => <RetryButton outboxId={row.id} label="Resend" pendingLabel="Resending…" />}
+        />
+      </Section>
+
+      <Section title="Dead Deliveries" action={health.dead.length > 0 ? <RetryAllButton /> : null}>
+        <OutboxList
+          rows={health.dead}
+          action={(row) => <RetryButton outboxId={row.id} label="Retry" pendingLabel="Retrying…" />}
+        />
       </Section>
 
       <Section title="Recent Automation Failures">

@@ -4,7 +4,7 @@ Three workflows run the automation side of LendLoop: a webhook that turns loan e
 
 | File | Workflow id | Purpose |
 |---|---|---|
-| `workflows/request-notification.json` | `LendLoopReqNotify1` | `POST /webhook/lendloop/request-events`: verifies the Convex HMAC, replies 202, posts to Discord, records the result in Convex |
+| `workflows/request-notification.json` | `LendLoopReqNotify1` | `POST /webhook/lendloop/request-events`: verifies the Convex HMAC, replies 202, asks Convex whether the event was already sent, posts to Discord, records the result in Convex |
 | `workflows/overdue-reminders.json` | `LendLoopOverdue01` | Daily 09:00 (`GENERIC_TIMEZONE`, Asia/Kolkata): fetches overdue loans from Convex, sends one Discord reminder each, records status |
 | `workflows/error-handler.json` | `LendLoopErrHandler` | Error workflow for the other two: alerts the ops Discord channel and records the failure in Convex |
 
@@ -13,7 +13,7 @@ Three workflows run the automation side of LendLoop: a webhook that turns loan e
 ```
 cd n8n
 cp .env.example .env          # then fill N8N_ENCRYPTION_KEY and N8N_RUNNERS_AUTH_TOKEN with: openssl rand -hex 32
-docker compose up -d          # n8nio/n8n:3.6.4 + n8nio/runners:3.6.4, project name lendloop-n8n
+docker compose up -d          # n8nio/n8n:3.6.4 + n8nio/runners:3.6.4 (pinned by digest), project name lendloop-n8n
 curl http://127.0.0.1:5678/healthz
 ```
 
@@ -25,7 +25,7 @@ The editor is at http://127.0.0.1:5678 (bound to loopback only). Create the owne
 docker compose exec n8n n8n import:workflow --separate --input=/workflows
 ```
 
-Workflows import inactive. `./workflows` is mounted at `/workflows`.
+Workflows import inactive. `./workflows` is mounted read-only at `/workflows`, so nothing inside the container can rewrite the committed JSON.
 
 ## Credentials (create by hand, exact names)
 
@@ -34,7 +34,7 @@ Credentials are never exported or committed. In the n8n UI go to Credentials, cr
 | Credential name | Type | Value | Used by |
 |---|---|---|---|
 | `LendLoop HMAC Convex→n8n` | Crypto, field "Hmac Secret" | Same value as Convex env `CONVEX_TO_N8N_HMAC_SECRET` | Request Notification: node "Expected HMAC" |
-| `LendLoop HMAC n8n→Convex` | Crypto, field "Hmac Secret" | Same value as Convex env `N8N_TO_CONVEX_HMAC_SECRET` | Request Notification: "Sign write-back". Overdue Reminders: "Sign GET", "Sign reminder status". Error Handler: "Sign error event" |
+| `LendLoop HMAC n8n→Convex` | Crypto, field "Hmac Secret" | Same value as Convex env `N8N_TO_CONVEX_HMAC_SECRET` | Request Notification: "Sign check", "Sign write-back". Overdue Reminders: "Sign GET", "Sign reminder status". Error Handler: "Sign error event" |
 | `LendLoop Discord neighbours` | Discord Webhook | Discord channel webhook URL for notifications | Request Notification: "Notify Discord". Overdue Reminders: "Send reminder" |
 | `LendLoop Discord ops` | Discord Webhook | Discord channel webhook URL for alerts (may equal the neighbours URL) | Error Handler: "Alert ops" |
 
@@ -76,10 +76,15 @@ Set `convexSiteUrl` to `http://host.docker.internal:3211` in each Config node. A
 
 ## Export (never decrypted)
 
+The workflows mount is read-only, so export inside the container and copy the files out:
+
 ```
-docker compose exec n8n n8n export:workflow --all --separate --pretty --output=/workflows
+docker compose exec n8n sh -c 'rm -rf /tmp/export && n8n export:workflow --all --separate --pretty --output=/tmp/export'
+docker compose cp n8n:/tmp/export/. workflows/
 bun n8n/scripts/check-no-secrets.ts
 ```
+
+The export names files by workflow id (`LendLoopReqNotify1.json` and so on); rename them over the committed names.
 
 Never pass `--decrypted` and never export credentials. Exports reference credentials by `{id, name}` only. After exporting, check that the Config nodes still hold the placeholder URL and that no `pinData` was saved; the check script fails otherwise.
 
@@ -99,10 +104,18 @@ tailscale funnel status
 
 Then in `n8n/.env` set `N8N_PUBLIC_WEBHOOK_BASE=https://<host>.<tailnet>.ts.net/` and `N8N_EDITOR_BASE_URL=https://<host>.<tailnet>.ts.net:8443/`, run `docker compose up -d`, and deactivate and reactivate the workflows so the webhook registers under the new base. Confirm with `tailscale funnel status` that only `/webhook` is public.
 
+## Container hardening
+
+Both containers run as their images' non-root users (`node`, `runner`) with `no-new-privileges`, every Linux capability dropped, and CPU, memory and process limits (n8n 2 CPUs, 2 GB, 512 processes; runners 1 CPU, 1 GB, 256 processes). The runners wait for n8n's health check before starting. Images are pinned by tag and digest. This configuration was brought up under a separate project name: n8n became healthy, both runners registered, and a Code node executed through the external runner.
+
 ## Operational notes
 
-- The webhook replies 202 as soon as the signature checks out. A bad or stale signature gets `401 {"error":"unauthorized"}` without filling the error channel.
-- Replayed `eventId`s are dropped by a Remove Duplicates node (history kept per node).
-- Error text sent to Discord or Convex passes through a Code node that replaces URLs with `[url]` and long token-like strings with `[redacted]` and cuts to 300 characters.
-- The Discord node in this n8n version has no allowed-mentions option for webhooks; Convex strips `@` from text instead.
+- The webhook replies 202 as soon as the signature checks out. A bad or stale signature gets `401 {"error":"unauthorized"}` without raising an error, so forged requests cannot flood the ops channel. Each one is still saved as an execution; look in the editor's execution list for "Respond 401" runs.
+- After the 202, the workflow asks Convex (`POST /n8n/notification-check`) whether `notify:<eventId>` is already `sent` and posts only if it is not. There is no local Remove Duplicates node: it recorded the event as seen before the Discord post, so a failed post could never be retried. Convex keeps the truth, and an admin can resend an unconfirmed notification from the Integration health tab.
+- If the check itself fails (Convex unreachable), the execution fails, the Error Handler alerts ops, and Convex flags the event as unconfirmed after 15 minutes.
+- Channel messages carry only the recipient's first name, a generic sentence and the sign-in link; see `docs/BACKEND.md` section 4.3 for the reasoning.
+- Every Discord node sets the "Suppress Embeds" flag, so links never unfurl. The Discord node in n8n 3.6.4 drops any `allowed_mentions` field (verified by running the workflow against a mock), so mention safety rests on Convex turning `@`, `<` and `>` into lookalikes and on templates that contain no mentions.
+- In the overdue run, a reminder write-back that fails three times goes to an error output and is counted instead of stopping the loop. The run ends with "x of n reminders failed to send, y could not be recorded in Convex", which triggers the Error Handler.
+- Error text sent to Discord or Convex passes through a Code node that replaces URLs with `[url]` and long token-like strings with `[redacted]` (UUID event ids are kept) and cuts to 300 characters.
+- The "Canonical" node verifies against the fixed path `/webhook/lendloop/request-events`. The editor's `/webhook-test/` URL, or a proxy that adds a path prefix, therefore fails with 401, which Convex treats as terminal.
 - SSRF protection is on, so n8n can only call public hosts (`*.convex.site`, `discord.com`). A local Convex deployment is not reachable.
