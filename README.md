@@ -216,7 +216,7 @@ bun run lint
 bun run check:n8n
 ```
 
-All four pass: `bun run test` runs 9 files and 87 tests, and typecheck, lint and `check:n8n` report no errors. GitHub Actions (`.github/workflows/ci.yml`) runs the same four checks plus `bun run build` on every push and pull request, with no secrets. The suites in `tests/`:
+All four pass: `bun run test` runs 10 files and 92 tests, and typecheck, lint and `check:n8n` report no errors. GitHub Actions (`.github/workflows/ci.yml`) runs the same four checks plus `bun run build` on every push and pull request, with no secrets. The suites in `tests/`:
 
 | Suite | Covers |
 |---|---|
@@ -228,6 +228,7 @@ All four pass: `bun run test` runs 9 files and 87 tests, and typecheck, lint and
 | `http` | 401, 400, 413 and 405 paths; replay inside and outside the window; overdue payload; same-day suppression; idempotent upserts; key and kind binding; redaction |
 | `outbox` | Signed bytes equal stored payload; retries ending delivered; 401 going dead after one attempt; attempt cap; double deliver sends once; admin retry; sweeper recovery; missed-run check; retention |
 | `check-no-secrets` | Committed workflows pass; fixtures containing a Discord URL, credential data, `pinData`, a hex secret or a real `convexSiteUrl` all fail |
+| `security-headers` | The CSP, frame, sniffing, referrer, permissions and HSTS headers; the Clerk host decoded from the publishable key; Convex https and wss origins; no https upgrade against a local http backend |
 | `smoke` | Typed env is filled in tests, an admin and a user can sign in, and the public list returns only name and category |
 
 An end-to-end run was done locally with an anonymous local Convex backend, n8n 3.6.4 in Docker and a mock Discord server (throwaway credentials and an SSRF override, removed afterwards). It covered a request notification, the overdue reminder including same-day suppression, Discord failing with retries and write-back, bad signatures and stale timestamps, and the error handler. It was not run against real Discord, a real Clerk sign-in, a cloud Convex deployment or Tailscale Funnel. Results are in `docs/BACKEND.md` section 7.1.
