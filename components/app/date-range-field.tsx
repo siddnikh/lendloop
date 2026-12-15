@@ -8,7 +8,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { DateRange } from "@/lib/convex-api";
-import { addDaysIso, dateToIso, formatRange, isoToLocalDate, loanDays, plural, todayUtc } from "@/lib/format";
+import { addDaysIso, dateToIso, firstBookableIso, formatRange, isoToLocalDate, loanDays, plural } from "@/lib/format";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +41,8 @@ export function DateRangeField({
 }) {
   const [open, setOpen] = useState(false);
   const desktop = useMediaQuery("(min-width: 768px)", true);
-  const today = todayUtc();
+  // The local date, not UTC: ahead of UTC just after midnight, UTC "today" is the user's yesterday.
+  const today = firstBookableIso();
 
   const disabledDays: Matcher[] = [
     { before: isoToLocalDate(today) },
@@ -58,6 +59,29 @@ export function DateRangeField({
       : value
         ? `${formatRange(value.startDate, value.startDate, true)} · pick an end date`
         : "Pick dates";
+
+  const summary =
+    value?.endDate !== undefined
+      ? label
+      : value
+        ? `From ${formatRange(value.startDate, value.startDate, true)}. Now pick the return day.`
+        : "Pick the day you’d collect it.";
+
+  const footer = (
+    <div className="space-y-2 px-2 pt-1 pb-1">
+      <p aria-live="polite" className="text-sm font-medium tabular-nums">
+        {summary}
+      </p>
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-link" />
+          Today
+        </span>
+        <span>Greyed out: booked or unavailable</span>
+        <span>Up to {MAX_LOAN_DAYS}&nbsp;days</span>
+      </p>
+    </div>
+  );
 
   const calendar = (
     <Calendar
@@ -99,8 +123,9 @@ export function DateRangeField({
     return (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger render={trigger} />
-        <PopoverContent align="start" className="w-auto rounded-xl p-2">
+        <PopoverContent align="start" className="w-auto gap-1 p-2">
           {calendar}
+          {footer}
         </PopoverContent>
       </Popover>
     );
@@ -109,12 +134,13 @@ export function DateRangeField({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger render={trigger} />
-      <SheetContent side="bottom" className="overscroll-contain rounded-t-2xl pb-safe">
+      <SheetContent side="bottom" className="overscroll-contain pb-safe">
         <SheetHeader>
           <SheetTitle>When do you need it?</SheetTitle>
           <SheetDescription>Loans can be up to {MAX_LOAN_DAYS}&nbsp;days. Greyed-out days are already booked.</SheetDescription>
         </SheetHeader>
         <div className="flex justify-center px-2">{calendar}</div>
+        <div className="px-4">{footer}</div>
         <div className="px-4 pb-4">
           <ActionButton size="lg" className="w-full" disabled={!value?.endDate} onClick={() => setOpen(false)}>
             {value?.endDate ? "Use These Dates" : "Pick an End Date"}

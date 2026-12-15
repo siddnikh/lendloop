@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ActionButton, type ActionButtonProps } from "@/components/app/action-button";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, type LoanView } from "@/lib/convex-api";
+import { celebrate } from "@/lib/celebrate";
 import { useAppMutation } from "@/lib/convex-hooks";
 
 type LoanRef = Pick<LoanView, "id" | "counterpart" | "tool">;
@@ -14,6 +15,7 @@ type ButtonProps = Omit<ActionButtonProps, "onClick" | "children" | "pending">;
 const DECLINE_REASON_MAX = 200;
 
 export function ApproveButton({ loan, ...props }: { loan: LoanRef & Pick<LoanView, "conflict"> } & ButtonProps) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const { run, pending } = useAppMutation(api.loans.approve, {
     success: `Approved. ${loan.counterpart.firstName} has been notified.`,
     failure: "Couldn’t approve the request.",
@@ -24,8 +26,15 @@ export function ApproveButton({ loan, ...props }: { loan: LoanRef & Pick<LoanVie
       pending={pending}
       pendingLabel="Approving…"
       disabled={props.disabled || loan.conflict}
-      title={loan.conflict ? "These dates overlap a loan you’ve already approved" : undefined}
-      onClick={() => run({ loanId: loan.id })}
+      title={loan.conflict ? "This clashes with another booking or an overdue loan on this tool." : undefined}
+      ref={buttonRef}
+      onClick={async () => {
+        // Measure before the await: the row may leave this tab as soon as the server confirms.
+        const origin = buttonRef.current;
+        const rect = origin?.getBoundingClientRect();
+        const result = await run({ loanId: loan.id });
+        if (result !== undefined) celebrate("approved", { origin: origin?.isConnected ? origin : null, rect });
+      }}
     >
       Approve
     </ActionButton>
@@ -96,7 +105,7 @@ export function CancelRequestButton({ loan, ...props }: { loan: LoanRef } & Butt
   });
   return (
     <>
-      <ActionButton variant="ghost" {...props} onClick={() => setOpen(true)}>
+      <ActionButton variant="outline" size="sm" {...props} onClick={() => setOpen(true)}>
         Cancel Request
       </ActionButton>
       <ConfirmDialog
@@ -151,13 +160,14 @@ export function CancelBookingButton({ loan, ...props }: { loan: LoanRef } & Butt
 
 export function MarkReturnedButton({ loan, ...props }: { loan: LoanRef } & ButtonProps) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const { run, pending } = useAppMutation(api.loans.markReturned, {
-    success: "Marked returned. Thanks for lending.",
+    success: `Loop closed. Thanks for lending your ${loan.tool.name}.`,
     failure: "Couldn’t mark it returned.",
   });
   return (
     <>
-      <ActionButton {...props} onClick={() => setOpen(true)}>
+      <ActionButton {...props} ref={triggerRef} onClick={() => setOpen(true)}>
         Mark Returned
       </ActionButton>
       <ConfirmDialog
@@ -170,8 +180,11 @@ export function MarkReturnedButton({ loan, ...props }: { loan: LoanRef } & Butto
         cancelLabel="Not Yet"
         pending={pending}
         onConfirm={async () => {
+          const rect = triggerRef.current?.getBoundingClientRect();
           const result = await run({ loanId: loan.id });
-          if (result !== undefined) setOpen(false);
+          if (result === undefined) return;
+          setOpen(false);
+          celebrate("loop-closed", { origin: triggerRef.current, rect });
         }}
       />
     </>

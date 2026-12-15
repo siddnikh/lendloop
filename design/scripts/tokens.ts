@@ -133,5 +133,13 @@ export const pairs: [string, string, number, string][] = [
   ["status-overdue-foreground", "status-overdue", 4.5, "badge"],
   ["status-returned-foreground", "status-returned", 4.5, "badge"],
   ["status-declined-foreground", "status-declined", 4.5, "badge"],
+  ["status-requested-foreground", "status-requested", 4.5, "avatar tone 1 (ochre)"],
+  ["status-available-foreground", "status-available", 4.5, "avatar tone 2 (green)"],
+  ["background", "muted-foreground", 4.5, "avatar tone 3 (warm grey)"],
+  ["warning-foreground", "warning", 4.5, "avatar tone 4 (terracotta)"],
+  ["primary-foreground", "primary", 4.5, "avatar for You (marigold)"],
   ["primary", "background", 1, "yellow on white: decorative only, never text"],
 ];
+
+// NeighbourAvatar backgrounds (lib/avatar.ts). Each pair must be visibly different in both themes.
+export const avatarTones = ["status-requested", "status-available", "muted-foreground", "warning", "primary"];

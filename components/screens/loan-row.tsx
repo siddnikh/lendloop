@@ -1,56 +1,80 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { TrustedBadge } from "@/components/app/trusted-badge";
 import { LoanDates, LoanStatusBadge } from "@/components/app/loan-bits";
-import { CategoryTile } from "@/components/brand/category-icon";
+import { LoanJourney } from "@/components/app/loan-journey";
+import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
+import { CategoryArt } from "@/components/brand/category-art";
+import { ROW_CARD, RowActions, RowLink, TrustedMark } from "@/components/screens/mine/row-bits";
 import type { LoanView } from "@/lib/convex-api";
-import { loanDisplayStatus } from "@/lib/labels";
+import { isActiveLoan, loanDisplayStatus } from "@/lib/labels";
+import { personName } from "@/lib/people";
+import { cn } from "@/lib/utils";
 
 export function sortOverdueFirst(loans: LoanView[]): LoanView[] {
   const rank = (loan: LoanView) => (loanDisplayStatus(loan) === "overdue" ? 0 : 1);
   return [...loans].sort((a, b) => rank(a) - rank(b));
 }
 
+/**
+ * One loan as a card. The tool name is the row's only link and stretches over the card;
+ * `actions` render after it as siblings, so tab order is row link, then each action.
+ * `nextStep` captions the mini journey on active loans, so the dots never stand alone.
+ */
 export function LoanRow({
   loan,
   counterpartRole,
+  nextStep,
+  urgent = false,
   children,
   actions,
+  className,
+  ...rest
 }: {
   loan: LoanView;
-  counterpartRole: string;
+  counterpartRole: "lender" | "borrower";
+  nextStep?: ReactNode;
+  urgent?: boolean;
   children?: ReactNode;
   actions?: ReactNode;
-}) {
+  className?: string;
+} & Pick<React.HTMLAttributes<HTMLLIElement>, "aria-hidden" | "inert">) {
+  const name = personName(loan.counterpart, counterpartRole);
+  const prefix = counterpartRole === "lender" ? "From" : "For";
   return (
-    <li className="flex gap-3 rounded-xl bg-card p-4 shadow-sm sm:p-5">
-      <CategoryTile category={loan.tool.category} />
-      <div className="min-w-0 flex-1 space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 space-y-0.5">
-            <Link
-              href={`/loans/${loan.id}`}
-              className="block truncate text-base leading-6 font-semibold hover:underline"
-            >
+    <li className={cn(ROW_CARD, className)} {...rest}>
+      <div className="flex gap-3 sm:gap-4">
+        <CategoryArt category={loan.tool.category} size="thumb" className="shrink-0" />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <h2 className="text-base leading-6 font-semibold text-pretty">
+            <RowLink href={`/loans/${loan.id}`} className="line-clamp-2 break-words">
               {loan.tool.name}
-            </Link>
-            <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-              <span className="truncate">
-                {counterpartRole}: {loan.counterpart.firstName}
-              </span>
-              {loan.counterpart.trustedLender ? <TrustedBadge compact /> : null}
-            </p>
+            </RowLink>
+          </h2>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <LoanStatusBadge loan={loan} />
+            <LoanDates loan={loan} className="text-sm text-muted-foreground" />
           </div>
-          <LoanStatusBadge loan={loan} />
+          <p className="flex min-w-0 items-center gap-2 pt-0.5 text-sm">
+            <NeighbourAvatar name={loan.counterpart.firstName} size="sm" />
+            <span className="truncate">
+              <span className="text-muted-foreground">{prefix} </span>
+              {name}
+            </span>
+            {loan.counterpart.trustedLender ? <TrustedMark /> : null}
+          </p>
         </div>
-        <p className="text-sm text-muted-foreground">
-          <LoanDates loan={loan} />
-        </p>
-        {children}
-        {actions ? <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">{actions}</div> : null}
       </div>
+      {isActiveLoan(loan) || nextStep ? (
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          {isActiveLoan(loan) ? <LoanJourney loan={loan} size="mini" /> : null}
+          {nextStep ? (
+            <p className={cn("min-w-0 text-pretty", urgent && "font-medium text-status-overdue-foreground")}>{nextStep}</p>
+          ) : null}
+        </div>
+      ) : null}
+      {children ? <div className="mt-3 text-sm text-pretty">{children}</div> : null}
+      {actions ? <RowActions>{actions}</RowActions> : null}
     </li>
   );
 }

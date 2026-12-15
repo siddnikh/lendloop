@@ -30,7 +30,7 @@ export function BrowseView() {
   return (
     <div className="space-y-6">
       <Retryable>
-        <BrowseHeader category={category} />
+        <BrowseHeader />
       </Retryable>
       <div className="space-y-4">
         <SearchField initial={q} onCommit={(value) => setParams({ q: value || null })} />
@@ -61,19 +61,13 @@ export function BrowseView() {
   );
 }
 
-function BrowseHeader({ category }: { category?: Category }) {
+function BrowseHeader() {
   const all = useAppQuery(api.tools.list, {});
   const count = all.status === "success" ? all.data.length : undefined;
   return (
     <PageHeader
       title="Browse Tools"
       description={count === undefined ? " " : `${plural(count, "tool")} from your neighbours`}
-      action={
-        <LinkButton href={category ? `/tools/new?category=${category}` : "/tools/new"} className="hidden md:inline-flex">
-          <Plus aria-hidden="true" />
-          List a Tool
-        </LinkButton>
-      }
     />
   );
 }
@@ -126,8 +120,8 @@ function SearchField({ initial, onCommit }: { initial: string; onCommit: (value:
 function CategoryFilter({ value, onChange }: { value?: Category; onChange: (value?: Category) => void }) {
   const chips: { value?: Category; label: string }[] = [{ label: "All" }, ...CATEGORIES];
   return (
-    <div role="group" aria-label="Filter by category" className="-mx-4 min-w-0 overflow-x-auto px-4 no-scrollbar fade-x md:mx-0 md:px-0 md:[mask-image:none]">
-      <div className="flex w-max gap-2 pr-6 md:flex-wrap md:pr-0">
+    <div role="group" aria-label="Filter by category" className="-mx-4 min-w-0 overflow-x-auto px-4 no-scrollbar max-md:fade-x md:mx-0 md:overflow-visible md:px-0">
+      <div className="flex w-max gap-2 pr-6 md:w-auto md:flex-wrap md:pr-0">
         {chips.map((chip) => {
           const pressed = chip.value === value;
           return (
@@ -212,13 +206,22 @@ function ToolResults({
   }
 
   if (visible.length === 0) {
+    const categoryWord = category ? `${categoryLabel(category).toLowerCase()} ` : "";
+    const title = deferredQuery
+      ? `No matches for “${deferredQuery}”`
+      : `No ${categoryWord}tools ${availableOnly ? "available" : "found"}`;
+    const body = deferredQuery
+      ? "Check the spelling, or try a broader word like ‘drill’."
+      : availableOnly
+        ? "Try another category, or include tools that are on loan right now."
+        : "Nobody has listed one yet. If you own one, you could be the first.";
     return (
       <>
         <ResultsLine text={`No ${noun}s${availableOnly ? " available now" : ""}${deferredQuery ? ` matching “${deferredQuery}”` : ""}`} />
         <EmptyState
           illustration="no-results"
-          title={`No ${category ? categoryLabel(category).toLowerCase() + " " : ""}tools ${availableOnly ? "available" : "found"}`}
-          body="Try another category, or include tools that are on loan right now."
+          title={title}
+          body={body}
           action={
             <>
               {filtersActive ? (
@@ -232,6 +235,14 @@ function ToolResults({
                 </ActionButton>
               ) : null}
             </>
+          }
+          secondaryAction={
+            category || !availableOnly ? (
+              <LinkButton href={category ? `/tools/new?category=${category}` : "/tools/new"} variant="ghost">
+                <Plus aria-hidden="true" />
+                List a Tool
+              </LinkButton>
+            ) : null
           }
         />
       </>

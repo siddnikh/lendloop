@@ -1,7 +1,7 @@
 // Writes design/preview.html: every lockup on light, dark, brand, black and white backgrounds at large
 // and tiny sizes, the icon set, illustrations, status badges and palette swatches with contrast ratios.
 // Run: bun design/scripts/build-preview.ts, then open design/preview.html.
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { oklchToSrgb, toHex } from "./color";
 import { categoryIcons, stateIcons } from "./build-icons";
@@ -27,6 +27,14 @@ const roles: [string, string, string, string][] = [
 const statuses = ["available", "requested", "on-loan", "overdue", "returned", "declined"] as const;
 const badge = (k: (typeof statuses)[number], t: typeof light) =>
   `<span class="badge" style="background:${hex(t[`status-${k}`])};color:${hex(t[`status-${k}-foreground`])}">${icon(stateIcons[k].d, 14)}${stateIcons[k].label}</span>`;
+
+const spotNames = ["power-tools", "hand-tools", "garden", "kitchen", "camping", "cleaning", "other"];
+const spot = (n: string, surface: string, ink: string, accentOpacity: number) =>
+  `<figure style="color:${ink}"><div style="background:${surface};border-radius:16px;padding:8px;width:144px;height:108px;display:flex;align-items:center;justify-content:center">` +
+  readFileSync(join(import.meta.dir, "..", "assets", "illustrations", "category", `${n}.svg`), "utf8")
+    .replace(/<svg /, '<svg style="height:100%;width:auto" ')
+    .replace(/<g fill="#FDCD1D">/, `<g fill="#FDCD1D" opacity="${accentOpacity}">`) +
+  `</div>${n}</figure>`;
 
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -100,7 +108,7 @@ ${roles
 
 <h2>Category and state icons</h2>
 <div class="icons">
-${[...Object.entries(categoryIcons), ...Object.entries(stateIcons)].map(([k, v]) => `<figure><div class="tile">${icon(v.d)}</div>${v.label}</figure>`).join("\n")}
+${[...Object.entries(categoryIcons), ...Object.entries(stateIcons)].map(([, v]) => `<figure><div class="tile">${icon(v.d)}</div>${v.label}</figure>`).join("\n")}
 </div>
 
 <h2>Illustrations (fallbacks for generated art)</h2>
@@ -108,6 +116,14 @@ ${[...Object.entries(categoryIcons), ...Object.entries(stateIcons)].map(([k, v])
 ${["hero-fallback", "empty-tools", "empty-listings", "empty-requests", "empty-incoming", "no-results", "error"].map((n) => `<figure><img src="assets/illustrations/${n}.svg" alt="" width="240" height="180">${n}</figure>`).join("\n")}
 </div>
 <p style="margin-top:12px">On dark surfaces the line work follows currentColor when the SVG is inlined (SVGR); as an &lt;img&gt; it stays black, so inline them in the app.</p>
+
+<h2>Category art (inlined, light and dark)</h2>
+<div class="ills">
+${spotNames.map((n) => spot(n, hex(light.secondary), hex(light.foreground), 1)).join("\n")}
+</div>
+<div class="ills" style="background:${hex(dark.background)};padding:16px;border-radius:20px;margin-top:12px">
+${spotNames.map((n) => spot(n, hex(dark.muted), hex(dark.foreground), 0.9)).join("\n")}
+</div>
 
 <h2>Social card</h2>
 <img src="assets/og-image.png" alt="Open Graph card" width="600" height="315" style="border-radius:12px;box-shadow:0 0 0 1px rgb(0 0 0 / 0.1)">

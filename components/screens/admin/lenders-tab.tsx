@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
+import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { TrustedBadge } from "@/components/app/trusted-badge";
 import { AdminFooterNote, failIfForbidden, RowsSkeleton } from "@/components/screens/admin/common";
@@ -53,12 +54,13 @@ export function LendersTab() {
   return (
     <div>
       {lenders.data.length === 0 ? (
-        <EmptyState title="Nothing to review" body="No one has listed a tool yet." />
+        <EmptyState size="compact" title="Nothing to review" body="No one has listed a tool yet." />
       ) : (
         <ul className="space-y-3">
           {lenders.data.map((lender) => (
-            <li key={lender.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-card p-4 shadow-sm">
+            <li key={lender.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-card p-4 shadow-sm">
               <div className="flex min-w-0 flex-1 basis-40 items-center gap-2">
+                <NeighbourAvatar name={lender.firstName} size="sm" />
                 <span className="truncate text-base font-semibold">{lender.firstName}</span>
                 {lender.trustedLender ? <TrustedBadge compact /> : null}
               </div>

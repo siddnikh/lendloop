@@ -56,7 +56,7 @@ function OutboxList({ rows, action }: { rows: OutboxRow[]; action: (row: OutboxR
   return (
     <ul className="space-y-3">
       {rows.map((row) => (
-        <li key={row.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-card p-4 shadow-sm">
+        <li key={row.id} className="flex flex-wrap items-start justify-between gap-3 rounded-2xl bg-card p-4 shadow-sm">
           <div className="min-w-0 flex-1 basis-60 space-y-1">
             <p className="text-sm font-medium break-words">{row.eventType}</p>
             <p className="text-xs text-muted-foreground tabular-nums">
@@ -83,14 +83,14 @@ function Health({ health }: { health: IntegrationHealth }) {
     { label: "Delivering", value: health.outbox.delivering },
     { label: "Delivered", value: health.outbox.delivered },
     { label: "Unconfirmed", value: health.outbox.unconfirmed, alert: true },
-    { label: "Dead", value: health.outbox.dead, alert: true },
+    { label: "Failed", value: health.outbox.dead, alert: true },
   ];
 
   return (
     <div className="space-y-8">
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {counts.map((c) => (
-          <div key={c.label} className="rounded-xl bg-card p-4 shadow-sm">
+          <div key={c.label} className="rounded-2xl bg-card p-4 shadow-sm">
             <dt className="text-xs text-muted-foreground">{c.label}</dt>
             <dd className={cn("text-2xl font-semibold tabular-nums", c.alert && c.value > 0 && "text-destructive")}>
               {c.value}
@@ -116,7 +116,7 @@ function Health({ health }: { health: IntegrationHealth }) {
         />
       </Section>
 
-      <Section title="Dead Deliveries" action={health.dead.length > 0 ? <RetryAllButton /> : null}>
+      <Section title="Failed Deliveries" action={health.dead.length > 0 ? <RetryAllButton /> : null}>
         <OutboxList
           rows={health.dead}
           action={(row) => <RetryButton outboxId={row.id} label="Retry" pendingLabel="Retrying…" />}
@@ -129,7 +129,7 @@ function Health({ health }: { health: IntegrationHealth }) {
         ) : (
           <ul className="space-y-3">
             {health.failures.map((f) => (
-              <li key={f.id} className="space-y-1 rounded-xl bg-card p-4 shadow-sm">
+              <li key={f.id} className="space-y-1 rounded-2xl bg-card p-4 shadow-sm">
                 <p className="text-sm font-medium break-words">
                   {f.kind.replaceAll("_", " ")}
                   {f.workflow ? ` · ${f.workflow}` : ""}

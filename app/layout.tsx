@@ -1,10 +1,12 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import { CelebrationLayer } from "@/components/app/celebration-layer";
 import { ConvexClientProvider } from "@/components/providers/convex-client-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { clerkAppearance } from "@/lib/clerk-appearance";
 import { isConfigured } from "@/lib/env";
 import { cn } from "@/lib/utils";
 import "./globals.css";
@@ -39,19 +41,11 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-const clerkAppearance = {
-  variables: {
-    colorPrimary: "#FDCD1D",
-    colorPrimaryForeground: "#1B1914",
-    borderRadius: "0.75rem",
-    fontFamily: "var(--font-geist-sans)",
-  },
-};
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const content = (
     <TooltipProvider delay={300}>
       {children}
+      <CelebrationLayer />
       <Toaster
         position="bottom-right"
         mobileOffset={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
@@ -71,6 +65,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {isConfigured ? (
             <ClerkProvider
               appearance={clerkAppearance}
+              signInUrl="/sign-in"
+              signUpUrl="/sign-up"
               signInFallbackRedirectUrl="/tools"
               signUpFallbackRedirectUrl="/tools"
               afterSignOutUrl="/"

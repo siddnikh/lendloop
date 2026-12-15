@@ -81,3 +81,14 @@ export function formatRelative(ms: number, now = Date.now()): string {
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
+
+export function localTodayIso(now = Date.now()): string {
+  return dateToIso(new Date(now));
+}
+
+/** The server validates in UTC; users ahead of UTC must not be offered their local yesterday. */
+export function firstBookableIso(now = Date.now()): string {
+  const utc = todayUtc(now);
+  const local = localTodayIso(now);
+  return local > utc ? local : utc;
+}

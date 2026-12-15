@@ -28,9 +28,9 @@ export function UrlTabs<T extends string>({
 }) {
   return (
     <Tabs value={value} onValueChange={(next) => onChange(next as T)}>
-      <TabsList aria-label={label} className="h-10 max-w-full overflow-x-auto no-scrollbar">
+      <TabsList aria-label={label} className="h-12 max-w-full overflow-x-auto no-scrollbar">
         {tabs.map((tab) => (
-          <TabsTrigger key={tab.value} value={tab.value} className="h-8 px-3">
+          <TabsTrigger key={tab.value} value={tab.value} className="h-10 px-4">
             {tab.label}
             {tab.count !== undefined ? (
               <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">{tab.count}</span>

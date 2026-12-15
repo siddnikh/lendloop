@@ -2,27 +2,22 @@
 
 import { PageHeader } from "@/components/app/page-header";
 import { CancelRequestButton } from "@/components/app/loan-actions";
-import { LastActivity, LoanRowSkeleton } from "@/components/app/loan-bits";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { UrlTabs, useUrlTab } from "@/components/app/url-tabs";
-import { LoanRow, sortOverdueFirst } from "@/components/screens/loan-row";
+import { LoanRow } from "@/components/screens/loan-row";
+import { borrowerNextStep, lentOutOrder } from "@/components/screens/mine/loan-copy";
+import { LoanListSkeleton, RowLastActivity } from "@/components/screens/mine/row-bits";
+import { EXITING_ROW_CLASS, useExitingRows } from "@/components/screens/mine/use-exiting-rows";
 import { api, type LoanView } from "@/lib/convex-api";
 import { useAppQuery } from "@/lib/convex-hooks";
-import { formatDay, plural } from "@/lib/format";
-import { daysOverdue, loanDisplayStatus } from "@/lib/labels";
+import { isActiveLoan, loanDisplayStatus } from "@/lib/labels";
 
 const TABS = ["active", "past"] as const;
 type Tab = (typeof TABS)[number];
 
 function ListSkeleton() {
-  return (
-    <div className="space-y-3" role="status" aria-label="Loading your requests">
-      {Array.from({ length: 3 }, (_, i) => (
-        <LoanRowSkeleton key={i} />
-      ))}
-    </div>
-  );
+  return <LoanListSkeleton count={3} label="Loading your requests" />;
 }
 
 export function RequestsSkeleton() {
@@ -34,69 +29,48 @@ export function RequestsSkeleton() {
   );
 }
 
-function RequestRow({ loan }: { loan: LoanView }) {
-  const name = loan.counterpart.firstName;
+function RequestRow({ loan, exiting }: { loan: LoanView; exiting?: boolean }) {
   const display = loanDisplayStatus(loan);
-  let context: React.ReactNode = null;
-  let cancellable = false;
-
-  if (display === "requested") {
-    context = `Waiting for ${name}`;
-    cancellable = true;
-  } else if (display === "approved") {
-    context = `Approved · starts ${formatDay(loan.startDate, true)}. Arrange pickup with ${name}.`;
-    cancellable = true;
-  } else if (display === "on_loan") {
-    context = `Due back ${formatDay(loan.endDate, true)}`;
-  } else if (display === "overdue") {
-    context = (
-      <>
-        Overdue by {plural(daysOverdue(loan.endDate), "day")}. Please return it to {name}.{" "}
-        <LastActivity item={loan.lastActivity} className="block" />
-      </>
-    );
-  } else if (display === "declined") {
-    context = (
-      <>
-        {name} couldn’t lend it this time.
-        {loan.declineReason ? <span className="mt-1 block italic">“{loan.declineReason}”</span> : null}
-      </>
-    );
-  } else if (display === "cancelled") {
-    context =
-      loan.cancelReason === "owner"
-        ? `${name} cancelled the booking.`
-        : loan.cancelReason === "listing_removed"
-          ? "Cancelled because the listing was removed."
-          : loan.cancelReason === "expired"
-            ? `Expired. ${name} didn’t reply before the start date.`
-            : "Cancelled";
-  } else if (display === "returned") {
-    context = "Returned";
-  }
+  const next = borrowerNextStep(loan, display);
+  const cancellable = display === "requested" || display === "approved";
 
   const actions =
     cancellable || display === "declined" ? (
       <>
-        {cancellable ? <CancelRequestButton loan={loan} className="w-full sm:w-auto" /> : null}
-        {display === "declined" ? (
-          <LinkButton
-            href={`/tools?category=${loan.tool.category}`}
-            variant="outline"
-            className="w-full sm:w-auto"
-          >
+        {cancellable ? <CancelRequestButton loan={loan} variant="outline" className="w-full sm:w-auto" /> : null}
+        {display === "declined" && !loan.tool.removed ? (
+          <LinkButton href={`/tools?category=${loan.tool.category}`} variant="outline" className="w-full sm:w-auto">
             Browse Similar
           </LinkButton>
         ) : null}
       </>
     ) : null;
 
-  return (
-    <LoanRow loan={loan} counterpartRole="Lender" actions={actions}>
-      <div className="text-sm text-pretty">
-        {context}
-        {loan.tool.removed ? <p className="mt-1 text-muted-foreground">This listing was removed</p> : null}
+  const extras =
+    display === "overdue" || loan.declineReason || (loan.tool.removed && display !== "cancelled") ? (
+      <div className="space-y-2">
+        {display === "overdue" ? <RowLastActivity item={loan.lastActivity} /> : null}
+        {display === "declined" && loan.declineReason ? (
+          <blockquote className="rounded-xl bg-muted px-3 py-2 break-words">“{loan.declineReason}”</blockquote>
+        ) : null}
+        {loan.tool.removed && display !== "cancelled" ? (
+          <p className="text-muted-foreground">This listing has since been removed.</p>
+        ) : null}
       </div>
+    ) : null;
+
+  return (
+    <LoanRow
+      loan={loan}
+      counterpartRole="lender"
+      nextStep={next}
+      urgent={display === "overdue"}
+      actions={actions}
+      inert={exiting || undefined}
+      aria-hidden={exiting || undefined}
+      className={exiting ? EXITING_ROW_CLASS : undefined}
+    >
+      {extras}
     </LoanRow>
   );
 }
@@ -104,6 +78,13 @@ function RequestRow({ loan }: { loan: LoanView }) {
 function RequestsContent() {
   const [tab, setTab] = useUrlTab<Tab>("status", TABS, "active");
   const result = useAppQuery(api.loans.listMyRequests, {});
+  const loans = result.status === "success" ? result.data : null;
+  const active = loans
+    ? lentOutOrder(loans.filter(isActiveLoan), (l) => loanDisplayStatus(l) === "overdue")
+    : [];
+  const past = loans ? loans.filter((l) => !isActiveLoan(l)) : [];
+  const visible = tab === "active" ? active : past;
+  const rows = useExitingRows(loans ? visible : null, tab);
 
   if (result.status === "pending") {
     return (
@@ -122,8 +103,7 @@ function RequestsContent() {
     );
   }
 
-  const loans = result.data;
-  if (loans.length === 0) {
+  if (result.data.length === 0) {
     return (
       <>
         <PageHeader title="My Requests" />
@@ -137,10 +117,6 @@ function RequestsContent() {
     );
   }
 
-  const active = sortOverdueFirst(loans.filter((l) => l.status === "requested" || l.status === "approved"));
-  const past = loans.filter((l) => l.status !== "requested" && l.status !== "approved");
-  const visible = tab === "active" ? active : past;
-
   return (
     <>
       <PageHeader title="My Requests" />
@@ -153,15 +129,32 @@ function RequestsContent() {
           { value: "past", label: "Past", count: past.length },
         ]}
       />
-      {visible.length === 0 ? (
-        <EmptyState
-          className="py-8"
-          title={tab === "active" ? "Nothing active right now." : "Nothing in the past yet."}
-        />
+      {rows.length === 0 ? (
+        tab === "active" ? (
+          <EmptyState
+            size="compact"
+            illustration="empty-requests"
+            title="Nothing on the go"
+            body="Find something to borrow. Requests you send show up here until the tool is back home."
+            action={<LinkButton href="/tools">Browse Tools</LinkButton>}
+          />
+        ) : (
+          <EmptyState
+            size="compact"
+            illustration="empty-requests"
+            title="No past requests yet"
+            body="Finished, declined and cancelled requests end up here."
+            action={
+              <LinkButton href="/requests" variant="outline">
+                View Active Requests
+              </LinkButton>
+            }
+          />
+        )
       ) : (
-        <ul className="space-y-3">
-          {visible.map((loan) => (
-            <RequestRow key={loan.id} loan={loan} />
+        <ul className="max-w-3xl space-y-3">
+          {rows.map(({ item, exiting }) => (
+            <RequestRow key={item.id} loan={item} exiting={exiting} />
           ))}
         </ul>
       )}

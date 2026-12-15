@@ -7,7 +7,7 @@ export default function NotFound() {
       <Logo height={28} className="mb-4" />
       <EmptyState
         illustration="no-results"
-        title="We couldn’t find that page"
+        title="We Couldn’t Find That Page"
         body="It may have been removed, or the link might be mistyped."
         action={<LinkButton href="/tools">Browse Tools</LinkButton>}
       />

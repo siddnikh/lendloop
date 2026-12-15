@@ -1,17 +1,20 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ApproveButton, CancelBookingButton, CancelRequestButton, DeclineButton, MarkReturnedButton } from "@/components/app/loan-actions";
+import { BackLink } from "@/components/app/back-link";
 import { LoanDates, LoanStatusBadge, activityLabel } from "@/components/app/loan-bits";
+import { LoanJourney } from "@/components/app/loan-journey";
+import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
+import { StickyActionBar } from "@/components/app/sticky-action-bar";
 import { RelativeTime } from "@/components/app/relative-time";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { TrustedBadge } from "@/components/app/trusted-badge";
 import { InlineSvg } from "@/components/brand/inline-svg";
 import { stateIcons } from "@/components/brand/svg-assets";
-import { CategoryTile } from "@/components/brand/category-icon";
+import { CategoryArt } from "@/components/brand/category-art";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, type ActivityItem, type Id, type LoanDetail } from "@/lib/convex-api";
@@ -19,6 +22,7 @@ import { useAppQuery } from "@/lib/convex-hooks";
 import { isInvalidId, isNotFound } from "@/lib/errors";
 import { daysBetween, formatDay, formatRange, loanDays, plural, todayUtc } from "@/lib/format";
 import { daysOverdue, loanDisplayStatus } from "@/lib/labels";
+import { personName } from "@/lib/people";
 import { cn } from "@/lib/utils";
 
 export function LoanDetailView() {
@@ -49,11 +53,35 @@ function LoanLoader({ loanId }: { loanId: Id<"loans"> }) {
   return <LoanReady loan={loan.data} />;
 }
 
+type Status = ReturnType<typeof loanDisplayStatus>;
+
 function people(loan: LoanDetail) {
-  const other = loan.counterpart.firstName;
-  if (loan.myRole === "owner") return { lender: "You", borrower: other, line: `You’re lending it to ${other}` };
-  if (loan.myRole === "borrower") return { lender: other, borrower: "You", line: `You’re borrowing it from ${other}` };
-  return { lender: other, borrower: "The borrower", line: `Lent by ${other}` };
+  const lender = personName(loan.counterpart, "lender");
+  const borrower = personName(loan.counterpart, "borrower");
+  if (loan.myRole === "owner") {
+    return { lender: "You", borrower, line: `You’re lending it to ${borrower}`, avatars: ["you", loan.counterpart.firstName] };
+  }
+  if (loan.myRole === "borrower") {
+    return { lender, borrower: "You", line: `You’re borrowing it from ${lender}`, avatars: [loan.counterpart.firstName, "you"] };
+  }
+  return { lender, borrower: "the borrower", line: `Lent by ${personName(loan.counterpart, "lender")}`, avatars: [loan.counterpart.firstName] };
+}
+
+/** Lender and borrower overlap like the two logo rings. */
+function PeopleMark({ avatars }: { avatars: string[] }) {
+  return (
+    <span className="flex shrink-0 -space-x-2" aria-hidden="true">
+      {avatars.map((name, i) => (
+        <NeighbourAvatar
+          key={`${name}-${i}`}
+          name={name === "you" ? "You" : name}
+          you={name === "you"}
+          size="sm"
+          className="ring-2 ring-background"
+        />
+      ))}
+    </span>
+  );
 }
 
 function LoanReady({ loan }: { loan: LoanDetail }) {
@@ -64,16 +92,10 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
-      <Link
-        href={backHref}
-        className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {backLabel}
-      </Link>
+      <BackLink href={backHref} label={backLabel} />
 
       <header className="flex items-start gap-4">
-        <CategoryTile category={loan.tool.category} size="md" />
+        <CategoryArt category={loan.tool.category} size="thumb" />
         <div className="min-w-0 space-y-2">
           <h1 className="font-display text-[1.75rem] leading-[2.125rem] font-[650] tracking-[-0.02em] break-words text-balance">
             {loan.tool.removed ? (
@@ -88,31 +110,34 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
             <LoanStatusBadge loan={loan} />
             <LoanDates loan={loan} withWeekday className="text-sm text-muted-foreground" />
           </div>
-          <p className="flex flex-wrap items-center gap-x-2 text-sm">
-            {who.line}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-sm">
+            <PeopleMark avatars={who.avatars} />
+            <span>{who.line}</span>
             {loan.counterpart.trustedLender ? <TrustedBadge /> : null}
           </p>
           {loan.tool.removed ? <p className="text-sm text-muted-foreground">This listing has since been removed.</p> : null}
         </div>
       </header>
 
-      <DueCard loan={loan} status={status} lender={who.lender} />
+      {status !== "declined" && status !== "cancelled" ? <LoanJourney loan={loan} size="full" /> : null}
+
+      <DueCard loan={loan} status={status} />
 
       {loan.note ? (
         <section aria-labelledby="note-heading" className="space-y-2">
           <h2 id="note-heading" className="text-base font-semibold">
-            {loan.myRole === "borrower" ? "Your message" : `Message from ${loan.counterpart.firstName}`}
+            {loan.myRole === "borrower" ? "Your Message" : `Message From ${personName(loan.counterpart, "borrower", { capitalize: true })}`}
           </h2>
-          <blockquote className="border-l-2 border-primary pl-4 whitespace-pre-line break-words text-pretty">{loan.note}</blockquote>
+          <blockquote className="rounded-2xl bg-muted px-4 py-3 whitespace-pre-line break-words text-pretty">“{loan.note}”</blockquote>
         </section>
       ) : null}
 
       {loan.status === "declined" && loan.declineReason ? (
         <section aria-labelledby="reason-heading" className="space-y-2">
           <h2 id="reason-heading" className="text-base font-semibold">
-            Reason given
+            Reason Given
           </h2>
-          <blockquote className="border-l-2 border-border pl-4 break-words">{loan.declineReason}</blockquote>
+          <blockquote className="rounded-2xl bg-muted px-4 py-3 break-words">“{loan.declineReason}”</blockquote>
         </section>
       ) : null}
 
@@ -125,64 +150,112 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
   );
 }
 
-function DueCard({ loan, status, lender }: { loan: LoanDetail; status: ReturnType<typeof loanDisplayStatus>; lender: string }) {
-  const today = todayUtc();
+function when(today: string, iso: string) {
+  const n = daysBetween(today, iso);
+  return n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${plural(n, "day")}`;
+}
+
+function DueCard({ loan, status }: { loan: LoanDetail; status: Status }) {
   if (status !== "approved" && status !== "on_loan" && status !== "overdue") return null;
+  const today = todayUtc();
   const total = loanDays(loan.startDate, loan.endDate);
   const day = Math.min(total, Math.max(1, daysBetween(loan.startDate, today) + 1));
+  const lender = personName(loan.counterpart, "lender");
+  const Borrower = personName(loan.counterpart, "borrower", { capitalize: true });
+  const owner = loan.myRole === "owner";
+  const borrower = loan.myRole === "borrower";
+
   let headline: string;
+  let next: string | null = null;
   if (status === "approved") {
-    const inDays = daysBetween(today, loan.startDate);
-    headline = `Starts ${formatDay(loan.startDate, true)} · ${inDays === 1 ? "tomorrow" : `in ${plural(inDays, "day")}`}`;
+    const pickUp = when(today, loan.startDate);
+    headline = `Pick-up ${pickUp} · ${formatDay(loan.startDate, true)}`;
+    if (borrower) next = `Arrange the pick-up with ${lender}. It’s yours until ${formatDay(loan.endDate, true)}.`;
+    if (owner) next = `Arrange the hand-over with ${personName(loan.counterpart, "borrower")}. You can still cancel the booking before then.`;
   } else if (status === "overdue") {
     headline = `Overdue by ${plural(daysOverdue(loan.endDate, today), "day")}`;
+    if (borrower) next = `It was due back on ${formatDay(loan.endDate, true)}. Please return it to ${lender} as soon as you can.`;
+    if (owner) next = `${Borrower} gets a daily reminder until it’s back. Mark it returned once you have it.`;
   } else {
-    const left = daysBetween(today, loan.endDate);
-    headline = `Due back ${formatDay(loan.endDate, true)} · ${left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${plural(left, "day")}`}`;
+    headline = `Due back ${when(today, loan.endDate)} · ${formatDay(loan.endDate, true)}`;
+    if (borrower) next = `Hand it back to ${lender}. They’ll mark it returned.`;
+    if (owner) next = `When ${personName(loan.counterpart, "borrower")} hands it back, mark it returned.`;
   }
+
   return (
     <section
       aria-label="Due date"
-      className={cn("space-y-3 rounded-xl p-5 shadow-sm", status === "overdue" ? "bg-status-overdue text-status-overdue-foreground" : "bg-card")}
+      className={cn(
+        "space-y-3 rounded-2xl p-5 shadow-sm",
+        status === "overdue" ? "bg-status-overdue text-status-overdue-foreground" : "bg-card",
+      )}
     >
       <p className="text-lg font-semibold tabular-nums">{headline}</p>
       {status !== "approved" ? (
-        <Progress value={(day / total) * 100} aria-label={`Day ${day} of ${total}`} />
+        <div className="space-y-1.5">
+          <Progress value={(day / total) * 100} aria-label={`Day ${day} of ${total}`} />
+          <p className={cn("text-xs tabular-nums", status !== "overdue" && "text-muted-foreground")}>
+            Day {day} of {total}
+          </p>
+        </div>
       ) : null}
-      {loan.myRole === "borrower" && status !== "approved" ? (
-        <p className="text-sm">Hand it back to {lender}. They’ll mark it returned.</p>
-      ) : null}
+      {next ? <p className="text-sm text-pretty">{next}</p> : null}
     </section>
   );
 }
 
-function Actions({ loan, status }: { loan: LoanDetail; status: ReturnType<typeof loanDisplayStatus> }) {
-  const buttons: React.ReactNode[] = [];
-  if (loan.myRole === "owner" && loan.status === "requested") {
-    buttons.push(<ApproveButton key="approve" loan={loan} className="flex-1 sm:flex-none" />);
-    buttons.push(<DeclineButton key="decline" loan={loan} className="flex-1 sm:flex-none" />);
-  }
-  if (loan.myRole === "owner" && (status === "on_loan" || status === "overdue")) {
-    buttons.push(
-      <MarkReturnedButton key="return" loan={loan} variant={status === "overdue" ? "default" : "outline"} className="w-full sm:w-auto" />,
-    );
-  }
-  if (loan.myRole === "owner" && status === "approved") {
-    buttons.push(<CancelBookingButton key="cancel-booking" loan={loan} variant="outline" className="w-full sm:w-auto" />);
-  }
-  if (loan.myRole === "borrower" && (loan.status === "requested" || status === "approved")) {
-    buttons.push(<CancelRequestButton key="cancel" loan={loan} variant="outline" className="w-full sm:w-auto" />);
-  }
-  if (buttons.length === 0) return null;
+function Actions({ loan, status }: { loan: LoanDetail; status: Status }) {
+  const owner = loan.myRole === "owner";
+  const deciding = owner && loan.status === "requested";
+  const returning = owner && (status === "on_loan" || status === "overdue");
+  const primary = (where: "inline" | "bar") => {
+    const grow = where === "bar" ? "flex-1" : undefined;
+    if (deciding) {
+      return (
+        <>
+          <ApproveButton loan={loan} className={grow} />
+          <DeclineButton loan={loan} className={grow} />
+        </>
+      );
+    }
+    if (returning) {
+      return <MarkReturnedButton loan={loan} variant={status === "overdue" || where === "bar" ? "default" : "outline"} className={grow} />;
+    }
+    return null;
+  };
+
+  const secondary =
+    owner && status === "approved" ? (
+      <CancelBookingButton loan={loan} variant="outline" className="w-full sm:w-auto" />
+    ) : loan.myRole === "borrower" && (loan.status === "requested" || status === "approved") ? (
+      <CancelRequestButton loan={loan} variant="outline" className="w-full sm:w-auto" />
+    ) : null;
+
+  if (!deciding && !returning && !secondary) return null;
   return (
-    <div className="space-y-2">
-      {loan.conflict ? (
-        <p className="text-sm text-warning">These dates overlap a loan you’ve already approved, so this request can’t be approved.</p>
+    <div className="space-y-3">
+      {deciding && loan.conflict ? (
+        <p className="text-sm font-medium text-warning">
+          You can’t approve this yet: these dates clash with an approved booking, or the tool is still out on an overdue loan.
+        </p>
       ) : null}
-      <div className="flex gap-2">{buttons}</div>
+      {deciding || returning ? (
+        <>
+          <div className="hidden gap-2 md:flex">{primary("inline")}</div>
+          <StickyActionBar className={deciding && loan.conflict ? "[&>div]:flex-wrap" : undefined}>
+            {deciding && loan.conflict ? (
+              <p className="w-full text-xs font-medium text-warning">Clashes with a booking or an overdue loan.</p>
+            ) : null}
+            {primary("bar")}
+          </StickyActionBar>
+        </>
+      ) : null}
+      {secondary ? <div className="flex">{secondary}</div> : null}
     </div>
   );
 }
+
+const CHIP = "inline-flex h-5 items-center rounded-full px-2 font-semibold shadow-xs ring-2 ring-card";
 
 type TimelineEntry = {
   key: string;
@@ -208,9 +281,13 @@ function cancelledText(loan: LoanDetail, owner: string, borrower: string) {
 }
 
 function lifecycle(loan: LoanDetail): TimelineEntry[] {
-  const other = loan.counterpart.firstName;
-  const owner = loan.myRole === "owner" ? "You" : loan.myRole === "borrower" ? other : "The lender";
-  const borrower = loan.myRole === "borrower" ? "You" : loan.myRole === "owner" ? other : "The borrower";
+  const owner = loan.myRole === "owner" ? "You" : personName(loan.counterpart, "lender", { capitalize: true });
+  const borrower =
+    loan.myRole === "borrower"
+      ? "You"
+      : loan.myRole === "owner"
+        ? personName(loan.counterpart, "borrower", { capitalize: true })
+        : "The borrower";
   const entries: TimelineEntry[] = [
     {
       key: "requested",
@@ -236,7 +313,7 @@ function lifecycle(loan: LoanDetail): TimelineEntry[] {
 
 function automationText(item: ActivityItem, loan: LoanDetail) {
   if (item.kind === "reminder") {
-    const to = loan.myRole === "borrower" ? "you" : loan.myRole === "owner" ? loan.counterpart.firstName : "the borrower";
+    const to = loan.myRole === "borrower" ? "you" : loan.myRole === "owner" ? personName(loan.counterpart, "borrower") : "the borrower";
     return item.status === "sent" ? `Overdue reminder sent to ${to}` : `Overdue reminder to ${to} failed`;
   }
   if (item.kind === "delivery_failure") return "A notification couldn’t be delivered. It’s logged for an admin to retry.";
@@ -301,10 +378,10 @@ function Timeline({ loan }: { loan: LoanDetail }) {
                   <RelativeTime ms={entry.at} />
                   {entry.automation ? (
                     <>
-                      <span className="rounded-full bg-secondary px-2 py-0.5 font-medium text-secondary-foreground">Automated</span>
+                      <span className={cn(CHIP, "bg-secondary text-secondary-foreground")}>Automated</span>
                       <span
                         className={cn(
-                          "rounded-full px-2 py-0.5 font-medium",
+                          CHIP,
                           failed ? "bg-status-overdue text-status-overdue-foreground" : "bg-status-available text-status-available-foreground",
                         )}
                       >
@@ -330,16 +407,20 @@ function Timeline({ loan }: { loan: LoanDetail }) {
 export function LoanDetailSkeleton() {
   return (
     <div className="mx-auto max-w-2xl space-y-8" aria-busy="true" aria-label="Loading loan">
-      <Skeleton className="h-10 w-32" />
+      <Skeleton className="h-10 w-32 rounded-full" />
       <div className="flex gap-4">
-        <Skeleton className="size-12 rounded-sm" />
+        <Skeleton className="size-12 shrink-0 rounded-[14px]" />
         <div className="flex-1 space-y-3">
           <Skeleton className="h-8 w-2/3" />
           <Skeleton className="h-6 w-48 rounded-full" />
-          <Skeleton className="h-4 w-40" />
+          <div className="flex items-center gap-2">
+            <Skeleton className="size-7 rounded-full" />
+            <Skeleton className="h-4 w-40" />
+          </div>
         </div>
       </div>
-      <Skeleton className="h-24 rounded-xl" />
+      <Skeleton className="h-5 w-80 max-w-full rounded-full" />
+      <Skeleton className="h-24 rounded-2xl" />
       <div className="space-y-4">
         {Array.from({ length: 4 }, (_, i) => (
           <div key={i} className="flex items-center gap-3">

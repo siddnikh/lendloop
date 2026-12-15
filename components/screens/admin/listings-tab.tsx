@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { ActionButton } from "@/components/app/action-button";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
+import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { TrustedBadge } from "@/components/app/trusted-badge";
 import { AvailabilityBadge } from "@/components/app/tool-card";
-import { CategoryTile } from "@/components/brand/category-icon";
+import { CategoryArt } from "@/components/brand/category-art";
 import { AdminFooterNote, failIfForbidden, RowsSkeleton } from "@/components/screens/admin/common";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, type ToolCard } from "@/lib/convex-api";
@@ -55,7 +56,7 @@ function RemoveDialog({ tool, onClose }: { tool: ToolCard | null; onClose: () =>
           Reason
         </label>
         <Select items={REASONS} value={reason} onValueChange={setReason}>
-          <SelectTrigger aria-labelledby="remove-reason-label" className="h-10 w-full">
+          <SelectTrigger size="default" aria-labelledby="remove-reason-label" className="w-full">
             <SelectValue placeholder="Choose a reason" />
           </SelectTrigger>
           <SelectContent>
@@ -84,17 +85,18 @@ export function ListingsTab() {
   return (
     <div>
       {tools.data.length === 0 ? (
-        <EmptyState title="Nothing to review" body="There are no active listings." />
+        <EmptyState size="compact" title="Nothing to review" body="There are no active listings." />
       ) : (
         <ul className="space-y-3">
           {tools.data.map((tool) => (
-            <li key={tool.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-card p-4 shadow-sm">
-              <CategoryTile category={tool.category} />
+            <li key={tool.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-card p-4 shadow-sm">
+              <CategoryArt category={tool.category} size="thumb" />
               <div className="min-w-0 flex-1 basis-48">
                 <Link href={`/tools/${tool.id}`} className="block truncate text-base font-semibold hover:underline">
                   {tool.name}
                 </Link>
-                <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+                <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+                  <NeighbourAvatar name={tool.owner.firstName} size="xs" />
                   <span className="truncate">
                     {tool.owner.firstName} · {categoryLabel(tool.category)}
                   </span>

@@ -1,14 +1,25 @@
 "use client";
 
-import { UserButton } from "@clerk/nextjs";
-import { ArrowLeftRight, Inbox, LayoutGrid, Package, Plus, ShieldCheck, SunMoon } from "lucide-react";
+import { useClerk, useUser } from "@clerk/nextjs";
+import { ArrowLeftRight, Inbox, LayoutGrid, LogOut, Monitor, Moon, Package, Plus, ShieldCheck, Sun, UserRoundCog } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { Suspense, type ReactNode } from "react";
-import { LinkButton } from "@/components/app/states";
+import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { SessionGate, useMe } from "@/components/app/session";
-import { Logo, LogoMark } from "@/components/brand/logo";
+import { Logo } from "@/components/brand/logo";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/convex-api";
 import { useAppQuery } from "@/lib/convex-hooks";
@@ -23,21 +34,12 @@ const DESKTOP_NAV: { key: NavKey; href: string; label: string }[] = [
   { key: "incoming", href: "/incoming", label: "Incoming Requests" },
 ];
 
-const PAGE_TITLES: Record<NavKey, string> = {
-  browse: "Browse",
-  listings: "My Listings",
-  requests: "My Requests",
-  incoming: "Incoming",
-  admin: "Admin",
-  new: "List a Tool",
-};
-
 function activeKey(pathname: string | null): NavKey | null {
   if (!pathname) return null;
   if (pathname === "/tools/new") return "new";
   if (pathname.startsWith("/tools")) return "browse";
   if (pathname.startsWith("/listings")) return "listings";
-  if (pathname.startsWith("/requests") || pathname.startsWith("/loans")) return "requests";
+  if (pathname.startsWith("/requests")) return "requests";
   if (pathname.startsWith("/incoming")) return "incoming";
   if (pathname.startsWith("/admin")) return "admin";
   return null;
@@ -53,7 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Skeleton className="h-4 w-40" />
             <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-3">
               {Array.from({ length: 6 }, (_, i) => (
-                <Skeleton key={i} className="h-36 rounded-xl" />
+                <Skeleton key={i} className="h-36 rounded-2xl" />
               ))}
             </div>
           </div>
@@ -70,21 +72,17 @@ function ShellFrame({ live, children }: { live: boolean; children: ReactNode }) 
     <div className="flex min-h-dvh flex-col">
       <a
         href="#main"
-        className="sr-only z-[60] rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-[60] rounded-full bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to content
       </a>
       <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6 md:h-16">
-          <Link href="/tools" className="rounded-md md:hidden" aria-label="LendLoop, go to Browse">
-            <LogoMark size={32} />
+          <Link href="/tools" className="inline-flex rounded-lg" aria-label="LendLoop, go to Browse">
+            <Logo height={26} className="md:hidden" />
+            <Logo height={28} className="hidden md:inline-flex" />
           </Link>
-          <Link href="/tools" className="hidden rounded-md md:inline-flex" aria-label="LendLoop, go to Browse">
-            <Logo height={28} />
-          </Link>
-          <Suspense fallback={<span className="flex-1 md:hidden" />}>
-            <MobileTitle />
-          </Suspense>
+          <span className="flex-1 md:hidden" />
           <nav aria-label="Main" className="hidden flex-1 items-center gap-1 md:flex">
             {live ? (
               <Suspense fallback={<DesktopNav pathname={null} />}>
@@ -94,11 +92,12 @@ function ShellFrame({ live, children }: { live: boolean; children: ReactNode }) 
               <DesktopNav pathname={null} counts={false} />
             )}
           </nav>
-          <LinkButton href="/tools/new" className="hidden md:inline-flex">
-            <Plus aria-hidden="true" />
-            List a Tool
-          </LinkButton>
-          <div className="flex size-10 items-center justify-center">{live ? <AccountMenu /> : <Skeleton className="size-8 rounded-full" />}</div>
+          <Suspense fallback={<ListToolButton current={false} />}>
+            <ActiveListToolButton />
+          </Suspense>
+          <div className="flex size-10 items-center justify-center">
+            {live ? <AccountMenu /> : <Skeleton className="size-9 rounded-full" />}
+          </div>
         </div>
       </header>
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-tabbar outline-none sm:px-6 md:pt-10 md:pb-16">
@@ -111,12 +110,27 @@ function ShellFrame({ live, children }: { live: boolean; children: ReactNode }) 
   );
 }
 
-function MobileTitle() {
-  const key = activeKey(usePathname());
+function ActiveListToolButton() {
+  return <ListToolButton current={activeKey(usePathname()) === "new"} />;
+}
+
+function ListToolButton({ current }: { current: boolean }) {
   return (
-    <p className="min-w-0 flex-1 truncate font-display text-lg font-semibold md:hidden">
-      {key ? PAGE_TITLES[key] : ""}
-    </p>
+    <span className="hidden md:contents">
+      <Link
+        href="/tools/new"
+        aria-current={current ? "page" : undefined}
+        className={cn(
+          "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-[background-color,color,box-shadow,scale] duration-[120ms] ease-[var(--ease-out-soft)] active:scale-[0.96] [&_svg]:size-4",
+          current
+            ? "bg-background text-foreground shadow-xs ring-1 ring-ring/60"
+            : "bg-primary text-primary-foreground hover:bg-primary/85",
+        )}
+      >
+        <Plus aria-hidden="true" />
+        List a Tool
+      </Link>
+    </span>
   );
 }
 
@@ -144,14 +158,14 @@ function DesktopNav({ pathname, counts = true }: { pathname: string | null; coun
               href={item.href}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "relative inline-flex h-10 items-center gap-2 rounded-md px-3 text-sm transition-colors duration-150",
+                "relative inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-sm transition-colors duration-150",
                 isActive ? "font-medium text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
               )}
             >
               {item.label}
               {item.key === "incoming" && pending > 0 ? <CountBadge count={pending} /> : null}
               {isActive ? (
-                <span aria-hidden="true" className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-ring" />
+                <span aria-hidden="true" className="absolute inset-x-3.5 -bottom-[13px] h-0.5 rounded-full bg-ring" />
               ) : null}
             </Link>
           </li>
@@ -165,7 +179,7 @@ function CountBadge({ count, className }: { count: number; className?: string })
   return (
     <span
       className={cn(
-        "inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.6875rem] font-semibold text-primary-foreground tabular-nums",
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.6875rem] font-semibold text-primary-foreground tabular-nums shadow-xs ring-2 ring-background",
         className,
       )}
     >
@@ -240,29 +254,67 @@ function MobileTabBar({ pathname, live }: { pathname: string | null; live: boole
   );
 }
 
-const THEME_LABELS: Record<string, string> = { light: "Light", dark: "Dark", system: "System" };
-const NEXT_THEME: Record<string, string> = { system: "light", light: "dark", dark: "system" };
+const THEMES = [
+  { value: "light", label: "Light", Icon: Sun },
+  { value: "dark", label: "Dark", Icon: Moon },
+  { value: "system", label: "System", Icon: Monitor },
+] as const;
 
 function AccountMenu() {
   const me = useMe();
+  const { user } = useUser();
+  const clerk = useClerk();
   const { theme = "system", setTheme } = useTheme();
-  const themeAction = (
-    <UserButton.Action
-      label={`Theme: ${THEME_LABELS[theme] ?? "System"}`}
-      labelIcon={<SunMoon className="size-4" />}
-      onClick={() => setTheme(NEXT_THEME[theme] ?? "system")}
-    />
-  );
+  const name = user?.fullName || user?.firstName || me?.firstName || "Your account";
+  const email = user?.primaryEmailAddress?.emailAddress ?? user?.username ?? null;
+  const imageUrl = user?.hasImage ? user.imageUrl : undefined;
   return (
-    <UserButton>
-      {me?.role === "admin" ? (
-        <UserButton.MenuItems>
-          <UserButton.Link label="Admin" labelIcon={<ShieldCheck className="size-4" />} href="/admin" />
-          {themeAction}
-        </UserButton.MenuItems>
-      ) : (
-        <UserButton.MenuItems>{themeAction}</UserButton.MenuItems>
-      )}
-    </UserButton>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Account menu"
+        className="inline-flex size-10 items-center justify-center rounded-full transition-[scale] duration-[120ms] active:scale-[0.96]"
+      >
+        <NeighbourAvatar name={name} you imageUrl={imageUrl} size="sm" className="size-9 text-xs" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} className="w-64">
+        <div className="flex items-center gap-3 px-2.5 pt-2 pb-3">
+          <NeighbourAvatar name={name} you imageUrl={imageUrl} size="md" />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{name}</p>
+            {email ? <p className="truncate text-xs text-muted-foreground">{email}</p> : null}
+          </div>
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={() => clerk.openUserProfile()}>
+            <UserRoundCog aria-hidden="true" />
+            Manage Account
+          </DropdownMenuItem>
+          {me?.role === "admin" ? (
+            <DropdownMenuItem render={<Link href="/admin" />}>
+              <ShieldCheck aria-hidden="true" />
+              Admin
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Theme</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(String(value))}>
+            {THEMES.map(({ value, label, Icon }) => (
+              <DropdownMenuRadioItem key={value} value={value} closeOnClick={false}>
+                <Icon aria-hidden="true" />
+                {label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => clerk.signOut({ redirectUrl: "/" })}>
+          <LogOut aria-hidden="true" />
+          Sign Out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

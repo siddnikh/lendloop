@@ -277,12 +277,25 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
-  .fade-x {
-    mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 24px), transparent);
-  }
   .pb-tabbar {
     padding-bottom: calc(4rem + env(safe-area-inset-bottom) + 1.5rem);
   }
+}
+
+@media (width < 48rem) {
+  html {
+    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom) + 1rem);
+  }
+  html:has(body[data-sticky-bar]) {
+    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom) + 5.5rem);
+  }
+  body[data-sticky-bar] #main {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom) + 6rem);
+  }
+}
+
+@utility fade-x {
+  mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 24px), transparent);
 }
 
 @keyframes rise-in {
@@ -298,4 +311,157 @@
 
 .rise-in {
   animation: rise-in 400ms var(--ease-out-quint) both;
+}
+
+/* Celebrations (lib/celebrate.ts). Every animation here ends within 850ms; CelebrationLayer removes the DOM at 900ms. */
+.celebrate {
+  width: 0;
+  height: 0;
+  animation: celebrate-life 850ms linear both;
+}
+
+@keyframes celebrate-life {
+  to {
+    opacity: 1;
+  }
+}
+
+.celebrate-badge {
+  position: absolute;
+  translate: -50% -50%;
+  animation: celebrate-badge 850ms var(--ease-out-quint) both;
+}
+
+@keyframes celebrate-badge {
+  0% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  20% {
+    opacity: 1;
+    scale: 1.06;
+  }
+  35% {
+    scale: 1;
+  }
+  75% {
+    opacity: 1;
+    translate: -50% -50%;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.92;
+    translate: -50% calc(-50% - 8px);
+  }
+}
+
+.celebrate-spin {
+  animation: celebrate-spin 650ms var(--ease-out-quint) 150ms both;
+}
+
+@keyframes celebrate-spin {
+  from {
+    rotate: 0deg;
+  }
+  to {
+    rotate: 360deg;
+  }
+}
+
+.celebrate-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 9999px;
+  animation: celebrate-dot 600ms var(--ease-out-quint) 250ms both;
+}
+
+@keyframes celebrate-dot {
+  from {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    translate: var(--dx) var(--dy);
+    scale: 0.4;
+  }
+}
+
+/* LoopRings animate: the rings slide together once, then the over-under weave switches on. */
+.loop-rings[data-animate] .loop-rings-left,
+.loop-rings[data-animate] .loop-rings-right {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.loop-rings[data-animate] .loop-rings-left {
+  animation: loop-ring-left 600ms var(--ease-out-quint) both;
+}
+
+.loop-rings[data-animate] .loop-rings-right {
+  animation: loop-ring-right 600ms var(--ease-out-quint) both;
+}
+
+.loop-rings[data-animate] mask path {
+  animation: loop-ring-weave 600ms step-end both;
+}
+
+@keyframes loop-ring-left {
+  from {
+    transform: translateX(-60px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes loop-ring-right {
+  from {
+    transform: translateX(60px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes loop-ring-weave {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes status-icon-in {
+  from {
+    opacity: 0;
+    scale: 0.25;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes status-label-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.status-icon-in {
+  animation: status-icon-in 300ms var(--ease-out-soft) both;
+}
+
+.status-label-in {
+  animation: status-label-in 300ms var(--ease-out-soft) both;
 }

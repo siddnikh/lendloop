@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { ToolCardPreview } from "@/components/app/tool-card";
-import { CategoryIcon } from "@/components/brand/category-icon";
+import { CategoryArt } from "@/components/brand/category-art";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,7 +21,9 @@ import { useMe } from "@/components/app/session";
 import { api, type Category, type Condition, type Id, type ToolDetail } from "@/lib/convex-api";
 import { useAppMutation, useAppQuery } from "@/lib/convex-hooks";
 import { errorInfo, isInvalidId, isNotFound } from "@/lib/errors";
+import { celebrate } from "@/lib/celebrate";
 import { CATEGORIES, CONDITIONS, isCategory } from "@/lib/labels";
+import { personName } from "@/lib/people";
 import { cn } from "@/lib/utils";
 
 const NAME_MIN = 2;
@@ -109,6 +111,8 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
   const [deleting, setDeleting] = useState(false);
   const saved = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const mine = useAppQuery(api.tools.listMine, mode === "create" ? {} : "skip");
 
   const dirty =
     values.name !== initial.name ||
@@ -164,10 +168,16 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
       description: values.description.trim(),
     };
     if (mode === "create") {
+      const first = mine.status === "success" && mine.data.length === 0;
       const id = await create.run(payload);
       if (id) {
         saved.current = true;
-        toast.success(`Listed. Neighbours can now request your ${payload.name}.`);
+        if (first) {
+          celebrate("first-listing", { origin: submitRef.current });
+          toast.success(`Your first tool is in the loop. Neighbours can request your ${payload.name} now.`);
+        } else {
+          toast.success(`Listed. Neighbours can now request your ${payload.name}.`);
+        }
         router.push(`/tools/${id}`);
       }
       return;
@@ -191,10 +201,13 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
   const title = mode === "create" ? "List a Tool" : `Edit ${initial.name}`;
   const preview = {
     name: values.name.trim() || "Your tool’s name",
-    category: values.category ?? "other",
-    condition: values.condition ?? "good",
+    category: values.category,
+    condition: values.condition,
     availability: "available" as const,
-    owner: { firstName: me?.firstName ?? "You", trustedLender: me?.trustedLender ?? false },
+    owner: {
+      firstName: me ? personName(me, "neighbour", { capitalize: true }) : "You",
+      trustedLender: me?.trustedLender ?? false,
+    },
     isMine: false,
   };
 
@@ -228,15 +241,16 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
 
           <fieldset className="space-y-2" aria-describedby="tool-category-help">
             <legend className="text-sm font-medium">Category</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {CATEGORIES.map((c) => {
                 const checked = values.category === c.value;
                 return (
                   <label
                     key={c.value}
                     className={cn(
-                      "flex h-12 cursor-pointer items-center gap-3 rounded-md px-3 text-sm font-medium transition-[background-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                      checked ? "bg-primary text-primary-foreground" : "bg-card shadow-xs hover:bg-accent",
+                      "flex h-14 cursor-pointer items-center gap-2.5 rounded-2xl p-1.5 pr-3 text-sm leading-tight font-medium transition-[background-color,box-shadow,scale] duration-150 active:scale-[0.96] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                      c.value === "other" && "max-sm:col-span-2",
+                      checked ? "bg-primary text-primary-foreground shadow-xs" : "bg-card shadow-xs hover:bg-accent",
                     )}
                   >
                     <input
@@ -248,7 +262,11 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
                       onChange={() => set("category", c.value)}
                       className="sr-only"
                     />
-                    <CategoryIcon category={c.value} />
+                    <CategoryArt
+                      category={c.value}
+                      size="thumb"
+                      className={cn("size-11 rounded-[10px]", checked && "bg-card dark:bg-card")}
+                    />
                     {c.label}
                   </label>
                 );
@@ -268,7 +286,8 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
                 id="tool-condition"
                 aria-invalid={Boolean(errors.condition) || undefined}
                 aria-describedby="tool-condition-help"
-                className="h-11 w-full text-base sm:w-64 md:text-sm"
+                size="lg"
+                className="w-full text-base sm:w-64 md:text-sm"
               >
                 <SelectValue placeholder="Pick a condition">
                   {(value: Condition | null) => CONDITIONS.find((c) => c.value === value)?.label ?? "Pick a condition"}
@@ -315,6 +334,7 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
 
           <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 -mx-4 flex gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
             <ActionButton
+              ref={submitRef}
               type="submit"
               size="lg"
               className="flex-1 md:flex-none"
@@ -331,7 +351,7 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
           {mode === "edit" && tool ? (
             <section aria-labelledby="danger-heading" className="space-y-3 rounded-xl bg-card p-5 shadow-sm">
               <h2 id="danger-heading" className="text-base font-semibold">
-                Danger zone
+                Danger Zone
               </h2>
               <p className="text-sm text-muted-foreground">
                 {tool.availability === "available"
@@ -362,7 +382,7 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
 
         <aside aria-label="Preview" className="hidden lg:block">
           <div className="sticky top-24 space-y-3">
-            <p className="text-sm font-medium text-muted-foreground">What neighbours will see</p>
+            <p className="text-sm font-medium text-muted-foreground">What Neighbours Will See</p>
             <ToolCardPreview tool={preview} />
           </div>
         </aside>
@@ -394,9 +414,9 @@ export function ToolFormSkeleton() {
       <Skeleton className="h-9 w-48" />
       <div className="max-w-2xl space-y-6">
         <Skeleton className="h-11 w-full" />
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-12" />
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {Array.from({ length: 7 }, (_, i) => (
+            <Skeleton key={i} className={cn("h-14 rounded-2xl", i === 6 && "max-sm:col-span-2")} />
           ))}
         </div>
         <Skeleton className="h-11 w-64" />

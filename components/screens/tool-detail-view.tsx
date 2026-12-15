@@ -1,18 +1,22 @@
 "use client";
 
-import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { CalendarDays, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ActionButton } from "@/components/app/action-button";
 import { DateRangeField, type IsoRange } from "@/components/app/date-range-field";
+import { BackLink } from "@/components/app/back-link";
 import { DeleteToolDialog } from "@/components/app/delete-tool-dialog";
 import { CancelRequestButton } from "@/components/app/loan-actions";
+import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
+import { StickyActionBar } from "@/components/app/sticky-action-bar";
 import { AvailabilityBadge } from "@/components/app/tool-card";
 import { TrustedBadge } from "@/components/app/trusted-badge";
-import { CategoryTile } from "@/components/brand/category-icon";
+import { CategoryArt } from "@/components/brand/category-art";
+import { LoopRings } from "@/components/brand/loop-rings";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,7 +25,9 @@ import { useAppMutation, useAppQuery } from "@/lib/convex-hooks";
 import { errorInfo, isInvalidId, isNotFound } from "@/lib/errors";
 import { formatRange, loanDays, plural } from "@/lib/format";
 import { categoryLabel, conditionLabel } from "@/lib/labels";
+import { hasRealName, personName } from "@/lib/people";
 import { cn } from "@/lib/utils";
+import { useInView } from "@/components/screens/discover/use-in-view";
 
 const NOTE_MAX = 280;
 
@@ -55,23 +61,11 @@ function ToolNotFound() {
   );
 }
 
-function BackLink() {
-  return (
-    <Link
-      href="/tools"
-      className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-    >
-      <ArrowLeft aria-hidden="true" className="size-4" />
-      Browse
-    </Link>
-  );
-}
-
 function ToolDetailReady({ tool }: { tool: ToolDetail }) {
   if (tool.removed) {
     return (
       <div className="mx-auto max-w-2xl space-y-4">
-        <BackLink />
+        <BackLink href="/tools" label="Browse" />
         <EmptyState
           illustration="no-results"
           title="This tool is no longer listed"
@@ -84,11 +78,11 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
 
   return (
     <div className="space-y-6">
-      <BackLink />
+      <BackLink href="/tools" label="Browse" />
       <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
         <div className="space-y-8 lg:col-span-7">
-          <header className="flex items-start gap-4">
-            <CategoryTile category={tool.category} size="lg" />
+          <header className="space-y-5">
+            <CategoryArt category={tool.category} size="hero" className="max-sm:h-28" />
             <div className="min-w-0 space-y-3">
               <h1 className="font-display text-[1.75rem] leading-[2.125rem] font-[650] tracking-[-0.02em] break-words text-balance md:text-[2rem] md:leading-[2.375rem]">
                 {tool.name}
@@ -107,7 +101,7 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
 
           <section aria-labelledby="about-heading" className="space-y-2">
             <h2 id="about-heading" className="text-base font-semibold">
-              About this tool
+              About This Tool
             </h2>
             {tool.description ? (
               <p className="max-w-[65ch] whitespace-pre-line break-words text-pretty">{tool.description}</p>
@@ -121,14 +115,11 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
               Lender
             </h2>
             <div className="flex items-center gap-3">
-              <span
-                aria-hidden="true"
-                className="flex size-10 items-center justify-center rounded-full bg-accent font-semibold"
-              >
-                {tool.owner.firstName.charAt(0).toUpperCase()}
-              </span>
+              <NeighbourAvatar name={tool.owner.firstName} you={tool.isMine} size="md" />
               <div className="min-w-0">
-                <p className="truncate font-medium">{tool.isMine ? "You" : tool.owner.firstName}</p>
+                <p className="truncate font-medium">
+                  {tool.isMine ? "You" : personName(tool.owner, "neighbour", { capitalize: true })}
+                </p>
                 {tool.owner.trustedLender ? <TrustedBadge /> : null}
               </div>
             </div>
@@ -136,12 +127,39 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
 
           <section aria-labelledby="bookings-heading" className="space-y-2">
             <h2 id="bookings-heading" className="text-base font-semibold">
-              Upcoming bookings
+              Upcoming Bookings
             </h2>
             {tool.bookedRanges.length > 0 ? (
-              <p className="text-sm tabular-nums">
-                Booked {tool.bookedRanges.map((r) => formatRange(r.startDate, r.endDate)).join(", ")}
-              </p>
+              <ul className="flex flex-wrap gap-2">
+                {tool.bookedRanges.map((r) => {
+                  const label = formatRange(r.startDate, r.endDate);
+                  const pill =
+                    "inline-flex h-8 items-center gap-1.5 rounded-full bg-secondary px-3 text-sm font-medium tabular-nums";
+                  return (
+                    <li key={`${r.startDate}-${r.endDate}`}>
+                      {tool.isMine ? (
+                        <Link
+                          href="/incoming?status=out"
+                          className={cn(
+                            pill,
+                            "relative transition-[background-color] duration-150 after:absolute after:-inset-1 hover:bg-accent",
+                          )}
+                          aria-label={`Booked ${label}, see who in Incoming Requests`}
+                        >
+                          <CalendarDays aria-hidden="true" className="size-3.5" />
+                          {label}
+                        </Link>
+                      ) : (
+                        <span className={pill}>
+                          <CalendarDays aria-hidden="true" className="size-3.5" />
+                          <span className="sr-only">Booked </span>
+                          {label}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             ) : (
               <p className="text-sm text-muted-foreground">No bookings yet. Any dates in the next 60&nbsp;days are open.</p>
             )}
@@ -161,20 +179,22 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
 function OwnerPanel({ tool }: { tool: ToolDetail }) {
   const [deleting, setDeleting] = useState(false);
   const router = useRouter();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelInView = useInView(panelRef);
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">This is your listing</h2>
+        <h2 className="text-lg font-semibold">This Is Your Listing</h2>
         <p className="text-sm text-muted-foreground">Neighbours see it in Browse and can ask to borrow it.</p>
       </div>
-      <div className="flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row">
-        <LinkButton href={`/tools/${tool.id}/edit`} variant="outline" className="flex-1">
+      <div ref={panelRef} className="flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row">
+        <LinkButton href={`/tools/${tool.id}/edit`} variant="outline" className="sm:flex-1 lg:flex-none xl:flex-1">
           <Pencil aria-hidden="true" />
           Edit Tool
         </LinkButton>
         <ActionButton
           variant="destructive"
-          className="flex-1"
+          className="sm:flex-1 lg:flex-none xl:flex-1"
           disabled={tool.availability !== "available"}
           onClick={() => setDeleting(true)}
         >
@@ -185,7 +205,7 @@ function OwnerPanel({ tool }: { tool: ToolDetail }) {
       {tool.availability !== "available" ? (
         <p className="text-sm text-muted-foreground">You can delete it once the current loan or booking is over.</p>
       ) : null}
-      <Link href="/incoming" className="inline-flex text-sm text-link underline-offset-4 hover:underline">
+      <Link href="/incoming" className="-my-2.5 inline-flex py-2.5 text-sm text-link underline-offset-4 hover:underline">
         See requests for your tools
       </Link>
       <DeleteToolDialog
@@ -194,37 +214,50 @@ function OwnerPanel({ tool }: { tool: ToolDetail }) {
         onOpenChange={setDeleting}
         onDeleted={() => router.push("/listings")}
       />
+      <StickyActionBar visible={!panelInView}>
+        <LinkButton href={`/tools/${tool.id}/edit`} variant="outline" size="lg" className="flex-1">
+          <Pencil aria-hidden="true" />
+          Edit Tool
+        </LinkButton>
+      </StickyActionBar>
     </div>
   );
 }
 
 function PendingPanel({ tool }: { tool: ToolDetail }) {
   const loan = tool.myOpenRequest!;
-  const owner = tool.owner.firstName;
+  const owner = personName(tool.owner, "lender");
+  const named = hasRealName(tool.owner);
   const range = formatRange(loan.startDate, loan.endDate);
   const approved = loan.status === "approved";
   return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <h2 className="text-lg font-semibold">{approved ? "You’re booked" : "Request sent"}</h2>
+    <div className="space-y-5">
+      <div className="space-y-3">
+        <LoopRings state={approved ? "linked" : "half"} size={44} className="text-foreground" />
+        <h2 className="text-lg font-semibold text-balance">
+          {approved ? "You’re Booked" : named ? `Request Sent to ${owner}` : "Request Sent"}
+        </h2>
         <p className="text-pretty tabular-nums">
           {approved
-            ? `${owner} approved ${range}. Arrange pickup with ${owner}.`
-            : `You asked for ${range}. Waiting for ${owner}.`}
+            ? `${named ? owner : "The lender"} approved ${range}. Arrange pickup with ${named ? owner : "them"}.`
+            : `You asked for ${range}. You’ll see ${named ? `${owner}’s` : "the lender’s"} answer in My Requests.`}
         </p>
       </div>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <LinkButton href={`/loans/${loan.id}`} variant="outline" className="flex-1">
+        <LinkButton href={`/loans/${loan.id}`} variant="outline" className="sm:flex-1">
           View Request
         </LinkButton>
-        <CancelRequestButton loan={loan} className="flex-1" />
+        <CancelRequestButton loan={loan} variant="outline" className="sm:flex-1" />
       </div>
     </div>
   );
 }
 
 function RequestForm({ tool }: { tool: ToolDetail }) {
-  const owner = tool.owner.firstName;
+  const owner = personName(tool.owner, "lender");
+  const formRef = useRef<HTMLFormElement>(null);
+  const submitRef = useRef<HTMLDivElement>(null);
+  const submitInView = useInView(submitRef);
   const [range, setRange] = useState<IsoRange | undefined>();
   const [note, setNote] = useState("");
   const [inlineError, setInlineError] = useState<string | null>(null);
@@ -241,9 +274,16 @@ function RequestForm({ tool }: { tool: ToolDetail }) {
   const complete = Boolean(range?.endDate);
   const showPickError = attempted && !complete;
 
+  const openDates = () => {
+    const field = document.getElementById("loan-dates");
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    field?.click();
+  };
+
   return (
     <form
-      className="space-y-5"
+      ref={formRef}
+      className="scroll-mt-20 space-y-5"
       onSubmit={async (event) => {
         event.preventDefault();
         setAttempted(true);
@@ -261,7 +301,7 @@ function RequestForm({ tool }: { tool: ToolDetail }) {
         });
       }}
     >
-      <h2 className="text-lg font-semibold">Request to borrow</h2>
+      <h2 className="text-lg font-semibold">Request to Borrow</h2>
       <div className="space-y-2">
         <Label htmlFor="loan-dates">When do you need it?</Label>
         <DateRangeField
@@ -286,7 +326,7 @@ function RequestForm({ tool }: { tool: ToolDetail }) {
               ? `${plural(loanDays(range.startDate, range.endDate), "day")} · ${formatRange(range.startDate, range.endDate, true)}`
               : showPickError
                 ? "Pick a start and end date first."
-                : "Up to 14 days. Booked days are greyed out.")}
+                : "Up to 14 days. Booked days are greyed out.")}
         </p>
       </div>
       <div className="space-y-2">
@@ -306,14 +346,43 @@ function RequestForm({ tool }: { tool: ToolDetail }) {
           {note.length}/{NOTE_MAX}
         </p>
       </div>
-      <div className="space-y-2">
+      <div ref={submitRef} className="space-y-2">
         <ActionButton type="submit" size="lg" className="w-full" pending={pending} pendingLabel="Sending request…">
           Request to Borrow
         </ActionButton>
         <p className="text-center text-xs text-muted-foreground">
-          {complete ? `${owner} will be notified. You’ll see the answer in My Requests.` : "Pick your dates first."}
+          {complete ? `We’ll tell ${owner} right away. You’ll see the answer in My Requests.` : "Pick your dates first."}
         </p>
       </div>
+      <StickyActionBar visible={!submitInView}>
+        {range?.endDate ? (
+          <>
+            <button
+              type="button"
+              onClick={openDates}
+              className="min-w-0 flex-1 rounded-md text-left text-sm tabular-nums"
+              aria-label={`Change dates, currently ${formatRange(range.startDate, range.endDate, true)}`}
+            >
+              <span className="block truncate font-medium">{formatRange(range.startDate, range.endDate, true)}</span>
+              <span className="block text-muted-foreground">{plural(loanDays(range.startDate, range.endDate), "day")}</span>
+            </button>
+            <ActionButton
+              type="button"
+              size="lg"
+              pending={pending}
+              pendingLabel="Sending…"
+              onClick={() => formRef.current?.requestSubmit()}
+            >
+              Request to Borrow
+            </ActionButton>
+          </>
+        ) : (
+          <ActionButton type="button" size="lg" className="flex-1" onClick={openDates}>
+            <CalendarDays aria-hidden="true" />
+            Pick Dates
+          </ActionButton>
+        )}
+      </StickyActionBar>
     </form>
   );
 }
@@ -324,9 +393,9 @@ export function ToolDetailSkeleton() {
       <Skeleton className="h-10 w-24" />
       <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
         <div className="space-y-8 lg:col-span-7">
-          <div className="flex gap-4">
-            <Skeleton className="size-16 rounded-md" />
-            <div className="flex-1 space-y-3">
+          <div className="space-y-5">
+            <Skeleton className="h-28 w-full rounded-2xl sm:h-40" />
+            <div className="space-y-3">
               <Skeleton className="h-9 w-3/4" />
               <div className="flex gap-2">
                 <Skeleton className="h-6 w-20 rounded-full" />

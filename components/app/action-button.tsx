@@ -32,7 +32,7 @@ export function ActionButton({
       aria-busy={pending || undefined}
       className={cn(
         SIZES[size],
-        "rounded-md transition-[background-color,color,box-shadow,scale] duration-[120ms] ease-[var(--ease-out-soft)] active:scale-[0.96] active:not-aria-[haspopup]:translate-y-0",
+        "rounded-full transition-[background-color,color,box-shadow,scale] duration-[120ms] ease-[var(--ease-out-soft)] active:scale-[0.96]",
         props.variant === "outline" && "shadow-xs",
         className,
       )}

@@ -8,12 +8,15 @@ import { PageHeader } from "@/components/app/page-header";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { AvailabilityBadge } from "@/components/app/tool-card";
-import { CategoryTile } from "@/components/brand/category-icon";
+import { CategoryArt } from "@/components/brand/category-art";
+import { listingStats } from "@/components/screens/mine/loan-copy";
+import { ROW_CARD, RowLink } from "@/components/screens/mine/row-bits";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,29 +24,29 @@ import { api, type MyToolCard } from "@/lib/convex-api";
 import { useAppQuery } from "@/lib/convex-hooks";
 import { plural } from "@/lib/format";
 import { categoryLabel, conditionLabel } from "@/lib/labels";
+import { cn } from "@/lib/utils";
 
-const LIST_A_TOOL = (
-  <LinkButton href="/tools/new" className="hidden md:inline-flex">
-    List a Tool
-  </LinkButton>
-);
+const LIST_GRID = "grid gap-3 lg:grid-cols-2";
+const STICKER =
+  "inline-flex h-8 items-center rounded-full px-3 text-sm font-semibold tabular-nums shadow-xs ring-2 ring-card";
 
 function ListingRowSkeleton() {
   return (
-    <div className="flex items-start gap-3 rounded-xl bg-card p-4 shadow-sm" aria-hidden="true">
-      <Skeleton className="size-10 shrink-0 rounded-sm" />
+    <div className="flex items-start gap-3 rounded-2xl bg-card p-4 shadow-sm sm:gap-4 sm:p-5" aria-hidden="true">
+      <Skeleton className="size-12 shrink-0 rounded-[14px]" />
       <div className="flex-1 space-y-2">
-        <Skeleton className="h-5 w-2/5" />
-        <Skeleton className="h-4 w-1/3" />
+        <Skeleton className="h-6 w-2/5" />
+        <Skeleton className="h-5 w-1/3" />
         <Skeleton className="h-6 w-24 rounded-full" />
       </div>
+      <Skeleton className="size-10 shrink-0 rounded-full" />
     </div>
   );
 }
 
 function ListingsListSkeleton() {
   return (
-    <div className="space-y-3" role="status" aria-label="Loading your listings">
+    <div className={LIST_GRID} role="status" aria-label="Loading your listings">
       {Array.from({ length: 4 }, (_, i) => (
         <ListingRowSkeleton key={i} />
       ))}
@@ -54,7 +57,7 @@ function ListingsListSkeleton() {
 export function ListingsSkeleton() {
   return (
     <div className="space-y-6">
-      <PageHeader title="My Listings" action={LIST_A_TOOL} />
+      <PageHeader title="My Listings" />
       <ListingsListSkeleton />
     </div>
   );
@@ -63,16 +66,15 @@ export function ListingsSkeleton() {
 function ListingRow({ tool }: { tool: MyToolCard }) {
   const [deleting, setDeleting] = useState(false);
   return (
-    <li className="flex items-start gap-3 rounded-xl bg-card p-4 shadow-sm sm:p-5">
-      <CategoryTile category={tool.category} />
+    <li className={cn(ROW_CARD, "flex items-start gap-3 sm:gap-4")}>
+      <CategoryArt category={tool.category} size="thumb" />
       <div className="min-w-0 flex-1 space-y-2">
         <div className="min-w-0">
-          <Link
-            href={`/tools/${tool.id}`}
-            className="block truncate text-base leading-6 font-semibold hover:underline"
-          >
-            {tool.name}
-          </Link>
+          <h2 className="text-base leading-6 font-semibold">
+            <RowLink href={`/tools/${tool.id}`} className="line-clamp-2 break-words">
+              {tool.name}
+            </RowLink>
+          </h2>
           <p className="truncate text-sm text-muted-foreground">
             {categoryLabel(tool.category)} · {conditionLabel(tool.condition)} condition
           </p>
@@ -80,7 +82,10 @@ function ListingRow({ tool }: { tool: MyToolCard }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <AvailabilityBadge availability={tool.availability} />
           {tool.pendingRequestCount > 0 ? (
-            <Link href="/incoming" className="text-sm font-medium text-link tabular-nums hover:underline">
+            <Link
+              href="/incoming"
+              className="relative z-10 -my-2 inline-flex min-h-10 items-center text-sm font-medium text-link tabular-nums underline-offset-4 hover:underline"
+            >
               {plural(tool.pendingRequestCount, "request")} waiting
             </Link>
           ) : null}
@@ -89,7 +94,12 @@ function ListingRow({ tool }: { tool: MyToolCard }) {
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button variant="ghost" size="icon" className="size-10" aria-label={`Actions for ${tool.name}`} />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative z-10 -mt-1 -mr-1 size-10 rounded-full"
+              aria-label={`Actions for ${tool.name}`}
+            />
           }
         >
           <EllipsisVertical aria-hidden="true" />
@@ -97,7 +107,8 @@ function ListingRow({ tool }: { tool: MyToolCard }) {
         <DropdownMenuContent align="end">
           <DropdownMenuItem render={<Link href={`/tools/${tool.id}/edit`} />}>Edit Tool</DropdownMenuItem>
           <DropdownMenuItem render={<Link href="/incoming" />}>View Requests</DropdownMenuItem>
-          <DropdownMenuItem className="text-destructive" onClick={() => setDeleting(true)}>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>
             Delete Tool
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -107,10 +118,29 @@ function ListingRow({ tool }: { tool: MyToolCard }) {
   );
 }
 
-function summary(tools: MyToolCard[]) {
-  const onLoan = tools.filter((t) => t.availability === "on_loan").length;
-  const waiting = tools.reduce((sum, t) => sum + t.pendingRequestCount, 0);
-  return `${tools.length} listed · ${onLoan} on loan · ${plural(waiting, "request")} waiting`;
+function StatStickers({ tools }: { tools: MyToolCard[] }) {
+  const { listed, onLoan, waiting } = listingStats(tools);
+  return (
+    <ul aria-label="Summary" className="mt-2 flex flex-wrap items-center gap-2">
+      <li className={cn(STICKER, "bg-secondary text-secondary-foreground")}>{listed} listed</li>
+      {onLoan > 0 ? (
+        <li className={cn(STICKER, "bg-status-on-loan text-status-on-loan-foreground")}>{onLoan} on loan</li>
+      ) : null}
+      {waiting > 0 ? (
+        <li>
+          <Link
+            href="/incoming"
+            className={cn(
+              STICKER,
+              "relative bg-primary text-primary-foreground transition-[scale,box-shadow] duration-[120ms] before:absolute before:-inset-1 before:content-[''] hover:shadow-sm active:scale-[0.96]",
+            )}
+          >
+            {plural(waiting, "request")} waiting
+          </Link>
+        </li>
+      ) : null}
+    </ul>
+  );
 }
 
 function ListingsContent() {
@@ -118,7 +148,7 @@ function ListingsContent() {
   if (result.status === "pending") {
     return (
       <>
-        <PageHeader title="My Listings" action={LIST_A_TOOL} />
+        <PageHeader title="My Listings" />
         <ListingsListSkeleton />
       </>
     );
@@ -126,7 +156,7 @@ function ListingsContent() {
   if (result.status === "error") {
     return (
       <>
-        <PageHeader title="My Listings" action={LIST_A_TOOL} />
+        <PageHeader title="My Listings" />
         <ErrorState title="Couldn’t load your listings" />
       </>
     );
@@ -134,11 +164,7 @@ function ListingsContent() {
   const tools = result.data;
   return (
     <>
-      <PageHeader
-        title="My Listings"
-        description={tools.length > 0 ? summary(tools) : undefined}
-        action={LIST_A_TOOL}
-      />
+      <PageHeader title="My Listings" description={tools.length > 0 ? <StatStickers tools={tools} /> : undefined} />
       {tools.length === 0 ? (
         <EmptyState
           illustration="empty-listings"
@@ -147,7 +173,7 @@ function ListingsContent() {
           action={<LinkButton href="/tools/new">List a Tool</LinkButton>}
         />
       ) : (
-        <ul className="space-y-3">
+        <ul className={LIST_GRID}>
           {tools.map((tool) => (
             <ListingRow key={tool.id} tool={tool} />
           ))}

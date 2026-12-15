@@ -41,7 +41,7 @@ export function ConfirmDialog({
 }) {
   return (
     <AlertDialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
-      <AlertDialogContent className="overscroll-contain rounded-2xl sm:max-w-md">
+      <AlertDialogContent className="overscroll-contain sm:max-w-md">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-balance">{title}</AlertDialogTitle>
           <AlertDialogDescription className="text-pretty">{description}</AlertDialogDescription>

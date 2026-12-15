@@ -22,7 +22,7 @@ LendLoop is a neighbourhood tool-lending board. People list the drill, ladder or
 
 **Why yellow.** Yellow is the colour of tools: tape measures, hard hats, cordless drills, hazard tape. It reads as practical and cheerful at once, which is the feeling of borrowing a neighbour's ladder. We use one marigold (`#FDCD1D`) as a fill behind dark ink, never as text on white, where it fails contrast.
 
-**Personality:** neighbourly, practical, trustworthy. Not cute, not corporate.
+**Personality:** neighbourly, practical, trustworthy, with a little charm. Cute in the details, never in the information: status, dates, names and actions stay plain and literal, while shapes, illustration, avatars, empty states and three earned celebrations carry the personality.
 
 **It must not look like:** a SaaS dashboard, a fintech app, a marketplace with prices, or anything with purple-to-blue gradients.
 
@@ -72,7 +72,7 @@ Use exactly these labels everywhere, so one intent always has one label.
 
 | Intent | Label | In-flight label | Success confirmation |
 |---|---|---|---|
-| Start auth (signed out) | Sign in to lend or borrow | (Clerk modal opens) | n/a |
+| Start auth (signed out) | Sign in to lend or borrow | (Clerk modal opens; deep links go to `/sign-in`) | n/a |
 | Create a listing | List a Tool | Listing your tool… | Toast: "Listed. Neighbours can now request your {tool}." |
 | Edit a listing | Save Changes | Saving… | Toast: "Changes saved" |
 | Delete own listing | Delete Tool | Deleting… | Toast with **Undo** (6 s): "{tool} deleted" |
@@ -80,7 +80,7 @@ Use exactly these labels everywhere, so one intent always has one label.
 | Withdraw own request | Cancel Request | Cancelling… | Toast: "Request cancelled" |
 | Approve | Approve | Approving… | Row moves to "Approved" with toast: "Approved. {borrower} has been notified." |
 | Decline | Decline | Declining… | Toast: "Declined. {borrower} has been notified." |
-| Confirm return | Mark Returned | Saving… | Status badge flips to Returned; toast: "Marked returned. Thanks for lending." |
+| Confirm return | Mark Returned | Saving… | Status badge flips to Returned; the loop-closed celebration plays; toast: "Loop closed. Thanks for lending your {tool}." |
 | Admin remove listing | Remove Listing | Removing… | Toast: "Listing removed and logged" |
 | Admin trust | Mark as Trusted | Saving… | Badge appears next to the name; toast: "{name} is now a Trusted Lender" |
 | Admin untrust | Remove Trusted Badge | Saving… | Toast: "Trusted Lender badge removed" |
@@ -157,7 +157,9 @@ shadcn's `--accent` is **not** the brand accent above. It is the quiet hover/sel
 
 The On Loan badge is the one inverted badge: an ink pill with yellow text in light mode and a yellow pill with ink text in dark. It is the "busy" state people scan for, so it gets the most contrast.
 
-Badge recipe: `inline-flex items-center gap-1.5 rounded-full pl-2 pr-2.5 h-6 text-xs font-medium bg-status-{x} text-status-{x}-foreground` with a 14px icon (`aria-hidden`), and the label as real text.
+Badge recipe ("sticker"): `inline-flex items-center gap-1.5 rounded-full pl-2 pr-2.5 h-6 text-xs font-semibold bg-status-{x} text-status-{x}-foreground shadow-xs ring-2 ring-card` with a 14px icon (`aria-hidden`), and the label as real text. When a status changes in place, the colours cross-fade and the icon scales 0.25 → 1 with a 4px blur over 300ms; nothing animates on first paint.
+
+**Avatars.** `NeighbourAvatar` shows initials on one of four tones picked deterministically from the name (`lib/avatar.ts`): requested wash/ochre, available wash/green, warm grey (`muted-foreground`/`background`) and terracotta (`warning`/`warning-foreground`). Marigold is reserved for "You", always with a ring. The contrast and distinctness of all five are checked by `scripts/check-contrast.ts` and listed in the table below.
 
 ### Tokens
 
@@ -274,6 +276,11 @@ Exact values, generated from `scripts/tokens.ts`. The same values are in `tokens
 | badge: `status-overdue-foreground` on `status-overdue` | 6.40:1 | 7.77:1 | 4.5:1 |
 | badge: `status-returned-foreground` on `status-returned` | 6.81:1 | 8.07:1 | 4.5:1 |
 | badge: `status-declined-foreground` on `status-declined` | 5.56:1 | 6.31:1 | 4.5:1 |
+| avatar tone 1 (ochre): `status-requested-foreground` on `status-requested` | 6.70:1 | 9.77:1 | 4.5:1 |
+| avatar tone 2 (green): `status-available-foreground` on `status-available` | 7.17:1 | 8.89:1 | 4.5:1 |
+| avatar tone 3 (warm grey): `background` on `muted-foreground` | 6.69:1 | 7.65:1 | 4.5:1 |
+| avatar tone 4 (terracotta): `warning-foreground` on `warning` | 5.38:1 | 8.56:1 | 4.5:1 |
+| avatar for You (marigold): `primary-foreground` on `primary` | 11.65:1 | 11.65:1 | 4.5:1 |
 
 <!-- tokens:end -->
 
@@ -316,15 +323,16 @@ Inter and serif display faces were ruled out deliberately: Inter reads as "defau
 
 ## 7. Radius
 
-`--radius: 0.75rem` (12px). One documented rule:
+One shape rule. Concentric wells follow `outer radius = inner radius + padding`.
 
 | Element | Class | Radius |
 |---|---|---|
-| Badges, category chips, avatar | `rounded-full` | pill |
-| Buttons, inputs, selects, tabs | `rounded-md` | 10px |
-| Small inner surfaces (category tile in a card, image well) | `rounded-sm` | 8px |
-| Cards, popovers, menus, toasts | `rounded-xl` | 16px (= 8px inner + 8px padding, so wells inside cards are concentric) |
-| Dialogs, drawers, sheets | `rounded-2xl` | 20px (top corners only on mobile drawers) |
+| Buttons, chips, badges, tabs, toggles, avatars, switches | `rounded-full` | pill |
+| Inputs, selects, textareas | `rounded-[14px]` | 14px |
+| Menu and select items | `rounded-[10px]` / `rounded-xl` | 10–16px (inside a 20px popup with 4–6px padding) |
+| Art wells inside cards | `rounded-xl` | 12px (inside a `p-2` card) |
+| Cards, popovers, menus, toasts | `rounded-2xl` | 20px |
+| Dialogs, sheets | `rounded-4xl` | 28px (top corners only on mobile bottom sheets) |
 
 ## 8. Elevation
 
@@ -342,7 +350,7 @@ In dark mode the same tokens become a light 1px ring plus a deep ambient shadow,
 
 ## 9. Motion
 
-Motion explains what changed. It never decorates.
+Motion explains what changed. It never decorates, with one exception: **three earned celebrations** (first listing, approved, loop closed), each under 900ms, fired only after the server confirms, `pointer-events: none` and `aria-hidden`, and off entirely under reduced motion, where the toast alone confirms. "Approved" links the logo rings; "loop closed" and "first listing" also spin the rings once and burst 8 marigold and ink dots. They are triggered with `celebrate(kind, { origin })` from `lib/celebrate.ts` and drawn by `CelebrationLayer` in the root layout.
 
 | Interaction | Animation | Duration / easing |
 |---|---|---|
@@ -350,10 +358,11 @@ Motion explains what changed. It never decorates.
 | Hover on cards | shadow level 2 → 3 (no movement) | 200ms |
 | Popover, dropdown, tooltip | opacity + scale 0.96 → 1 from the trigger's `transform-origin` | 150ms in, 100ms out |
 | Dialog | opacity + translateY 8px → 0 | 200ms in, 150ms out |
-| Mobile drawer | translateY 100% → 0 (vaul) | 320ms `ease-out-quint` |
+| Mobile sheet | translateY 2.5rem → 0 + fade | 320ms `ease-out-quint` |
 | Toast | slide in from bottom (mobile) / bottom-right (desktop), fade out | Sonner defaults |
 | List insert/remove (approve, decline) | fade + 8px slide; exits are shorter and smaller than enters | 200ms in / 150ms out |
 | Status change (Requested → Approved) | badge cross-fades, icon scales 0.25 → 1 with 4px blur → 0 | 300ms, no bounce |
+| Celebration | rings badge pops in, rings link (and spin once), dots burst | ≤ 850ms, once, never under reduced motion |
 | Skeleton | opacity pulse 1 → 0.6 | 1.6s loop |
 | Landing hero | stagger headline, subtext, CTA by 100ms (opacity + 12px rise) | 400ms, once |
 
@@ -364,18 +373,19 @@ Motion explains what changed. It never decorates.
 - **UI icons: Lucide** (`lucide-react`), `size-4` inline with text, `size-5` in nav and icon buttons, `strokeWidth={2}` everywhere (the default; don't mix weights). Decorative icons get `aria-hidden`; icon-only buttons get `aria-label`.
 - **Custom set** (`assets/icons/`), drawn on Lucide's 24px grid with a 2px round stroke and `currentColor`, so they sit beside Lucide without looking like a second family. Import them as React components with SVGR, or paste the paths into a `components/icons.tsx` file.
 
-| Category | File | Shown as |
+| Category | Icon file | Spot art (`illustrations/category/`) |
 |---|---|---|
-| Power tools | `category/power-tools.svg` | Cordless drill |
-| Garden | `category/garden.svg` | Sprout |
-| Kitchen | `category/kitchen.svg` | Lidded pot |
-| Camping | `category/camping.svg` | Tent |
-| Cleaning | `category/cleaning.svg` | Spray bottle |
-| Other | `category/other.svg` | Box |
+| Power Tools | `category/power-tools.svg` | Cordless drill |
+| Hand Tools | Lucide `Hammer` (small icon only) | Claw hammer and a nail |
+| Garden | `category/garden.svg` | Watering can |
+| Kitchen | `category/kitchen.svg` | Lidded pot with steam |
+| Camping | `category/camping.svg` | Tent beside a pine |
+| Cleaning | `category/cleaning.svg` | Spray bottle with bubbles |
+| Other | `category/other.svg` | Open cardboard box |
 
 State icons (`icons/state/`): `available`, `requested`, `on-loan`, `overdue`, `returned`, `declined`, `trusted-lender`, `reminder-sent`. Each maps to a Lucide equivalent (see the status table), so the build can start with Lucide and swap in the custom set later.
 
-**Category tile:** a 40px `rounded-sm` square, `bg-accent text-foreground`, with the 20px category icon. It stands in for a photo on every tool card, so cards look finished without user uploads (the spec has no images, and photos would add moderation and privacy work).
+**Category art:** `CategoryArt` (`thumb` 48px, `card` 88px band, `hero` 160px) shows the category's spot illustration on a `bg-secondary` well (`bg-muted` in dark, where the marigold shape drops to 90% opacity). It stands in for a photo on every tool card, so the board looks stocked without user uploads (the spec has no images, and photos would add moderation and privacy work). The small `CategoryTile` (icon on `bg-accent`) stays for compact rows and filter chips. Spots are generated by `scripts/build-illustrations.ts`, which also refreshes the `categoryArt` block in `components/brand/svg-assets.ts`.
 
 ## 11. Illustration
 
@@ -405,7 +415,7 @@ A few common design guidelines pull in different directions here. These are the 
 |---|---|---|
 | `AppShell` | Top bar (desktop) + bottom tab bar (mobile) + `<main id="main">` with skip link | See section 14 |
 | `PageHeader` | `h1`, optional description, primary action on the right (or full-width under the title on mobile) | |
-| `ToolCard` | Category tile, name (2-line clamp), category label, condition, status badge, owner first name + Trusted badge (signed-in only) | Whole card is one `<Link>`; secondary actions live on the detail page |
+| `ToolCard` | `CategoryArt` band, name (2-line clamp), category · condition, then a footer with the availability sticker and the owner (`NeighbourAvatar` xs + first name + Trusted badge) or a "Yours" sticker | Whole card is one `<Link>`; the footer never wraps (upcoming bookings are a calendar icon, not text). Below 480px the art sits left as an 88px square. `ToolCardPreview` shows dashed "Pick a category / condition" pills for unpicked fields |
 | `PublicToolCard` | Category tile, name, category. Nothing else. | Landing page; no owner, no status beyond "available" (the list only includes available tools) |
 | `StatusBadge` | `status` prop → token, icon and label | The only way to render status |
 | `CategoryFilter` | Horizontally scrolling `ToggleGroup` of chips with icons: All, Power Tools, Garden, Kitchen, Camping, Cleaning, Other | Single-select, synced to `?category=` |
@@ -417,7 +427,14 @@ A few common design guidelines pull in different directions here. These are the 
 | `EmptyState` | Illustration, heading, body, one action | Copy from the table in section 3 |
 | `ErrorState` | `error.svg`, "Couldn't load {thing}", reason, **Try Again** | Used by every list's error boundary |
 | `ConfirmDialog` | `AlertDialog` naming the object and consequence | For Delete Tool, Decline, Remove Listing |
-| `ThemeToggle` | Light / Dark / System (`next-themes`) | In the user menu |
+| `ThemeToggle` | Light / Dark / System (`next-themes`) segmented control | Landing footer |
+| `AccountMenu` | Avatar trigger opening a `DropdownMenu`: name and email, Manage Account (`clerk.openUserProfile()`), Admin (admins only), Theme as a Light / Dark / System radio group, Sign Out (returns to `/`) | Replaces Clerk's `UserButton`; shows the Clerk photo when the user has one |
+| `NeighbourAvatar` | Initials on a deterministic tone; marigold with a ring for "You" | `aria-hidden`; the name is always rendered as text beside it |
+| `CategoryArt` | Category spot illustration in a well | See section 10 |
+| `LoopRings` | The logo rings in `currentColor`, `apart` / `half` / `linked`, with a one-shot link animation | Used in celebrations, the pending request state and the landing hero |
+| `LoanJourney` | Requested → Approved → With Borrower → Returned as linked ring dots (`mini` or `full`); declined and cancelled show "Ended" | `<ol>` with `aria-current="step"` |
+| `StickyActionBar` | Mobile-only bar above the tab bar for a screen's primary action | Sets `inert` when hidden; pads `#main` and `scroll-padding-bottom` so it never covers the focused element |
+| `BackLink` | "← {label}" pill link | Tool and loan detail |
 
 ---
 
@@ -443,11 +460,13 @@ Filters, tabs and status segments live in the URL, so every view can be linked a
 
 `Browse` · `Requests` · **`List`** (centre, a 48px marigold circle with a plus) · `Incoming` (with an unread count badge) · `Listings`
 
-A bottom bar beats a hamburger sheet here because the four destinations are used constantly, are all reachable by thumb, and the Incoming badge stays visible instead of hiding behind a menu. The top bar on mobile is just the mark (links to Browse), the page title, and the Clerk `UserButton`, whose menu holds Theme, Admin (admins only) and Sign Out.
+A bottom bar beats a hamburger sheet here because the four destinations are used constantly, are all reachable by thumb, and the Incoming badge stays visible instead of hiding behind a menu. The top bar on mobile is just the logo lockup (links to Browse) and the `AccountMenu`; the page `h1` is the title, so it is never shown twice.
 
 **Desktop (≥ md): top bar**, 64px, sticky, `bg-background/80 backdrop-blur` with a bottom divider:
 
-Logo (primary lockup, 28px tall) · Browse · My Listings · My Requests · Incoming Requests (count badge) · Admin (admins only) · *spacer* · **List a Tool** (primary button) · `UserButton`
+Logo (primary lockup, 28px tall) · Browse · My Listings · My Requests · Incoming Requests (count badge) · Admin (admins only) · *spacer* · **List a Tool** (primary button; on `/tools/new` it shows as current with `aria-current="page"` and an outline style) · `AccountMenu`
+
+Loan detail pages (`/loans/*`) highlight no nav item, because owners and borrowers both reach them.
 
 The active item uses `text-foreground font-medium` plus a 2px ochre underline. Everything else is `text-muted-foreground hover:text-foreground`.
 
@@ -516,7 +535,7 @@ A sticky bottom CTA bar appears on mobile after the hero scrolls out of view (sa
 - **Request card** (sticky on desktop, a sticky bottom action bar + drawer on mobile):
   - `DateRangeField` (label "When do you need it?"). Disabled days: the past, booked ranges, and anything that would make the loan longer than 14 days. Below it sits the summary: "3 days · Fri 12 – Sun 14 Dec · return by 8pm Sun" (formatted with `Intl`).
   - "Message to {owner} (optional)": a textarea with a 280-character limit and counter, placeholder "e.g. For a weekend shelf project. Can pick up Friday after 6…". It's optional so we don't ask for more than we need.
-  - **Request to Borrow** (primary, full width). It is disabled until a range is picked, with helper text "Pick your dates first."
+  - **Request to Borrow** (primary, full width). It stays **enabled** before a range is picked: pressing it focuses the date field with the inline hint "Pick your dates first." (submit stays enabled until the request starts, per the Vercel guidelines).
   - Small print: "{owner} will be notified. You'll see the answer in My Requests."
 - If the viewer owns the tool, the request card is replaced with **Edit Tool** and **Delete Tool**, plus a link to this tool's incoming requests.
 - If the viewer already has a pending request for this tool: "You asked for 12–14 Dec. Waiting for {owner}." with **Cancel Request**.
@@ -621,7 +640,8 @@ There's no address, phone or photo field. Pickup is arranged in the request mess
 - **Route loading** (`loading.tsx`): page-shaped skeletons per route, never a full-screen spinner.
 - **404** (`not-found.tsx`): `no-results.svg`, "We couldn't find that page. It may have been removed." with **Browse Tools**.
 - **Error boundary** (`error.tsx`): `error.svg`, "Something on this page didn't load. Your data is safe." with **Try Again** (calls `reset()`) and **Go to Browse**.
-- **Auth gate:** signed-out access to an app route redirects to Clerk sign-in, then back to the original URL.
+- **Auth gate:** signed-out access to an app route redirects to the in-app `/sign-in` page (Clerk `<SignIn />` on a branded split layout, themed by `lib/clerk-appearance.ts`), then back to the original URL. `/sign-up` works the same way.
+- **Toasts** carry a 24px icon disc: marigold with an ink check for success, the overdue tone for errors.
 - **Toasts:** Sonner, bottom-center on mobile (above the tab bar) and bottom-right on desktop, `aria-live="polite"`. Errors persist until dismissed; successes auto-dismiss after 4 s; undo toasts last 6 s.
 
 ---

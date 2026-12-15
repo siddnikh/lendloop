@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { InlineSvg } from "@/components/brand/inline-svg";
 import { stateIcons } from "@/components/brand/svg-assets";
 import type { DisplayStatus } from "@/lib/labels";
@@ -24,16 +27,27 @@ export function StatusBadge({
   className?: string;
 }) {
   const meta = META[status];
+  // Only animate when the status changes in place, never on first paint.
+  const [firstStatus] = useState(status);
+  const changed = status !== firstStatus;
   return (
     <span
       className={cn(
-        "inline-flex h-6 w-fit shrink-0 items-center gap-1.5 rounded-full pr-2.5 pl-2 text-xs font-medium whitespace-nowrap tabular-nums",
+        "inline-flex h-6 w-fit shrink-0 items-center gap-1.5 rounded-full pr-2.5 pl-2 text-xs font-semibold whitespace-nowrap tabular-nums shadow-xs ring-2 ring-card",
+        "transition-[background-color,color] duration-300 ease-out-soft",
         meta.className,
         className,
       )}
     >
-      <InlineSvg strokeIcon asset={stateIcons[meta.icon]} className="size-3.5" />
-      {label ?? meta.label}
+      <InlineSvg
+        key={status}
+        strokeIcon
+        asset={stateIcons[meta.icon]}
+        className={cn("size-3.5", changed && "status-icon-in")}
+      />
+      <span key={`${status}-label`} className={cn(changed && "status-label-in")}>
+        {label ?? meta.label}
+      </span>
     </span>
   );
 }

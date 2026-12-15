@@ -14,20 +14,37 @@ export function EmptyState({
   title,
   body,
   action,
+  secondaryAction,
+  size = "page",
+  headingLevel = 2,
   className,
 }: {
   illustration?: IllustrationName;
   title: string;
   body?: ReactNode;
   action?: ReactNode;
+  secondaryAction?: ReactNode;
+  size?: "page" | "compact";
+  headingLevel?: 2 | 3;
   className?: string;
 }) {
+  const compact = size === "compact";
+  const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
-    <div className={cn("flex flex-col items-center px-4 py-12 text-center", className)}>
-      {illustration ? <Illustration name={illustration} className="mb-6 w-44 sm:w-48" /> : null}
-      <h2 className="text-xl leading-7 font-semibold text-balance">{title}</h2>
+    <div className={cn("flex flex-col items-center px-4 text-center", compact ? "py-8" : "py-12", className)}>
+      {illustration ? (
+        <Illustration name={illustration} className={compact ? "mb-4 w-24" : "mb-6 w-44 sm:w-48"} />
+      ) : null}
+      <Heading className={cn("font-semibold text-balance", compact ? "text-base leading-6" : "text-xl leading-7")}>
+        {title}
+      </Heading>
       {body ? <p className="mt-2 max-w-[42ch] text-sm text-muted-foreground text-pretty">{body}</p> : null}
-      {action ? <div className="mt-6 flex flex-wrap justify-center gap-2">{action}</div> : null}
+      {action || secondaryAction ? (
+        <div className={cn("flex flex-wrap justify-center gap-2", compact ? "mt-5" : "mt-6")}>
+          {action}
+          {secondaryAction}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -79,7 +96,7 @@ export function LinkButton({
       className={cn(
         buttonVariants({ variant }),
         size === "sm" ? "h-9 px-3" : size === "lg" ? "h-11 px-5 text-base" : "h-10 px-4",
-        "rounded-md transition-[background-color,color,box-shadow,scale] duration-[120ms] active:scale-[0.96] active:translate-y-0",
+        "rounded-full transition-[background-color,color,box-shadow,scale] duration-[120ms] ease-[var(--ease-out-soft)] active:scale-[0.96]",
         variant === "outline" && "shadow-xs",
         className,
       )}

@@ -1,29 +1,26 @@
 "use client";
 
-import { LastActivity, LoanRowSkeleton } from "@/components/app/loan-bits";
 import { ApproveButton, CancelBookingButton, DeclineButton, MarkReturnedButton } from "@/components/app/loan-actions";
 import { PageHeader } from "@/components/app/page-header";
-import { RelativeTime } from "@/components/app/relative-time";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { UrlTabs, useUrlTab } from "@/components/app/url-tabs";
-import { LoanRow, sortOverdueFirst } from "@/components/screens/loan-row";
+import { LoanRow } from "@/components/screens/loan-row";
+import { lenderNextStep, lentOutOrder, noteOf } from "@/components/screens/mine/loan-copy";
+import { LoanListSkeleton, PlainTime, RowLastActivity } from "@/components/screens/mine/row-bits";
+import { EXITING_ROW_CLASS, useExitingRows } from "@/components/screens/mine/use-exiting-rows";
 import { api, type LoanView } from "@/lib/convex-api";
 import { useAppQuery } from "@/lib/convex-hooks";
-import { formatDay, plural } from "@/lib/format";
-import { daysOverdue, loanDisplayStatus } from "@/lib/labels";
+import { loanDisplayStatus } from "@/lib/labels";
+import { personName } from "@/lib/people";
 
 const TABS = ["pending", "out", "history"] as const;
 type Tab = (typeof TABS)[number];
 
+const FULL = "w-full sm:w-auto";
+
 function ListSkeleton() {
-  return (
-    <div className="space-y-3" role="status" aria-label="Loading incoming requests">
-      {Array.from({ length: 2 }, (_, i) => (
-        <LoanRowSkeleton key={i} />
-      ))}
-    </div>
-  );
+  return <LoanListSkeleton count={2} label="Loading incoming requests" />;
 }
 
 export function IncomingSkeleton() {
@@ -35,74 +32,119 @@ export function IncomingSkeleton() {
   );
 }
 
-function IncomingRow({ loan }: { loan: LoanView }) {
-  const display = loanDisplayStatus(loan);
-  const full = "w-full sm:w-auto";
+function Quote({ children, label }: { children: string; label: string }) {
+  return (
+    <figure className="space-y-1">
+      <figcaption className="text-xs font-medium text-muted-foreground">{label}</figcaption>
+      <blockquote className="rounded-xl bg-muted px-3 py-2 whitespace-pre-line break-words text-foreground">
+        “{children}”
+      </blockquote>
+    </figure>
+  );
+}
 
+function rowActions(loan: LoanView, display: ReturnType<typeof loanDisplayStatus>, hasNote: boolean) {
   if (display === "requested") {
     return (
-      <LoanRow
-        loan={loan}
-        counterpartRole="Borrower"
-        actions={
-          <>
-            <ApproveButton loan={loan} className={full} />
-            <DeclineButton loan={loan} className={full} />
-          </>
-        }
-      >
-        <div className="space-y-1 text-sm">
-          <p className="text-muted-foreground">
-            Requested <RelativeTime ms={loan.requestedAt} />
-          </p>
-          {loan.conflict ? <p className="text-warning">Overlaps a loan you’ve already approved</p> : null}
-        </div>
-      </LoanRow>
+      <>
+        <ApproveButton loan={loan} className={FULL} />
+        <DeclineButton loan={loan} className={FULL} />
+        {hasNote ? null : (
+          <LinkButton href={`/loans/${loan.id}`} variant="ghost" className={FULL}>
+            View Request
+          </LinkButton>
+        )}
+      </>
     );
   }
-
-  if (display === "approved") {
-    return (
-      <LoanRow
-        loan={loan}
-        counterpartRole="Borrower"
-        actions={<CancelBookingButton loan={loan} variant="outline" className={full} />}
-      >
-        <p className="text-sm text-muted-foreground">Starts {formatDay(loan.startDate, true)}</p>
-      </LoanRow>
-    );
-  }
-
+  if (display === "approved") return <CancelBookingButton loan={loan} variant="outline" className={FULL} />;
   if (display === "on_loan" || display === "overdue") {
-    const overdue = display === "overdue";
-    return (
-      <LoanRow
-        loan={loan}
-        counterpartRole="Borrower"
-        actions={
-          <MarkReturnedButton loan={loan} variant={overdue ? "default" : "outline"} className={full} />
-        }
-      >
-        <div className="text-sm text-pretty">
-          {overdue ? (
-            <>
-              Overdue by {plural(daysOverdue(loan.endDate), "day")}.
-              <LastActivity item={loan.lastActivity} className="block" />
-            </>
-          ) : (
-            `Due back ${formatDay(loan.endDate, true)}`
-          )}
-        </div>
-      </LoanRow>
-    );
+    return <MarkReturnedButton loan={loan} variant={display === "overdue" ? "default" : "outline"} className={FULL} />;
   }
-
-  return <LoanRow loan={loan} counterpartRole="Borrower" />;
+  return null;
 }
+
+function IncomingRow({ loan, exiting }: { loan: LoanView; exiting?: boolean }) {
+  const display = loanDisplayStatus(loan);
+  const note = noteOf(loan);
+  const next = lenderNextStep(loan, display);
+  const borrower = personName(loan.counterpart, "borrower", { capitalize: true });
+  const quote = display === "requested" ? note : display === "declined" ? loan.declineReason : undefined;
+  const hasExtras = Boolean(quote) || display === "overdue" || (display === "requested" && loan.conflict);
+
+  return (
+    <LoanRow
+      loan={loan}
+      counterpartRole="borrower"
+      nextStep={
+        display === "requested" ? (
+          <span className="text-muted-foreground">
+            Requested <PlainTime ms={loan.requestedAt} />
+          </span>
+        ) : (
+          next
+        )
+      }
+      urgent={display === "overdue"}
+      actions={rowActions(loan, display, Boolean(note))}
+      inert={exiting || undefined}
+      aria-hidden={exiting || undefined}
+      className={exiting ? EXITING_ROW_CLASS : undefined}
+    >
+      {hasExtras ? (
+      <div className="space-y-2">
+        {display === "requested" && note ? <Quote label={`${borrower} wrote`}>{note}</Quote> : null}
+        {display === "overdue" ? <RowLastActivity item={loan.lastActivity} /> : null}
+        {display === "declined" && loan.declineReason ? <Quote label="Your reason">{loan.declineReason}</Quote> : null}
+        {display === "requested" && loan.conflict ? (
+          <p className="font-medium text-warning">Clashes with an approved booking, or the tool is still out on an overdue loan.</p>
+        ) : null}
+      </div>
+      ) : null}
+    </LoanRow>
+  );
+}
+
+const EMPTY: Record<Tab, { title: string; body: string; action: React.ReactNode }> = {
+  pending: {
+    title: "All caught up",
+    body: "New requests for your tools land here. You’ll also get a Discord notification.",
+    action: <LinkButton href="/listings">View My Listings</LinkButton>,
+  },
+  out: {
+    title: "Nothing lent out right now",
+    body: "Approved bookings and tools that are out with a neighbour show up here.",
+    action: (
+      <LinkButton href="/listings" variant="outline">
+        View My Listings
+      </LinkButton>
+    ),
+  },
+  history: {
+    title: "No history yet",
+    body: "Returned, declined and cancelled requests end up here.",
+    action: (
+      <LinkButton href="/incoming" variant="outline">
+        View Needs Reply
+      </LinkButton>
+    ),
+  },
+};
 
 function IncomingContent() {
   const [tab, setTab] = useUrlTab<Tab>("status", TABS, "pending");
   const result = useAppQuery(api.loans.listIncoming, {});
+  const loans = result.status === "success" ? result.data : null;
+  const pending = loans ? loans.filter((l) => l.status === "requested") : [];
+  const out = loans
+    ? lentOutOrder(
+        loans.filter((l) => l.status === "approved"),
+        (l) => l.isOverdue,
+      )
+    : [];
+  const history = loans ? loans.filter((l) => l.status !== "requested" && l.status !== "approved") : [];
+  const visible = tab === "pending" ? pending : tab === "out" ? out : history;
+  const rows = useExitingRows(loans ? visible : null, tab);
 
   if (result.status === "pending") {
     return (
@@ -121,8 +163,7 @@ function IncomingContent() {
     );
   }
 
-  const loans = result.data;
-  if (loans.length === 0) {
+  if (result.data.length === 0) {
     return (
       <>
         <PageHeader title="Incoming Requests" />
@@ -136,17 +177,7 @@ function IncomingContent() {
     );
   }
 
-  const pending = loans.filter((l) => l.status === "requested");
-  const out = sortOverdueFirst(loans.filter((l) => l.status === "approved"));
-  const history = loans.filter((l) => l.status !== "requested" && l.status !== "approved");
-  const visible = tab === "pending" ? pending : tab === "out" ? out : history;
-  const emptyCopy =
-    tab === "pending"
-      ? "Nothing needs a reply."
-      : tab === "out"
-        ? "Nothing is out on loan."
-        : "Nothing in the history yet.";
-
+  const empty = EMPTY[tab];
   return (
     <>
       <PageHeader title="Incoming Requests" />
@@ -156,16 +187,22 @@ function IncomingContent() {
         onChange={setTab}
         tabs={[
           { value: "pending", label: "Needs Reply", count: pending.length },
-          { value: "out", label: "On Loan", count: out.length },
+          { value: "out", label: "Lent Out", count: out.length },
           { value: "history", label: "History", count: history.length },
         ]}
       />
-      {visible.length === 0 ? (
-        <EmptyState className="py-8" title={emptyCopy} />
+      {rows.length === 0 ? (
+        <EmptyState
+          size="compact"
+          illustration="empty-incoming"
+          title={empty.title}
+          body={empty.body}
+          action={empty.action}
+        />
       ) : (
-        <ul className="space-y-3">
-          {visible.map((loan) => (
-            <IncomingRow key={loan.id} loan={loan} />
+        <ul className="max-w-3xl space-y-3">
+          {rows.map(({ item, exiting }) => (
+            <IncomingRow key={item.id} loan={item} exiting={exiting} />
           ))}
         </ul>
       )}
