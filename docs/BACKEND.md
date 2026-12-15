@@ -70,7 +70,7 @@ Overdue reminders: n8n's schedule runs daily at 09:00 Asia/Kolkata. It calls `GE
 
 ## 3. Data model and the loan state machine
 
-The tables are `users`, `tools`, `loans`, `automationEvents`, `webhookOutbox`, `auditLog` and `integrationState`. See `convex/schema.ts`. The fields and indexes follow `PLAN_BACKEND.md` section 2.
+The tables are `users`, `tools`, `loans`, `automationEvents`, `webhookOutbox`, `auditLog` and `integrationState`. See `convex/schema.ts`.
 
 ```
 requested ──approve (owner)──▶ approved ──markReturned (owner, on/after start)──▶ returned
@@ -244,20 +244,9 @@ The test used a local anonymous Convex backend, n8n 3.6.4 in Docker, and a mock 
 
 Not run: real Discord, Clerk sign-in, a cloud Convex deployment, and Tailscale Funnel.
 
-## 7a. Differences from PLAN_BACKEND.md
-
-- The docs are in this single file instead of `docs/backend/*`.
-- The secret check is `n8n/scripts/check-no-secrets.ts` instead of `scripts/check-n8n-exports.ts`.
-- The workflows are flat in `n8n/workflows/`, with no prod and dev copies.
-- There is no `.github/` CI yet. Its commands are the four in section 7.
-- Tests live in `tests/convex/` rather than next to the code, so `convex dev` never bundles them.
-- The missed-run check and retention live in `convex/maintenance.ts`, and `crons.ts` only schedules them.
-- `ConvexClientProvider` and `proxy.ts` belong to the frontend track (task B0 in the plan).
-- An owner cannot delete a tool while an approved booking exists, even a future one. The owner can cancel a booking that has not started (`loans.cancel`) and then delete the tool.
-
 ## 8. Production changes
 
-See `PLAN_BACKEND.md` section 10. The ones that matter most:
+The full list is in `docs/PRODUCTION.md`. The ones that matter most:
 
 - Run n8n on managed infrastructure with Postgres and queue mode, and back up `N8N_ENCRYPTION_KEY`.
 - Put the public webhook behind a WAF with rate limits, and keep the editor tailnet-only.

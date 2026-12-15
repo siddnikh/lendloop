@@ -217,7 +217,7 @@ bun run lint
 bun run check:n8n
 ```
 
-All four pass: `bun run test` runs 10 files and 92 tests, and typecheck, lint and `check:n8n` report no errors. GitHub Actions (`.github/workflows/ci.yml`) runs the same four checks plus `bun run build` on every push and pull request, with no secrets. The suites in `tests/`:
+All four pass: `bun run test` runs 12 files and 145 tests, and typecheck, lint and `check:n8n` report no errors. GitHub Actions (`.github/workflows/ci.yml`) runs the same four checks plus `bun run build` on every push and pull request, with no secrets. The suites in `tests/`:
 
 | Suite | Covers |
 |---|---|

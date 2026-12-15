@@ -36,7 +36,7 @@ type Env = {
   readonly CONVEX_TO_N8N_HMAC_SECRET: string;
   readonly N8N_REQUEST_WEBHOOK_URL: string;
   readonly N8N_TO_CONVEX_HMAC_SECRET: string;
-  readonly OPS_DISCORD_WEBHOOK_URL?: string;
+  readonly OPS_DISCORD_WEBHOOK_URL: string | undefined;
 };
 
 /**
