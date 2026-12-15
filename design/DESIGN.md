@@ -10,7 +10,6 @@ LendLoop is a neighbourhood tool-lending board. People list the drill, ladder or
 |---|---|
 | `DESIGN.md` | This document |
 | `tokens.css` | Drop-in `app/globals.css` for shadcn/ui + Tailwind v4, light and dark |
-| `IMAGE_PROMPTS.md` | Prompts for raster illustrations, to generate once credits exist |
 | `preview.html` | Brand sheet: every lockup on every background, icons, badges, illustrations |
 | `assets/` | Logo suite, favicon set, app icon, OG image, icons, illustrations |
 | `scripts/` | The generators. `tokens.ts` is the source of truth for colour; run `bun install && bun run build` in `scripts/` to regenerate everything, and `bun run check` to re-run the contrast check |
@@ -382,15 +381,15 @@ State icons (`icons/state/`): `available`, `requested`, `on-loan`, `overdue`, `r
 
 `assets/illustrations/` holds SVG fallbacks for every place a raster illustration will eventually go: `hero-fallback.svg`, `empty-tools.svg`, `empty-listings.svg`, `empty-requests.svg`, `empty-incoming.svg`, `no-results.svg`, `error.svg`.
 
-Style: a monoline ink drawing (2.5px stroke at 240px wide, round caps) over one offset marigold shape. Lines use `currentColor`, so **inline them** (SVGR) and they follow the theme; as an `<img>` they stay black. Display empty-state art at 160 to 200px wide, centred above the heading, with `aria-hidden` (the heading carries the meaning). The prompts in `IMAGE_PROMPTS.md` describe the same style, so generated art can replace these one for one.
+Style: a monoline ink drawing (2.5px stroke at 240px wide, round caps) over one offset marigold shape. Lines use `currentColor`, so **inline them** (SVGR) and they follow the theme; as an `<img>` they stay black. Display empty-state art at 160 to 200px wide, centred above the heading, with `aria-hidden` (the heading carries the meaning).
 
-## 12. Design-skill decisions
+## 12. Design trade-offs
 
-The design skills used here disagree in places. These are the resolutions:
+A few common design guidelines pull in different directions here. These are the resolutions:
 
-- **Icons.** The taste skills discourage Lucide and hand-drawn icons. The owner asked for Lucide for UI plus a custom category set, so that's what we use, with the custom set drawn on Lucide's grid and stroke so the two families match.
+- **Icons.** Lucide is everywhere, which argues for a custom set, but a fully custom UI icon set is a lot to maintain. The UI uses Lucide, and the category icons are a custom set drawn on Lucide's grid and stroke so the two families match.
 - **Landing-page rules** (hero within the viewport, at most 20 words of subtext, one label per CTA intent, at most one eyebrow) apply to the public landing page only. App screens follow product-UI conventions.
-- **Palette.** The taste skill bans a list of cream, brass and espresso hexes as lazy defaults. Our light neutrals are near-white (`#FDFDFA`), not cream, and the ochre (`#845500`) sits outside the banned brass family. The ink (`#1B1914`) and dark card are close to the banned "espresso" near-blacks; that's deliberate, because a near-black with a hint of the yellow hue keeps the dark theme in one colour family, and here it carries text and surfaces rather than a cream-and-brass craft look. The yellow is a deliberate brand choice, not a default.
+- **Palette.** Cream, brass and espresso palettes are an overused default for "warm" products, so they are avoided. The light neutrals are near-white (`#FDFDFA`), not cream, and the ochre (`#845500`) sits outside the brass family. The ink (`#1B1914`) and dark card are close to the "espresso" near-blacks; that's deliberate, because a near-black with a hint of the yellow hue keeps the dark theme in one colour family, and here it carries text and surfaces rather than a cream-and-brass craft look. The yellow is a deliberate brand choice, not a default.
 
 ---
 
