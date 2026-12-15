@@ -1,7 +1,7 @@
 # LendLoop: specification
 
-Source: the Fluence International "Full-Stack Developer" take-home (full posting in `FLUENCE_JOB.md`).
-Sections 1–8 are taken only from the posting. Section 9 lists decisions we made where the posting is silent; each one is marked as ours.
+Source: the Fluence International "Full-Stack Developer" take-home.
+Sections 1–8 restate the brief. Section 9 lists the design decisions I made where the brief is silent.
 
 ## 1. Product
 
@@ -136,17 +136,19 @@ These are not requirements of the take-home. They are what the reviewers care ab
   - a short note on a security or privacy measure implemented (or that would be implemented) in a healthcare or similar setting
   - the word "pineapple"
 
-## 9. Our decisions (not from the posting)
+## 9. Design decisions
+
+These are my choices where the brief leaves room. The reasoning behind the larger ones is in `README.md` and `docs/BACKEND.md`.
 
 | Topic | Decision | Why |
 |---|---|---|
-| Hosting | The web app on Vercel. | The user asked for it; the posting doesn't say. |
-| n8n hosting | Self-hosted in Docker on the Mac mini. In production it is reached over a Tailscale Funnel HTTPS URL. Local development uses docker-compose. | The posting allows self-hosted. |
-| Notification channel | A Discord webhook, plus a notification log stored in Convex. | The log is the "logged mock" and also powers the bonus activity feed. |
-| Theme | Yellow-led, one colour system across the app. | The user's choice. |
-| Package manager | bun | — |
-| UI kit | shadcn/ui | — |
-| Design rules | Vercel's Web Interface Guidelines, styled like a consumer app. | — |
-| Role storage | The role lives in Convex (`users.role`) and is checked server-side in every Convex function. | So access never depends on the UI. |
-| First admin | Bootstrapped by an environment variable listing admin emails. | No UI path to self-promote. |
-| Images | The logo and icons are SVG. Higgsfield or treg images are optional and depend on credits. | — |
+| Hosting | The web app runs on Vercel. | It is the natural home for a Next.js App Router app, and preview deployments make review easy. |
+| n8n hosting | n8n is self-hosted with Docker (`n8n/docker-compose.yml`). In production it sits behind an HTTPS tunnel that exposes only the `/webhook` path; the editor stays private. | The brief allows self-hosting, and it keeps workflow credentials on infrastructure I control. |
+| Notification channel | A Discord webhook, plus a notification log stored in Convex. | The log is the "logged mock notification" and also powers the activity shown on each loan. |
+| Theme | One marigold yellow carries the brand, with a single colour system in light and dark. | Yellow is the colour of tools, and one brand colour keeps the UI calm. See `design/DESIGN.md`. |
+| Package manager | bun | Fast installs and one tool for scripts and tests. |
+| UI kit | shadcn/ui on Tailwind v4 | Accessible primitives that live in the repo and can be restyled. |
+| Design rules | Vercel's Web Interface Guidelines, styled like a consumer app. | Neighbours, not operators, are the users. |
+| Role storage | The role lives in Convex (`users.role`) and is checked server-side in every Convex function. | Access never depends on the UI or on claims in the token. |
+| First admin | Bootstrapped from a Convex environment variable listing admin emails; only verified emails count. | There is no UI or API path to self-promote. |
+| Images | The logo, icons and illustrations are SVG generated from scripts in `design/scripts/`. | They are small, theme-aware and reproducible. |

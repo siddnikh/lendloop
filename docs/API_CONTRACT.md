@@ -1,16 +1,57 @@
 # Convex API contract for the frontend
 
-This is the contract in `PLAN_BACKEND.md` section 9.1, with the differences listed below. Everything not mentioned here is unchanged.
+These are the Convex functions the Next.js app calls, with their arguments, return types and the behaviour the UI depends on. The server enforces every rule listed here; the UI only mirrors them.
 
-Import functions with `import { api } from "@/convex/_generated/api"` and types with `import type { ... } from "@/convex/lib/views"`.
+Import functions with `import { api } from "@/convex/_generated/api"` and types with `import type { ... } from "@/convex/lib/views"`. Dates cross the boundary as `YYYY-MM-DD` strings in UTC. Timestamps are milliseconds since the epoch.
 
-## Differences from PLAN_BACKEND.md section 9.1
+## Functions
 
-| Function or type | Difference |
+"Who" is enforced in Convex. `user` means any signed-in user who has run `ensureCurrent`; `admin` means `users.role === "admin"`.
+
+```
+Public (no sign-in)
+  api.tools.listPublic        query    { category?: Category }                       → { name, category }[]
+Session
+  api.users.ensureCurrent     mutation {}                                            → Me
+  api.users.me                query    {}                                            → Me | null
+Tools (user)
+  api.tools.list              query    { category?: Category }                       → ToolCard[]
+  api.tools.get               query    { toolId }                                    → ToolDetail
+  api.tools.listMine          query    {}                                            → MyToolCard[]
+  api.tools.create            mutation { name, category, condition, description }    → Id<"tools">
+  api.tools.update            mutation { toolId, name?, category?, condition?, description? } → null   (owner only)
+  api.tools.remove            mutation { toolId }                                    → null   (owner only)
+Loans (user)
+  api.loans.request           mutation { toolId, startDate, endDate, note? }         → Id<"loans">   (not the owner)
+  api.loans.approve           mutation { loanId }                                    → null   (owner only)
+  api.loans.decline           mutation { loanId, reason? }                           → null   (owner only)
+  api.loans.cancel            mutation { loanId }                                    → null   (borrower only)
+  api.loans.markReturned      mutation { loanId }                                    → null   (owner only)
+  api.loans.listMyRequests    query    { status?: LoanStatus }                       → LoanView[]   (as borrower, newest first, at most 100)
+  api.loans.listIncoming      query    { status?: LoanStatus }                       → LoanView[]   (as owner, newest first, at most 100)
+  api.loans.get               query    { loanId }                                    → LoanView & { note? }   (parties or admin; note for parties only)
+Activity (user)
+  api.activity.forLoan        query    { loanId }                                    → ActivityItem[]   (parties or admin)
+Admin (admin)
+  api.admin.removeTool        mutation { toolId, note? }                             → null
+  api.admin.listAllLoans      query    { status?, paginationOpts }                   → PaginationResult<AdminLoanView>
+  api.admin.listLenders       query    {}                                            → { id, firstName, activeListings, completedLoans, trustedLender }[]
+  api.admin.setTrustedLender  mutation { userId, trusted }                           → null
+  api.admin.integrationHealth query    {}                                            → see notes
+  api.admin.retryOutbox       mutation { outboxId }                                  → null   (dead rows only)
+  api.admin.auditFor          query    { targetTable, targetId }                     → see notes
+```
+
+Errors are thrown as `ConvexError<AppErrorData>`. Show `err.data.message` and branch on `err.data.code`: `UNAUTHENTICATED` goes to sign-in, `NOT_FOUND` shows the 404 view.
+
+## Function and type notes
+
+| Function or type | Notes |
 |---|---|
-| `ToolDetail` (from `api.tools.get`) | Adds `removed: boolean`. A removed tool is still returned to its owner and to anyone who has a loan on it. |
-| `LoanView` | Adds `cancelledAt?: number`. |
+| `ToolDetail` (from `api.tools.get`) | `ToolCard & { removed: boolean; bookedRanges: DateRange[]; myOpenRequest: LoanView \| null }`. A removed tool is still returned to its owner and to anyone who has a loan on it; anyone else gets NOT_FOUND. |
+| `LoanView` | `{ id, status, startDate, endDate, isOverdue, myRole, tool: { id, name, category, removed }, counterpart: PublicPerson, requestedAt, decidedAt?, returnedAt?, cancelledAt?, declineReason?, conflict?, lastActivity: ActivityItem \| null }`. |
 | `api.tools.listMine` | Returns `MyToolCard[]`, which is `ToolCard & { pendingRequestCount: number }`. |
+| `ToolCard` | `{ id, name, category, condition, description, availability, owner: PublicPerson, isMine }`. `PublicPerson` is `{ firstName, trustedLender }`. |
 | `api.admin.listAllLoans` | Returns `PaginationResult<AdminLoanView>`. `AdminLoanView` is `LoanView & { owner: PublicPerson; borrower: PublicPerson }`. When the admin is not a party, `myRole` is `"admin"` and `counterpart` is the owner. |
 | `api.admin.integrationHealth` | Returns `{ outbox: { pending, delivering, delivered, dead }` (counts, capped at 1000 each), `dead: { id, eventId, eventType, loanId, attempts, lastHttpStatus, lastError, updatedAt }[]`, `failures: { id, kind, channel, loanId, workflow, n8nExecutionId, detail, occurredAt }[]`, `lastOverdueFetchAt: number \| null }`. Nullable fields are `null`, not missing. |
 | `api.admin.auditFor` | `{ targetTable, targetId }` → `{ id, action, actorId, details, at }[]`, newest first, at most 100. |
