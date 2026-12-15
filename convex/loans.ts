@@ -8,6 +8,7 @@ import {
   MAX_DAYS_AHEAD,
   MAX_LOAN_DAYS,
   addDays,
+  blocksApproval,
   daysBetween,
   heldRange,
   isExpiredRequest,
@@ -35,23 +36,25 @@ async function assertNoApprovedOverlap(
   toolId: Id<"tools">,
   range: { startDate: string; endDate: string },
   today: string,
-  ignoreLoanId?: Id<"loans">,
+  approving?: { loanId: Id<"loans"> },
 ) {
   const approved = await ctx.db
     .query("loans")
     .withIndex("by_tool", (q) => q.eq("toolId", toolId).eq("status", "approved"))
     .collect();
-  const clash = approved.find(
-    (a) => a._id !== ignoreLoanId && rangesOverlap(heldRange(a, today), range),
+  const clash = approved.find((a) =>
+    approving
+      ? a._id !== approving.loanId && blocksApproval(a, range, today)
+      : rangesOverlap(heldRange(a, today), range),
   );
-  if (clash) {
-    throw appError(
-      "CONFLICT",
-      clash.endDate < today
-        ? "This tool hasn't been returned from its last loan yet. Pick dates from tomorrow on."
-        : "Those dates are already booked.",
-    );
-  }
+  if (!clash) return;
+  if (clash.endDate >= today) throw appError("CONFLICT", "Those dates are already booked.");
+  throw appError(
+    "CONFLICT",
+    approving
+      ? "This tool hasn't come back from its last loan. Mark that loan returned before approving another."
+      : "This tool hasn't been returned from its last loan yet. Pick dates from tomorrow on; the owner can approve once it's back.",
+  );
 }
 
 async function toolNameFor(ctx: MutationCtx, loan: Doc<"loans">) {
@@ -156,7 +159,7 @@ export const approve = userMutation({
     }
     // Re-checked inside the transaction: serializable mutations mean two racing approvals
     // for overlapping dates cannot both commit.
-    await assertNoApprovedOverlap(ctx, loan.toolId, loan, today, loan._id);
+    await assertNoApprovedOverlap(ctx, loan.toolId, loan, today, { loanId: loan._id });
     const now = Date.now();
     await ctx.db.patch(loanId, { status: "approved", decidedAt: now, decidedBy: ctx.user._id });
     await writeAudit(ctx, {
@@ -220,7 +223,7 @@ export const cancel = userMutation({
           "CONFLICT",
           as === "owner"
             ? "This loan has already started. Mark it returned when the tool is back."
-            : "This loan has already started. Return the tool instead.",
+            : "This loan has already started. Ask the owner to mark it returned.",
         );
       }
       throw conflictForStatus(loan.status);
@@ -322,18 +325,17 @@ export const listIncoming = userQuery({
 
 export const get = userQuery({
   args: { loanId: v.id("loans") },
-  handler: async (ctx, { loanId }): Promise<LoanView & { note?: string }> => {
+  handler: async (ctx, { loanId }): Promise<LoanView> => {
     const loan = await ctx.db.get(loanId);
     const isParty =
       !!loan && (loan.ownerId === ctx.user._id || loan.borrowerId === ctx.user._id);
     if (!loan || (!isParty && ctx.user.role !== "admin")) {
       throw appError("NOT_FOUND", "That request doesn't exist.");
     }
-    const view = await toLoanView(ctx, loan, ctx.user._id, {
+    return toLoanView(ctx, loan, ctx.user._id, {
       today: await currentDay(ctx),
       asAdmin: !isParty,
     });
-    return isParty && loan.note ? { ...view, note: loan.note } : view;
   },
 });
 

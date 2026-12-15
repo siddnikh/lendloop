@@ -159,8 +159,16 @@ export const recordAutomationEvent = internalMutation({
       // row would tell both parties a delivered notification had failed.
       if (flagged) await ctx.db.delete(flagged._id);
     } else {
+      // A second execution of the same event can fail after the first one was confirmed;
+      // that must not tell the parties a delivered notification failed.
+      const notify = await ctx.db
+        .query("automationEvents")
+        .withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", notifyKey(row.eventId)))
+        .unique();
       // n8n's error workflow already alerts ops for a failed Discord post.
-      await flagUnconfirmed(ctx, row, { reason: "could not be posted to Discord.", alert: false });
+      if (notify?.status !== "sent") {
+        await flagUnconfirmed(ctx, row, { reason: "could not be posted to Discord.", alert: false });
+      }
     }
     return { ok: true as const, result };
   },

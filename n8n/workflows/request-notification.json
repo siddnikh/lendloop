@@ -297,7 +297,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Config').first().json.convexSiteUrl }}/n8n/automation-events",
+        "url": "={{ $('Config').first().json.convexSiteUrl.replace(/\\/+$/, '') }}/n8n/automation-events",
         "sendHeaders": true,
         "specifyHeaders": "keypair",
         "headerParameters": {
@@ -420,7 +420,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Config').first().json.convexSiteUrl }}/n8n/notification-check",
+        "url": "={{ $('Config').first().json.convexSiteUrl.replace(/\\/+$/, '') }}/n8n/notification-check",
         "sendHeaders": true,
         "specifyHeaders": "keypair",
         "headerParameters": {

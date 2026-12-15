@@ -44,7 +44,24 @@ describe("authorization", () => {
     await expectAppError(b.client.mutation(api.loans.markReturned, { loanId: loan }), "FORBIDDEN");
   });
 
-  test("owner cannot cancel", async () => {
+  test("the owner sees the borrower's note in the incoming list; nobody else does", async () => {
+    const { a, b, c, toolId } = await world();
+    const loan = await request(b.client, toolId, "2026-12-20", "2026-12-21", "Need it for the fence");
+    const incoming = await a.client.query(api.loans.listIncoming, {});
+    expect(incoming.find((l) => l.id === loan)?.note).toBe("Need it for the fence");
+    const mine = await b.client.query(api.loans.listMyRequests, {});
+    expect(mine.find((l) => l.id === loan)?.note).toBe("Need it for the fence");
+
+    expect(await c.client.query(api.loans.listIncoming, {})).toEqual([]);
+    expect(await c.client.query(api.loans.listMyRequests, {})).toEqual([]);
+    await expectAppError(c.client.query(api.loans.get, { loanId: loan }), "NOT_FOUND");
+    const tool = await c.client.query(api.tools.get, { toolId });
+    expect(JSON.stringify(tool)).not.toContain("fence");
+    expect(JSON.stringify(await c.client.query(api.tools.list, {}))).not.toContain("fence");
+    expect(JSON.stringify(await c.client.query(api.tools.listPublic, {}))).not.toContain("fence");
+  });
+
+  test("owner cannot cancel a pending request", async () => {
     const { a, b, toolId } = await world();
     const loan = await request(b.client, toolId, "2026-12-20", "2026-12-21");
     await expectAppError(a.client.mutation(api.loans.cancel, { loanId: loan }), "FORBIDDEN");
@@ -262,6 +279,22 @@ describe("overdue loans keep holding the tool", () => {
     await expectAppError(a.client.mutation(api.loans.approve, { loanId: next }), "CONFLICT");
     await a.client.mutation(api.loans.markReturned, { loanId: first });
     await a.client.mutation(api.loans.approve, { loanId: next });
+  });
+
+  test("a later booking can be requested but not approved while the last loan is overdue", async () => {
+    const { a, b, c, toolId } = await world();
+    const first = await request(b.client, toolId, TODAY, "2026-12-16");
+    await a.client.mutation(api.loans.approve, { loanId: first });
+    at("2026-12-18");
+    const later = await request(c.client, toolId, "2026-12-19", "2026-12-20");
+    const incoming = await a.client.query(api.loans.listIncoming, { status: "requested" });
+    expect(incoming.find((l) => l.id === later)?.conflict).toBe(true);
+    const err = await expectAppError(a.client.mutation(api.loans.approve, { loanId: later }), "CONFLICT");
+    expect(err.message).toContain("Mark that loan returned");
+    await a.client.mutation(api.loans.markReturned, { loanId: first });
+    const after = await a.client.query(api.loans.listIncoming, { status: "requested" });
+    expect(after.find((l) => l.id === later)?.conflict).toBe(false);
+    await a.client.mutation(api.loans.approve, { loanId: later });
   });
 });
 

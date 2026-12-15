@@ -283,6 +283,18 @@ describe("delivery confirmation", () => {
     expect(activity.map((a) => [a.kind, a.status])).toEqual([["notification", "sent"]]);
   });
 
+  test("a late failed write-back after a confirmed send does not flag the notification", async () => {
+    const { t } = setupTest();
+    const admin = await signIn(t, "Ada", { email: "admin@example.com" });
+    const { row, loanId, bob } = await deliveredRow(t);
+    await writeBack(t, row, "sent");
+    expect(await writeBack(t, row, "failed")).toEqual({ ok: true, result: "duplicate" });
+    expect(await failureEvents(t)).toHaveLength(0);
+    expect((await admin.client.query(api.admin.integrationHealth, {})).unconfirmed).toHaveLength(0);
+    const activity = await bob.client.query(api.activity.forLoan, { loanId });
+    expect(activity.map((a) => [a.kind, a.status])).toEqual([["notification", "sent"]]);
+  });
+
   test("an admin can resend an unconfirmed row but not a confirmed one", async () => {
     const { t, fetchMock } = setupTest();
     const admin = await signIn(t, "Ada", { email: "admin@example.com" });
@@ -322,6 +334,17 @@ describe("delivery confirmation", () => {
 describe("ops alerts", () => {
   const OPS_URL = "https://discord.test/api/webhooks/ops";
 
+  // Ops alerts share the fetch stub, so n8n answers are matched by URL, not by call order.
+  function n8nResponds(...statuses: number[]) {
+    let i = 0;
+    return async (url: string | URL | Request) =>
+      String(url) === OPS_URL
+        ? new Response(null, { status: 204 })
+        : new Response("{}", { status: statuses[Math.min(i++, statuses.length - 1)] });
+  }
+  const opsCalls = (fetchMock: { mock: { calls: unknown[][] } }) =>
+    fetchMock.mock.calls.filter(([url]) => url === OPS_URL).length;
+
   test("a dead-lettered delivery alerts the ops webhook once, without mentions or embeds", async () => {
     const { t, fetchMock } = setupTest({ fetchImpl: respond(401) });
     vi.stubEnv("OPS_DISCORD_WEBHOOK_URL", OPS_URL);
@@ -339,6 +362,41 @@ describe("ops alerts", () => {
     expect(body.content).toContain(row.eventId);
     expect(body.content).not.toContain("Alice");
     expect(body.content).not.toContain("Cordless drill");
+  });
+
+  test("a retry that delivers clears the dead-letter failure", async () => {
+    const { t, fetchMock } = setupTest({ fetchImpl: n8nResponds(401, 202) });
+    vi.stubEnv("OPS_DISCORD_WEBHOOK_URL", OPS_URL);
+    const admin = await signIn(t, "Ada", { email: "admin@example.com" });
+    const { bob, loanId } = await requestLoan(t);
+    await drainScheduled(t);
+    expect(await failureEvents(t)).toHaveLength(1);
+
+    const [dead] = await outboxRows(t);
+    await admin.client.mutation(api.admin.retryOutbox, { outboxId: dead._id });
+    await drainScheduled(t);
+    expect((await outboxRows(t))[0].status).toBe("delivered");
+    expect(await failureEvents(t)).toHaveLength(0);
+    expect((await admin.client.query(api.admin.integrationHealth, {})).failures).toEqual([]);
+    expect(await bob.client.query(api.activity.forLoan, { loanId })).toEqual([]);
+    expect(opsCalls(fetchMock)).toBe(1);
+  });
+
+  test("a retry that dies again records and alerts again", async () => {
+    const { t, fetchMock } = setupTest({ fetchImpl: n8nResponds(401) });
+    vi.stubEnv("OPS_DISCORD_WEBHOOK_URL", OPS_URL);
+    const admin = await signIn(t, "Ada", { email: "admin@example.com" });
+    await requestLoan(t);
+    await drainScheduled(t);
+    const [first] = await failureEvents(t);
+
+    vi.advanceTimersByTime(60_000);
+    await admin.client.mutation(api.admin.retryAllDead, {});
+    await drainScheduled(t);
+    const failures = await failureEvents(t);
+    expect(failures).toHaveLength(1);
+    expect(failures[0].occurredAt).toBeGreaterThan(first.occurredAt);
+    expect(opsCalls(fetchMock)).toBe(2);
   });
 
   test("a missed run alerts once per day", async () => {
@@ -387,5 +445,36 @@ describe("maintenance", () => {
     vi.advanceTimersByTime(31 * 86_400_000);
     expect(await t.mutation(internal.maintenance.retention, {})).toEqual({ deleted: 1 });
     expect(await outboxRows(t)).toHaveLength(0);
+  });
+
+  test("retention purges dead rows after 90 days", async () => {
+    const { t } = setupTest({ fetchImpl: respond(401) });
+    await requestLoan(t);
+    await drainScheduled(t);
+    vi.advanceTimersByTime(89 * 86_400_000);
+    expect(await t.mutation(internal.maintenance.retention, {})).toEqual({ deleted: 0 });
+    vi.advanceTimersByTime(2 * 86_400_000);
+    expect(await t.mutation(internal.maintenance.retention, {})).toEqual({ deleted: 1 });
+    expect(await outboxRows(t)).toHaveLength(0);
+  });
+
+  test("retention keeps going while it deletes full batches", async () => {
+    const { t } = setupTest();
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 1_200; i++) {
+        await ctx.db.insert("automationEvents", {
+          idempotencyKey: `missed-run:old-${i}`,
+          kind: "missed_run",
+          status: "failed",
+          channel: "convex",
+          occurredAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+      }
+    });
+    vi.advanceTimersByTime(181 * 86_400_000);
+    expect(await t.mutation(internal.maintenance.retention, {})).toEqual({ deleted: 500 });
+    await drainScheduled(t);
+    expect(await t.run((ctx) => ctx.db.query("automationEvents").collect())).toHaveLength(0);
   });
 });

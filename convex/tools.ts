@@ -1,6 +1,6 @@
-/* eslint-disable no-restricted-imports */
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
+// eslint-disable-next-line no-restricted-imports -- listPublic is the one unauthenticated query here.
 import { query, type MutationCtx } from "./_generated/server";
 import { writeAudit } from "./lib/audit";
 import { requireToolOwner } from "./lib/auth";
