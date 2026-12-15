@@ -126,16 +126,6 @@ These are not requirements of the take-home. They are what the reviewers care ab
 - **Production quality:** logging and observability.
 - **Documentation:** clear documentation of architecture, decisions and interfaces.
 
-### 8.2 Next step after submission
-
-- A technical and product interview: a walkthrough of the solution, its architecture, the security mindset, and collaboration style.
-- The application email needs:
-  - the GitHub repo
-  - a portfolio
-  - optionally 1–2 other projects
-  - a short note on a security or privacy measure implemented (or that would be implemented) in a healthcare or similar setting
-  - the word "pineapple"
-
 ## 9. Design decisions
 
 These are my choices where the brief leaves room. The reasoning behind the larger ones is in `README.md` and `docs/BACKEND.md`.
