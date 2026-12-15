@@ -63,7 +63,14 @@ function RequestRow({ loan }: { loan: LoanView }) {
       </>
     );
   } else if (display === "cancelled") {
-    context = "Cancelled";
+    context =
+      loan.cancelReason === "owner"
+        ? `${name} cancelled the booking.`
+        : loan.cancelReason === "listing_removed"
+          ? "Cancelled because the listing was removed."
+          : loan.cancelReason === "expired"
+            ? `Expired. ${name} didn’t reply before the start date.`
+            : "Cancelled";
   } else if (display === "returned") {
     context = "Returned";
   }

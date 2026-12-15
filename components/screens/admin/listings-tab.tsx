@@ -38,7 +38,7 @@ function RemoveDialog({ tool, onClose }: { tool: ToolCard | null; onClose: () =>
       open={tool !== null}
       onOpenChange={(open) => !open && close()}
       title={tool ? `Remove ${tool.name} by ${tool.owner.firstName}?` : "Remove listing?"}
-      description="The owner will be notified and pending requests cancelled."
+      description="Pending requests and bookings that haven’t started are cancelled and their borrowers notified. A loan already under way stays open until it’s returned."
       confirmLabel="Remove Listing"
       pendingLabel="Removing…"
       pending={pending}
