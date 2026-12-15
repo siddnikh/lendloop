@@ -218,8 +218,12 @@
       "parameters": {
         "authentication": "webhook",
         "operation": "sendLegacy",
-        "content": "=Hi {{ $json.borrowerFirstName }}, *{{ $json.toolName }}* was due back on {{ $json.endDate }} ({{ $json.daysOverdue }} days ago). Please arrange the return: {{ $json.link }}",
-        "options": {}
+        "content": "=Hi {{ $json.borrowerFirstName }}, one of your LendLoop loans needs your attention. Sign in to see it: {{ $json.link }}",
+        "options": {
+          "flags": [
+            "SUPPRESS_EMBEDS"
+          ]
+        }
       },
       "id": "ef012fa8-aee9-7a1f-053f-c13454a2427c",
       "name": "Send reminder",
@@ -244,7 +248,7 @@
       "parameters": {
         "mode": "runOnceForEachItem",
         "language": "javaScript",
-        "jsCode": "const e = $input.item.json.error;\nif (e === undefined || e === null || e === '') return { json: { status: 'sent' } };\nlet m = typeof e === 'string' ? e : e.message || 'unknown error';\nm = m.replace(/https?:\\/\\/\\S+/gi, '[url]').replace(/[A-Za-z0-9+\\/_=-]{24,}/g, '[redacted]').slice(0, 300);\nreturn { json: { status: 'failed', error: m } };"
+        "jsCode": "const e = $input.item.json.error;\nif (e === undefined || e === null || e === '') return { json: { status: 'sent' } };\nlet m = typeof e === 'string' ? e : e.message || 'unknown error';\nconst uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nm = m.replace(/https?:\\/\\/\\S+/gi, '[url]').replace(/[A-Za-z0-9+\\/_=-]{24,}/g, (t) => (uuid.test(t) ? t : '[redacted]')).slice(0, 300);\nreturn { json: { status: 'failed', error: m } };"
       },
       "id": "64976a20-4b41-b44f-1c45-80b5593de698",
       "name": "Delivery result",
@@ -329,13 +333,14 @@
       ],
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const rows = $('Build reminder status').all();\nconst failed = rows.filter((r) => r.json.status === 'failed').length;\nreturn [{ json: { failed, total: rows.length } }];"
+        "jsCode": "const rows = $input.all().map((r) => r.json);\nconst failed = rows.filter((r) => r.status === 'failed').length;\nconst unrecorded = rows.filter((r) => r.recorded === false).length;\nreturn [{ json: { failed, unrecorded, total: rows.length } }];"
       },
       "id": "d9c5ad5d-92f4-fdab-e5d1-e2e04582277c",
       "name": "Count failures",
@@ -364,9 +369,18 @@
                 "type": "number",
                 "operation": "gt"
               }
+            },
+            {
+              "id": "a27986ce-aaaf-4870-b30f-18a233ebede6",
+              "leftValue": "={{ $json.unrecorded }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
             }
           ],
-          "combinator": "and"
+          "combinator": "or"
         },
         "options": {}
       },
@@ -382,7 +396,7 @@
     {
       "parameters": {
         "errorType": "errorMessage",
-        "errorMessage": "={{ $json.failed + ' of ' + $json.total + ' reminders failed' }}"
+        "errorMessage": "={{ $json.failed + ' of ' + $json.total + ' reminders failed to send, ' + $json.unrecorded + ' could not be recorded in Convex' }}"
       },
       "id": "55c514fe-dcb4-b0c1-efed-f4aaad1a1c69",
       "name": "Stop: reminders failed",
@@ -391,6 +405,36 @@
       "position": [
         2400,
         80
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { status: $('Build reminder status').item.json.status, recorded: true } };"
+      },
+      "id": "46f259b3-1215-4eb9-ad8e-fe08b5994ea7",
+      "name": "Reminder recorded",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { status: $('Build reminder status').item.json.status, recorded: false } };"
+      },
+      "id": "4af46e7f-cc6c-4062-959b-9250789d91fb",
+      "name": "Write-back failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        420
       ]
     }
   ],
@@ -563,7 +607,14 @@
       "main": [
         [
           {
-            "node": "Loop Over Items",
+            "node": "Reminder recorded",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write-back failed",
             "type": "main",
             "index": 0
           }
@@ -586,6 +637,28 @@
         [
           {
             "node": "Stop: reminders failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reminder recorded": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write-back failed": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
             "type": "main",
             "index": 0
           }
