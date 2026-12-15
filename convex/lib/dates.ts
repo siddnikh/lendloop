@@ -40,3 +40,15 @@ export function rangesOverlap(
 ): boolean {
   return a.startDate <= b.endDate && b.startDate <= a.endDate;
 }
+
+// An approved loan that is past its end date but not returned still holds the tool today.
+export function heldRange(
+  loan: { startDate: string; endDate: string },
+  today: string,
+): { startDate: string; endDate: string } {
+  return { startDate: loan.startDate, endDate: loan.endDate < today ? today : loan.endDate };
+}
+
+export function isExpiredRequest(loan: { status: string; startDate: string }, today: string): boolean {
+  return loan.status === "requested" && loan.startDate < today;
+}

@@ -4,11 +4,12 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx } from "./_generated/server";
 import { writeAudit } from "./lib/audit";
 import { requireToolOwner } from "./lib/auth";
-import { todayUtc } from "./lib/dates";
+import { isExpiredRequest, todayUtc } from "./lib/dates";
 import { appError } from "./lib/errors";
 import { userMutation, userQuery } from "./lib/functions";
 import { cleanSingleLine, cleanText, requireLength } from "./lib/sanitize";
 import {
+  currentDay,
   toLoanView,
   toToolCard,
   upcomingApprovedRanges,
@@ -35,7 +36,7 @@ function validDescription(description: string) {
 export const listPublic = query({
   args: { category: v.optional(categoryValidator) },
   handler: async (ctx, { category }): Promise<{ name: string; category: Category }[]> => {
-    const today = todayUtc();
+    const today = await currentDay(ctx);
     const tools = await ctx.db
       .query("tools")
       .withIndex("by_status_category", (q) =>
@@ -47,7 +48,7 @@ export const listPublic = query({
       .take(PUBLIC_LIMIT);
     const out: { name: string; category: Category }[] = [];
     for (const tool of tools) {
-      const ranges = await upcomingApprovedRanges(ctx, tool._id);
+      const ranges = await upcomingApprovedRanges(ctx, tool._id, today);
       if (availabilityFrom(ranges, today) === "on_loan") continue;
       out.push({ name: tool.name, category: tool.category });
     }
@@ -58,6 +59,7 @@ export const listPublic = query({
 export const list = userQuery({
   args: { category: v.optional(categoryValidator) },
   handler: async (ctx, { category }): Promise<ToolCard[]> => {
+    const today = await currentDay(ctx);
     const tools = await ctx.db
       .query("tools")
       .withIndex("by_status_category", (q) =>
@@ -67,7 +69,7 @@ export const list = userQuery({
       )
       .order("desc")
       .take(PUBLIC_LIMIT);
-    return Promise.all(tools.map((t) => toToolCard(ctx, t, ctx.user._id)));
+    return Promise.all(tools.map((t) => toToolCard(ctx, t, ctx.user._id, today)));
   },
 });
 
@@ -85,13 +87,15 @@ export const get = userQuery({
     if (removed && tool.ownerId !== ctx.user._id && myLoans.length === 0) {
       throw appError("NOT_FOUND", "That tool doesn't exist.");
     }
-    const card = await toToolCard(ctx, tool, ctx.user._id);
-    const open = myLoans.find((l) => l.status === "requested") ?? null;
+    const today = await currentDay(ctx);
+    const card = await toToolCard(ctx, tool, ctx.user._id, today);
+    const open =
+      myLoans.find((l) => l.status === "requested" && !isExpiredRequest(l, today)) ?? null;
     return {
       ...card,
       removed,
-      bookedRanges: await upcomingApprovedRanges(ctx, toolId),
-      myOpenRequest: open ? await toLoanView(ctx, open, ctx.user._id) : null,
+      bookedRanges: await upcomingApprovedRanges(ctx, toolId, today),
+      myOpenRequest: open ? await toLoanView(ctx, open, ctx.user._id, { today }) : null,
     };
   },
 });
@@ -99,6 +103,7 @@ export const get = userQuery({
 export const listMine = userQuery({
   args: {},
   handler: async (ctx): Promise<MyToolCard[]> => {
+    const today = await currentDay(ctx);
     const tools = await ctx.db
       .query("tools")
       .withIndex("by_owner", (q) => q.eq("ownerId", ctx.user._id).eq("listingStatus", "active"))
@@ -111,8 +116,8 @@ export const listMine = userQuery({
           .withIndex("by_tool", (q) => q.eq("toolId", tool._id).eq("status", "requested"))
           .collect();
         return {
-          ...(await toToolCard(ctx, tool, ctx.user._id)),
-          pendingRequestCount: pending.length,
+          ...(await toToolCard(ctx, tool, ctx.user._id, today)),
+          pendingRequestCount: pending.filter((l) => !isExpiredRequest(l, today)).length,
         };
       }),
     );
@@ -184,17 +189,29 @@ export const update = userMutation({
   },
 });
 
-export async function cancelPendingForRemovedTool(
+// A loan that has already started stays approved: the tool is with the borrower and still has
+// to come back and be marked returned.
+export async function cancelOpenLoansForRemovedTool(
   ctx: MutationCtx,
   tool: Doc<"tools">,
   actorId: Id<"users">,
+  opts: { includeFutureBookings: boolean },
 ) {
   const pending = await ctx.db
     .query("loans")
     .withIndex("by_tool", (q) => q.eq("toolId", tool._id).eq("status", "requested"))
     .collect();
+  const today = todayUtc();
+  const future = opts.includeFutureBookings
+    ? (
+        await ctx.db
+          .query("loans")
+          .withIndex("by_tool", (q) => q.eq("toolId", tool._id).eq("status", "approved"))
+          .collect()
+      ).filter((l) => l.startDate > today)
+    : [];
   const now = Date.now();
-  for (const loan of pending) {
+  for (const loan of [...pending, ...future]) {
     await ctx.db.patch(loan._id, {
       status: "cancelled",
       cancelledAt: now,
@@ -206,6 +223,7 @@ export async function cancelPendingForRemovedTool(
       action: "loan.cancel_listing_removed",
       targetTable: "loans",
       targetId: loan._id,
+      details: { from: loan.status },
     });
     await enqueue(ctx, {
       type: "loan.cancelled",
@@ -220,14 +238,18 @@ export const remove = userMutation({
   args: { toolId: v.id("tools") },
   handler: async (ctx, { toolId }): Promise<null> => {
     const tool = await requireToolOwner(ctx, ctx.user, toolId);
-    const active = await ctx.db
+    const approved = await ctx.db
       .query("loans")
       .withIndex("by_tool", (q) => q.eq("toolId", toolId).eq("status", "approved"))
-      .first();
-    if (active) {
+      .collect();
+    const today = todayUtc();
+    if (approved.some((l) => l.startDate <= today)) {
+      throw appError("CONFLICT", "This tool is out on loan. Mark it returned first.");
+    }
+    if (approved.length > 0) {
       throw appError(
         "CONFLICT",
-        "This tool is out on loan or booked. Mark it returned or cancel the booking first.",
+        "This tool has an upcoming booking. Cancel the booking from Incoming Requests first.",
       );
     }
     await ctx.db.patch(toolId, {
@@ -237,7 +259,7 @@ export const remove = userMutation({
       removalReason: "owner_deleted",
       updatedAt: Date.now(),
     });
-    await cancelPendingForRemovedTool(ctx, tool, ctx.user._id);
+    await cancelOpenLoansForRemovedTool(ctx, tool, ctx.user._id, { includeFutureBookings: false });
     await writeAudit(ctx, {
       actorId: ctx.user._id,
       action: "tool.delete",

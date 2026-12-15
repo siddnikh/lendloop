@@ -6,9 +6,9 @@ import { writeAudit } from "./lib/audit";
 import { appError } from "./lib/errors";
 import { adminMutation, adminQuery } from "./lib/functions";
 import { cleanSingleLine, requireLength } from "./lib/sanitize";
-import { toLoanView, toPublicPerson, type AdminLoanView } from "./lib/views";
+import { currentDay, toLoanView, toPublicPerson, type AdminLoanView } from "./lib/views";
 import { loanStatusValidator } from "./schema";
-import { cancelPendingForRemovedTool } from "./tools";
+import { cancelOpenLoansForRemovedTool } from "./tools";
 
 const OUTBOX_STATUSES = ["pending", "delivering", "delivered", "dead"] as const;
 
@@ -29,7 +29,7 @@ export const removeTool = adminMutation({
       removalNote: removalNote || undefined,
       updatedAt: now,
     });
-    await cancelPendingForRemovedTool(ctx, tool, ctx.user._id);
+    await cancelOpenLoansForRemovedTool(ctx, tool, ctx.user._id, { includeFutureBookings: true });
     await writeAudit(ctx, {
       actorId: ctx.user._id,
       action: "tool.admin_remove",
@@ -44,6 +44,7 @@ export const removeTool = adminMutation({
 export const listAllLoans = adminQuery({
   args: { status: v.optional(loanStatusValidator), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { status, paginationOpts }): Promise<PaginationResult<AdminLoanView>> => {
+    const today = await currentDay(ctx);
     const page = status
       ? await ctx.db
           .query("loans")
@@ -53,7 +54,7 @@ export const listAllLoans = adminQuery({
       : await ctx.db.query("loans").order("desc").paginate(paginationOpts);
     const views = await Promise.all(
       page.page.map(async (loan): Promise<AdminLoanView> => {
-        const view = await toLoanView(ctx, loan, ctx.user._id, { asAdmin: true });
+        const view = await toLoanView(ctx, loan, ctx.user._id, { today, asAdmin: true });
         return {
           ...view,
           owner: toPublicPerson(await ctx.db.get(loan.ownerId)),

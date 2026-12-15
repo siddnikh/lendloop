@@ -119,7 +119,12 @@ export default defineSchema({
     cancelledAt: v.optional(v.number()),
     cancelledBy: v.optional(v.id("users")),
     cancelReason: v.optional(
-      v.union(v.literal("borrower"), v.literal("listing_removed")),
+      v.union(
+        v.literal("borrower"),
+        v.literal("owner"),
+        v.literal("listing_removed"),
+        v.literal("expired"),
+      ),
     ),
     returnedAt: v.optional(v.number()),
     returnedBy: v.optional(v.id("users")),
@@ -181,6 +186,13 @@ export default defineSchema({
   })
     .index("by_target", ["targetTable", "targetId", "at"])
     .index("by_actor", ["actorId", "at"]),
+
+  // Touched once a day so queries that depend on the date re-run at UTC midnight.
+  clock: defineTable({
+    key: v.literal("day"),
+    day: v.string(),
+    tickedAt: v.number(),
+  }).index("by_key", ["key"]),
 
   integrationState: defineTable({
     key: v.literal("singleton"),

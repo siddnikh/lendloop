@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { api } from "../../convex/_generated/api";
+import { api, internal } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { TODAY, createTool, expectAppError, setupTest, signIn, teardownTest, type T } from "./setup";
 
@@ -233,5 +233,123 @@ describe("outbox", () => {
     expect(row.payload.tool.name).not.toContain("@");
     expect(row.payload.tool.name).not.toContain("`");
     expect(row.payload.tool.name).toContain("everyone");
+  });
+});
+
+const at = (day: string) => vi.setSystemTime(new Date(`${day}T10:00:00.000Z`));
+
+describe("overdue loans keep holding the tool", () => {
+  test("a request overlapping today is refused while the last loan is overdue", async () => {
+    const { a, b, c, toolId } = await world();
+    const first = await request(b.client, toolId, TODAY, "2026-12-16");
+    await a.client.mutation(api.loans.approve, { loanId: first });
+    at("2026-12-18");
+    await expectAppError(request(c.client, toolId, "2026-12-18", "2026-12-19"), "CONFLICT");
+    const detail = await c.client.query(api.tools.get, { toolId });
+    expect(detail.availability).toBe("on_loan");
+    expect(detail.bookedRanges).toEqual([{ startDate: TODAY, endDate: "2026-12-18" }]);
+    await request(c.client, toolId, "2026-12-19", "2026-12-20");
+  });
+
+  test("a request can't be approved for a day the overdue tool is still out", async () => {
+    const { a, b, c, toolId } = await world();
+    const first = await request(b.client, toolId, TODAY, "2026-12-16");
+    await a.client.mutation(api.loans.approve, { loanId: first });
+    const next = await request(c.client, toolId, "2026-12-17", "2026-12-18");
+    at("2026-12-17");
+    const incoming = await a.client.query(api.loans.listIncoming, { status: "requested" });
+    expect(incoming.find((l) => l.id === next)?.conflict).toBe(true);
+    await expectAppError(a.client.mutation(api.loans.approve, { loanId: next }), "CONFLICT");
+    await a.client.mutation(api.loans.markReturned, { loanId: first });
+    await a.client.mutation(api.loans.approve, { loanId: next });
+  });
+});
+
+describe("owner cancels a booking", () => {
+  test("owner can cancel an approved loan before it starts and the borrower is notified", async () => {
+    const { t, a, b, toolId } = await world();
+    const loan = await request(b.client, toolId, "2026-12-20", "2026-12-21");
+    await a.client.mutation(api.loans.approve, { loanId: loan });
+    await a.client.mutation(api.loans.cancel, { loanId: loan });
+    expect(await t.run((ctx) => ctx.db.get(loan))).toMatchObject({
+      status: "cancelled",
+      cancelReason: "owner",
+      cancelledBy: a.id,
+    });
+    const rows = (await outbox(t)).filter((r) => r.eventType === "loan.cancelled");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].payload.recipient).toMatchObject({ role: "borrower", firstName: "Bob" });
+    expect((await b.client.query(api.loans.get, { loanId: loan })).cancelReason).toBe("owner");
+    await a.client.mutation(api.tools.remove, { toolId });
+  });
+
+  test("owner cannot cancel a started loan or a pending request", async () => {
+    const { a, b, c, toolId } = await world();
+    const started = await request(b.client, toolId, TODAY, "2026-12-16");
+    await a.client.mutation(api.loans.approve, { loanId: started });
+    const err = await expectAppError(a.client.mutation(api.loans.cancel, { loanId: started }), "CONFLICT");
+    expect(err.message).toContain("Mark it returned");
+    const pending = await request(c.client, toolId, "2026-12-20", "2026-12-21");
+    await expectAppError(a.client.mutation(api.loans.cancel, { loanId: pending }), "FORBIDDEN");
+  });
+
+  test("markReturned on a future booking points the owner at cancelling", async () => {
+    const { a, b, toolId } = await world();
+    const loan = await request(b.client, toolId, "2026-12-20", "2026-12-21");
+    await a.client.mutation(api.loans.approve, { loanId: loan });
+    const err = await expectAppError(a.client.mutation(api.loans.markReturned, { loanId: loan }), "CONFLICT");
+    expect(err.message).toBe("This loan hasn't started yet. Cancel the booking instead.");
+  });
+});
+
+describe("expired requests", () => {
+  test("an expired request no longer blocks a new one for the same tool", async () => {
+    const { b, toolId } = await world();
+    await request(b.client, toolId, TODAY, "2026-12-16");
+    at("2026-12-17");
+    expect((await b.client.query(api.tools.get, { toolId })).myOpenRequest).toBeNull();
+    await request(b.client, toolId, "2026-12-18", "2026-12-19");
+  });
+
+  test("expired requests don't count toward the open-request cap", async () => {
+    const { a, b } = await world();
+    for (let i = 0; i < 10; i++) {
+      const tool = await createTool(a.client, { name: `Tool ${i}` });
+      await request(b.client, tool, TODAY, TODAY);
+    }
+    const extra = await createTool(a.client, { name: "Extra" });
+    await expectAppError(request(b.client, extra, "2026-12-20", "2026-12-20"), "LIMIT");
+    at("2026-12-16");
+    await request(b.client, extra, "2026-12-20", "2026-12-20");
+  });
+
+  test("the daily rollover expires stale requests, leaves live ones and ticks the clock", async () => {
+    const { t, b, c, toolId } = await world();
+    const stale = await request(b.client, toolId, TODAY, "2026-12-28");
+    const live = await request(c.client, toolId, "2026-12-16", "2026-12-17");
+    vi.setSystemTime(new Date("2026-12-16T00:00:05.000Z"));
+    expect(await t.mutation(internal.loans.dailyRollover, {})).toEqual({ day: "2026-12-16", expired: 1 });
+    expect(await t.mutation(internal.loans.dailyRollover, {})).toEqual({ day: "2026-12-16", expired: 0 });
+    expect(await t.run((ctx) => ctx.db.get(stale))).toMatchObject({ status: "cancelled", cancelReason: "expired" });
+    expect((await t.run((ctx) => ctx.db.get(live)))?.status).toBe("requested");
+    const clocks = await t.run((ctx) => ctx.db.query("clock").collect());
+    expect(clocks).toHaveLength(1);
+    expect(clocks[0].day).toBe("2026-12-16");
+    const audit = await t.run((ctx) => ctx.db.query("auditLog").collect());
+    expect(audit.filter((r) => r.action === "loan.expire").map((r) => r.targetId)).toEqual([stale]);
+  });
+});
+
+describe("decline reason privacy", () => {
+  test("only the two parties see the decline reason", async () => {
+    const { a, b, admin, toolId } = await world();
+    const loan = await request(b.client, toolId, "2026-12-20", "2026-12-21");
+    await a.client.mutation(api.loans.decline, { loanId: loan, reason: "family visiting" });
+    expect((await b.client.query(api.loans.get, { loanId: loan })).declineReason).toBe("family visiting");
+    expect((await a.client.query(api.loans.get, { loanId: loan })).declineReason).toBe("family visiting");
+    const asAdmin = await admin.client.query(api.loans.get, { loanId: loan });
+    expect(JSON.stringify(asAdmin)).not.toContain("family visiting");
+    const all = await admin.client.query(api.admin.listAllLoans, { paginationOpts: { numItems: 10, cursor: null } });
+    expect(JSON.stringify(all)).not.toContain("family visiting");
   });
 });
