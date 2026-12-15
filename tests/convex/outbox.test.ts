@@ -271,7 +271,7 @@ describe("delivery confirmation", () => {
   test("a failed Discord write-back flags the row at once and a late success clears it", async () => {
     const { t } = setupTest();
     const admin = await signIn(t, "Ada", { email: "admin@example.com" });
-    const { row } = await deliveredRow(t);
+    const { row, loanId, bob } = await deliveredRow(t);
     await writeBack(t, row, "failed");
     expect(await failureEvents(t)).toHaveLength(1);
     expect((await admin.client.query(api.admin.integrationHealth, {})).unconfirmed).toHaveLength(1);
@@ -279,6 +279,8 @@ describe("delivery confirmation", () => {
     await writeBack(t, row, "sent");
     expect(await failureEvents(t)).toHaveLength(0);
     expect((await admin.client.query(api.admin.integrationHealth, {})).unconfirmed).toHaveLength(0);
+    const activity = await bob.client.query(api.activity.forLoan, { loanId });
+    expect(activity.map((a) => [a.kind, a.status])).toEqual([["notification", "sent"]]);
   });
 
   test("an admin can resend an unconfirmed row but not a confirmed one", async () => {

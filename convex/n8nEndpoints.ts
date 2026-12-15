@@ -9,6 +9,8 @@ import { appLink, flagUnconfirmed, notifyKey, unconfirmedKey } from "./outbox";
 import { automationStatusValidator } from "./schema";
 
 export const OVERDUE_BATCH_LIMIT = 100;
+// One index query per scanned loan plus two gets per returned loan keeps this near 2,200 of
+// Convex's 4,096 index ranges per transaction (and about 12,000 of 32,000 scanned documents).
 const OVERDUE_SCAN_LIMIT = 2_000;
 // A run that fetched just before midnight UTC may write back just after it.
 const REMINDER_KEY_GRACE_MS = 3_600_000;
@@ -153,14 +155,9 @@ export const recordAutomationEvent = internalMutation({
         .query("automationEvents")
         .withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", unconfirmedKey(row.eventId)))
         .unique();
-      if (flagged) {
-        await upsertAutomationEvent(ctx, {
-          idempotencyKey: flagged.idempotencyKey,
-          kind: "delivery_failure",
-          status: "sent",
-          channel: "discord",
-        });
-      }
+      // Deleted rather than marked sent: activity shows a delivery_failure by kind, so a kept
+      // row would tell both parties a delivered notification had failed.
+      if (flagged) await ctx.db.delete(flagged._id);
     } else {
       // n8n's error workflow already alerts ops for a failed Discord post.
       await flagUnconfirmed(ctx, row, { reason: "could not be posted to Discord.", alert: false });
