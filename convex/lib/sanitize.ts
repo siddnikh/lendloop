@@ -27,15 +27,41 @@ export function requireLength(
   return value;
 }
 
-// Outbound text ends up in a Discord channel: "@" would ping (e.g. a tool named
-// "@everyone") and backticks break formatting, so both are neutralised here.
+// Outbound text is posted by a trusted bot account, so anything Discord would render as a
+// mention, link, masked link or formatting is swapped for an inert lookalike. "@" pings,
+// "<" starts channel and role mentions, "://" makes a clickable link, brackets build
+// masked links, and the rest is markdown.
+const OUTBOUND_LOOKALIKES: Record<string, string> = {
+  "@": "＠",
+  "<": "‹",
+  ">": "›",
+  "[": "［",
+  "]": "］",
+  "(": "（",
+  ")": "）",
+  "*": "＊",
+  _: "＿",
+  "~": "～",
+  "|": "｜",
+  "#": "＃",
+  "\\": "＼",
+};
+
 export function sanitizeOutbound(value: string, max: number): string {
-  return cleanSingleLine(value).replace(/@/g, "＠").replace(/`/g, "").slice(0, max);
+  return cleanSingleLine(value)
+    .replace(/`/g, "")
+    .replace(/:\/\//g, ":／／")
+    .replace(/[@<>[\]()*_~|#\\]/g, (c) => OUTBOUND_LOOKALIKES[c])
+    .slice(0, max);
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Event ids are UUIDs and are needed to debug, so they survive; any other long token-like
+// run (webhook tokens, secrets, signatures) is removed.
 export function redact(value: string, max = 300): string {
   return cleanSingleLine(value)
     .replace(/https?:\/\/\S+/gi, "[url]")
-    .replace(/[A-Za-z0-9+/_=-]{24,}/g, "[redacted]")
+    .replace(/[A-Za-z0-9+/_=-]{24,}/g, (m) => (UUID.test(m) ? m : "[redacted]"))
     .slice(0, max);
 }

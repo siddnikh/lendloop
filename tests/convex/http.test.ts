@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api } from "../../convex/_generated/api";
+import { api, internal } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { signRequest } from "../../convex/lib/hmac";
+import { OVERDUE_BATCH_LIMIT } from "../../convex/n8nEndpoints";
 import {
   TEST_ENV,
   createTool,
@@ -247,6 +248,176 @@ describe("overdue loans and reminder write-backs", () => {
     expect(row.detail).toContain("[redacted]");
     expect(row.detail).not.toContain("SECRETTOKEN");
     expect(row.detail).not.toContain("discord.com");
+  });
+});
+
+describe("reminder write-backs are cross-checked", () => {
+  test("a key for another day is rejected, apart from yesterday just after midnight", async () => {
+    const { loanId } = await overdueSetup(t);
+    const post = (date: string) =>
+      signedFetch(t, "POST", "/n8n/reminder-status", reminderBody(loanId, date, "sent"));
+    expect((await post("2026-12-20")).status).toBe(400);
+    expect((await post("2026-12-18")).status).toBe(400);
+    expect(await eventsFor(t, `reminder:${loanId}:2026-12-18`)).toHaveLength(0);
+
+    vi.setSystemTime(new Date("2026-12-20T00:10:00.000Z"));
+    expect((await post("2026-12-19")).status).toBe(200);
+  });
+
+  test("a loan that is no longer overdue is acknowledged but not recorded", async () => {
+    const { alice, loanId } = await overdueSetup(t);
+    await alice.client.mutation(api.loans.markReturned, { loanId });
+    const res = await signedFetch(t, "POST", "/n8n/reminder-status", reminderBody(loanId, "2026-12-19", "sent"));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ result: "ignored" });
+    expect(await eventsFor(t, `reminder:${loanId}:2026-12-19`)).toHaveLength(0);
+  });
+});
+
+describe("overdue batches with a backlog", () => {
+  async function seedOverdue(count: number) {
+    return t.run(async (ctx) => {
+      const now = Date.now();
+      const user = (name: string) =>
+        ctx.db.insert("users", {
+          tokenIdentifier: `test|${name}`,
+          clerkUserId: name,
+          firstName: name,
+          role: "user",
+          trustedLender: false,
+          createdAt: now,
+          lastSeenAt: now,
+        });
+      const ownerId = await user("Owner");
+      const borrowerId = await user("Borrower");
+      const toolId = await ctx.db.insert("tools", {
+        ownerId,
+        name: "Saw",
+        category: "hand_tools",
+        condition: "good",
+        description: "",
+        listingStatus: "active",
+        createdAt: now,
+        updatedAt: now,
+      });
+      const ids: Id<"loans">[] = [];
+      for (let i = 0; i < count; i++) {
+        const day = String(1 + (i % 28)).padStart(2, "0");
+        ids.push(
+          await ctx.db.insert("loans", {
+            toolId,
+            ownerId,
+            borrowerId,
+            startDate: `2026-11-${day}`,
+            endDate: `2026-11-${day}`,
+            status: "approved",
+            requestedAt: now,
+          }),
+        );
+      }
+      return ids;
+    });
+  }
+
+  async function fetchAndSend() {
+    const body = await (await signedFetch(t, "GET", "/n8n/overdue-loans")).json();
+    for (const loan of body.loans as { loanId: string; reminderKey: string }[]) {
+      await t.mutation(internal.n8nEndpoints.recordReminder, {
+        reminderKey: loan.reminderKey,
+        loanId: loan.loanId,
+        status: "sent",
+        n8nExecutionId: "exec",
+      });
+    }
+    return (body.loans as { loanId: string }[]).map((l) => l.loanId);
+  }
+
+  test("loans left out of a full batch go first the next day", async () => {
+    const ids = await seedOverdue(OVERDUE_BATCH_LIMIT + 5);
+    const day1 = await fetchAndSend();
+    expect(day1).toHaveLength(OVERDUE_BATCH_LIMIT);
+    const missed = ids.filter((id) => !day1.includes(id));
+    expect(missed).toHaveLength(5);
+
+    vi.setSystemTime(new Date("2026-12-16T08:00:00.000Z"));
+    const day2 = await fetchAndSend();
+    expect(day2.slice(0, 5).sort()).toEqual([...missed].sort());
+  });
+});
+
+describe("notification pre-send check", () => {
+  async function eventSetup() {
+    const alice = await signIn(t, "Alice");
+    const bob = await signIn(t, "Bob");
+    const toolId = await createTool(alice.client);
+    const loanId = await bob.client.mutation(api.loans.request, {
+      toolId,
+      startDate: "2026-12-16",
+      endDate: "2026-12-17",
+    });
+    const outbox = await t.run((ctx) => ctx.db.query("webhookOutbox").first());
+    return { loanId, eventId: outbox!.eventId };
+  }
+  const check = (eventId: string, loanId: string) =>
+    signedFetch(t, "POST", "/n8n/notification-check", JSON.stringify({ v: 1, eventId, loanId }));
+  const notify = (eventId: string, loanId: string, status: "sent" | "failed") =>
+    signedFetch(
+      t,
+      "POST",
+      "/n8n/automation-events",
+      JSON.stringify({
+        v: 1,
+        idempotencyKey: `notify:${eventId}`,
+        kind: "notification",
+        status,
+        eventId,
+        loanId,
+        channel: "discord",
+        n8nExecutionId: "exec-1",
+      }),
+    );
+
+  test("says send until a sent write-back exists, then says skip", async () => {
+    const { loanId, eventId } = await eventSetup();
+    expect(await (await check(eventId, loanId)).json()).toEqual({ send: true });
+    await notify(eventId, loanId, "failed");
+    expect(await (await check(eventId, loanId)).json()).toEqual({ send: true });
+    await notify(eventId, loanId, "sent");
+    expect(await (await check(eventId, loanId)).json()).toEqual({ send: false });
+  });
+
+  test("an event Convex never sent, or with the wrong loan, is rejected", async () => {
+    const { loanId, eventId } = await eventSetup();
+    const other = await t.run((ctx) => ctx.db.query("tools").first());
+    expect((await check("3a088b4a-fbce-45f3-8db3-2bc94c7ace8a", loanId)).status).toBe(400);
+    expect((await check(eventId, other!._id)).status).toBe(400);
+  });
+
+  test("the check needs a valid signature", async () => {
+    const { loanId, eventId } = await eventSetup();
+    const res = await signedFetch(
+      t,
+      "POST",
+      "/n8n/notification-check",
+      JSON.stringify({ v: 1, eventId, loanId }),
+      { secret: TEST_ENV.CONVEX_TO_N8N_HMAC_SECRET },
+    );
+    expect(res.status).toBe(401);
+  });
+
+  test("a notification write-back must match an outbox event and its loan", async () => {
+    const { loanId, eventId } = await eventSetup();
+    const second = await t.run((ctx) => ctx.db.query("loans").first());
+    expect((await notify("3a088b4a-fbce-45f3-8db3-2bc94c7ace8a", loanId, "sent")).status).toBe(400);
+    const otherLoan = await t.run(async (ctx) => {
+      const loan = second!;
+      const { _id, _creationTime, ...rest } = loan;
+      void _id;
+      void _creationTime;
+      return ctx.db.insert("loans", { ...rest, status: "declined" });
+    });
+    expect((await notify(eventId, otherLoan, "sent")).status).toBe(400);
+    expect((await notify(eventId, loanId, "sent")).status).toBe(200);
   });
 });
 

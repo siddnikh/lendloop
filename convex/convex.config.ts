@@ -9,5 +9,6 @@ export default defineApp({
     N8N_REQUEST_WEBHOOK_URL: v.string(),
     CONVEX_TO_N8N_HMAC_SECRET: v.string(),
     N8N_TO_CONVEX_HMAC_SECRET: v.string(),
+    OPS_DISCORD_WEBHOOK_URL: v.optional(v.string()),
   },
 });

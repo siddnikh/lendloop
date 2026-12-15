@@ -4,6 +4,9 @@ export const MAX_SKEW_SECONDS = 300;
 
 export type VerifyFailure = "missing_header" | "malformed" | "stale" | "bad_signature";
 
+// Fields are joined with "." and no length prefixes. That is unambiguous only because the
+// timestamp is digits, the method is a fixed verb and every signed path is a fixed route
+// without dots; a path taken from input or a field that can contain "." would need prefixes.
 export function canonicalString(
   timestamp: string,
   method: string,

@@ -10,6 +10,7 @@ import {
 import { upsertAutomationEvent } from "./lib/automation";
 import { signRequest } from "./lib/hmac";
 import { redact, sanitizeOutbound } from "./lib/sanitize";
+import { recordOpsFailure } from "./maintenance";
 import type { eventTypeValidator, outboxPayloadValidator } from "./schema";
 
 export type OutboxEventType = Infer<typeof eventTypeValidator>;
@@ -20,7 +21,15 @@ export const BACKOFF_MS = [30_000, 120_000, 600_000, 1_800_000, 7_200_000];
 export const DELIVERY_TIMEOUT_MS = 10_000;
 export const STUCK_DELIVERING_MS = 5 * 60_000;
 const SWEEP_GRACE_MS = 2 * 60_000;
-const NON_RETRYABLE = new Set([400, 401, 403, 404, 410, 413, 422]);
+// 404 is missing on purpose: n8n answers 404 while a workflow is being imported or
+// re-published, which is a transient state.
+const NON_RETRYABLE = new Set([400, 401, 403, 410, 413, 422]);
+export const CONFIRM_WITHIN_MS = 15 * 60_000;
+export const RECONCILE_LOOKBACK_MS = 6 * 3_600_000;
+const RECONCILE_BATCH = 500;
+
+export const notifyKey = (eventId: string) => `notify:${eventId}`;
+export const unconfirmedKey = (eventId: string) => `outbox-unconfirmed:${eventId}`;
 
 export function backoffWithJitter(attempt: number): number {
   const base = BACKOFF_MS[Math.min(attempt - 1, BACKOFF_MS.length - 1)];
@@ -29,6 +38,65 @@ export function backoffWithJitter(attempt: number): number {
 
 export function appLink(loanId: Id<"loans">): string {
   return `${(env.APP_URL ?? "").replace(/\/+$/, "")}/loans/${loanId}`;
+}
+
+async function findEvent(ctx: MutationCtx, idempotencyKey: string) {
+  return ctx.db
+    .query("automationEvents")
+    .withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", idempotencyKey))
+    .unique();
+}
+
+async function markDead(
+  ctx: MutationCtx,
+  row: Doc<"webhookOutbox">,
+  failure: { httpStatus?: number; lastError: string },
+) {
+  await ctx.db.patch(row._id, {
+    status: "dead",
+    lastHttpStatus: failure.httpStatus,
+    lastError: failure.lastError,
+    updatedAt: Date.now(),
+  });
+  await recordOpsFailure(
+    ctx,
+    {
+      idempotencyKey: `outbox-dead:${row.eventId}`,
+      kind: "delivery_failure",
+      status: "failed",
+      channel: "n8n",
+      loanId: row.loanId,
+      eventId: row.eventId,
+      error: `${row.eventType} undeliverable after ${row.attempts} attempt(s): ${failure.lastError}`,
+    },
+    `Delivery failed: ${row.eventType} event ${row.eventId} could not be handed to n8n after ${row.attempts} attempt(s). Retry it from Admin > Integration health.`,
+  );
+  console.warn("outbox.dead", { eventId: row.eventId, attempts: row.attempts, httpStatus: failure.httpStatus });
+}
+
+// n8n answering 202 only means it accepted the event; the Discord post happens afterwards.
+// A delivered row is confirmed by a "sent" notify:<eventId> write-back. Without one, the
+// notification may be lost, so it is recorded as a delivery failure the admin can resend.
+export async function flagUnconfirmed(
+  ctx: MutationCtx,
+  row: Doc<"webhookOutbox">,
+  opts: { reason: string; alert: boolean },
+) {
+  const input = {
+    idempotencyKey: unconfirmedKey(row.eventId),
+    kind: "delivery_failure" as const,
+    status: "failed" as const,
+    channel: "discord" as const,
+    loanId: row.loanId,
+    eventId: row.eventId,
+    error: `${row.eventType} ${opts.reason}`,
+  };
+  if (!opts.alert) return upsertAutomationEvent(ctx, input);
+  return recordOpsFailure(
+    ctx,
+    input,
+    `Notification not confirmed: ${row.eventType} event ${row.eventId} ${opts.reason} Resend it from Admin > Integration health.`,
+  );
 }
 
 export async function enqueue(
@@ -132,22 +200,7 @@ export const markFailed = internalMutation({
       await ctx.scheduler.runAfter(delay, internal.outbox.deliver, { outboxId });
       return;
     }
-    await ctx.db.patch(outboxId, {
-      status: "dead",
-      lastHttpStatus: httpStatus,
-      lastError,
-      updatedAt: now,
-    });
-    await upsertAutomationEvent(ctx, {
-      idempotencyKey: `outbox-dead:${row.eventId}`,
-      kind: "delivery_failure",
-      status: "failed",
-      channel: "n8n",
-      loanId: row.loanId,
-      eventId: row.eventId,
-      error: `${row.eventType} undeliverable after ${row.attempts} attempt(s): ${lastError}`,
-    });
-    console.warn("outbox.dead", { eventId: row.eventId, attempts: row.attempts, httpStatus });
+    await markDead(ctx, row, { httpStatus, lastError });
   },
 });
 
@@ -181,6 +234,8 @@ export const deliver = internalAction({
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
         body,
+        // A redirect would re-send the signed body to another host.
+        redirect: "error",
         signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
       });
     } catch (err) {
@@ -213,12 +268,22 @@ export const sweep = internalMutation({
   handler: async (ctx) => {
     const now = Date.now();
     let rescheduled = 0;
+    let deadLettered = 0;
+    let unconfirmed = 0;
     const stuck = await ctx.db
       .query("webhookOutbox")
       .withIndex("by_status_next", (q) => q.eq("status", "delivering"))
       .take(100);
     for (const row of stuck) {
       if ((row.claimedAt ?? row.updatedAt) > now - STUCK_DELIVERING_MS) continue;
+      if (row.attempts >= MAX_ATTEMPTS) {
+        await markDead(ctx, row, {
+          httpStatus: row.lastHttpStatus,
+          lastError: `Stuck in delivering after ${row.attempts} attempt(s).`,
+        });
+        deadLettered++;
+        continue;
+      }
       await ctx.db.patch(row._id, { status: "pending", nextAttemptAt: now, updatedAt: now });
       await ctx.scheduler.runAfter(0, internal.outbox.deliver, { outboxId: row._id });
       rescheduled++;
@@ -234,6 +299,26 @@ export const sweep = internalMutation({
       await ctx.scheduler.runAfter(0, internal.outbox.deliver, { outboxId: row._id });
       rescheduled++;
     }
-    return { rescheduled };
+    // nextAttemptAt is at or before deliveredAt, so this window bounds the scan to recent rows.
+    const delivered = await ctx.db
+      .query("webhookOutbox")
+      .withIndex("by_status_next", (q) =>
+        q
+          .eq("status", "delivered")
+          .gt("nextAttemptAt", now - RECONCILE_LOOKBACK_MS)
+          .lt("nextAttemptAt", now - CONFIRM_WITHIN_MS),
+      )
+      .take(RECONCILE_BATCH);
+    for (const row of delivered) {
+      if ((row.deliveredAt ?? row.updatedAt) > now - CONFIRM_WITHIN_MS) continue;
+      if ((await findEvent(ctx, notifyKey(row.eventId)))?.status === "sent") continue;
+      if (await findEvent(ctx, unconfirmedKey(row.eventId))) continue;
+      await flagUnconfirmed(ctx, row, {
+        reason: "was accepted by n8n but Discord delivery was not confirmed within 15 minutes.",
+        alert: true,
+      });
+      unconfirmed++;
+    }
+    return { rescheduled, deadLettered, unconfirmed };
   },
 });

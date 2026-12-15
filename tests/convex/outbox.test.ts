@@ -2,11 +2,12 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { verifySignature } from "../../convex/lib/hmac";
-import { BACKOFF_MS, MAX_ATTEMPTS } from "../../convex/outbox";
+import { BACKOFF_MS, CONFIRM_WITHIN_MS, MAX_ATTEMPTS } from "../../convex/outbox";
 import {
   TEST_ENV,
   createTool,
   drainScheduled,
+  expectAppError,
   setupTest,
   signIn,
   teardownTest,
@@ -135,7 +136,7 @@ describe("outbox delivery", () => {
   });
 
   test("an admin can retry a dead row and it then delivers", async () => {
-    const { t, fetchMock } = setupTest({ fetchImpl: respond(404, 202) });
+    const { t, fetchMock } = setupTest({ fetchImpl: respond(401, 202) });
     const admin = await signIn(t, "Ada", { email: "admin@example.com" });
     await requestLoan(t);
     await drainScheduled(t);
@@ -162,11 +163,199 @@ describe("outbox delivery", () => {
     expect(fetchMock).toHaveBeenCalledTimes(0);
 
     vi.advanceTimersByTime(6 * 60_000);
-    expect(await t.mutation(internal.outbox.sweep, {})).toEqual({ rescheduled: 1 });
+    expect(await t.mutation(internal.outbox.sweep, {})).toMatchObject({ rescheduled: 1 });
     await drainScheduled(t);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [after] = await outboxRows(t);
     expect(after).toMatchObject({ status: "delivered", attempts: 2 });
+  });
+});
+
+describe("delivery hardening", () => {
+  test("a 404 from n8n (workflow being re-published) is retried, not dead-lettered", async () => {
+    const { t, fetchMock } = setupTest({ fetchImpl: respond(404, 202) });
+    await requestLoan(t);
+    await drainScheduled(t);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [row] = await outboxRows(t);
+    expect(row).toMatchObject({ status: "delivered", attempts: 2 });
+    expect(await failureEvents(t)).toHaveLength(0);
+  });
+
+  test("other client errors stay terminal", async () => {
+    for (const status of [400, 403, 410, 413, 422]) {
+      const { t, fetchMock } = setupTest({ fetchImpl: respond(status) });
+      await requestLoan(t);
+      await drainScheduled(t);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect((await outboxRows(t))[0].status).toBe("dead");
+      teardownTest();
+    }
+  });
+
+  test("the outbound request refuses redirects", async () => {
+    const { t, fetchMock } = setupTest();
+    await requestLoan(t);
+    await drainScheduled(t);
+    expect(fetchMock.mock.calls[0][1]?.redirect).toBe("error");
+  });
+
+  test("the sweeper dead-letters a stuck row that has used all its attempts", async () => {
+    const { t, fetchMock } = setupTest();
+    await requestLoan(t);
+    const [row] = await outboxRows(t);
+    await t.run((ctx) =>
+      ctx.db.patch(row._id, { status: "delivering", attempts: MAX_ATTEMPTS, claimedAt: Date.now() }),
+    );
+    vi.advanceTimersByTime(6 * 60_000);
+    expect(await t.mutation(internal.outbox.sweep, {})).toMatchObject({ rescheduled: 0, deadLettered: 1 });
+    await drainScheduled(t);
+    expect(await t.mutation(internal.outbox.sweep, {})).toMatchObject({ rescheduled: 0, deadLettered: 0 });
+    expect(fetchMock).toHaveBeenCalledTimes(0);
+    expect((await outboxRows(t))[0].status).toBe("dead");
+    expect(await failureEvents(t)).toHaveLength(1);
+  });
+});
+
+describe("delivery confirmation", () => {
+  async function deliveredRow(t: T) {
+    const ids = await requestLoan(t);
+    await drainScheduled(t);
+    const [row] = await outboxRows(t);
+    expect(row.status).toBe("delivered");
+    return { ...ids, row };
+  }
+
+  async function writeBack(t: T, row: { eventId: string; loanId: string }, status: "sent" | "failed") {
+    return t.mutation(internal.n8nEndpoints.recordAutomationEvent, {
+      idempotencyKey: `notify:${row.eventId}`,
+      kind: "notification",
+      status,
+      channel: "discord",
+      eventId: row.eventId,
+      loanId: row.loanId,
+      n8nExecutionId: "exec-1",
+    });
+  }
+
+  test("a delivered row never confirmed by n8n is flagged once and shows on the health page", async () => {
+    const { t } = setupTest();
+    const admin = await signIn(t, "Ada", { email: "admin@example.com" });
+    const { row, loanId, bob } = await deliveredRow(t);
+
+    vi.advanceTimersByTime(CONFIRM_WITHIN_MS - 60_000);
+    expect(await t.mutation(internal.outbox.sweep, {})).toMatchObject({ unconfirmed: 0 });
+    vi.advanceTimersByTime(2 * 60_000);
+    expect(await t.mutation(internal.outbox.sweep, {})).toMatchObject({ unconfirmed: 1 });
+    expect(await t.mutation(internal.outbox.sweep, {})).toMatchObject({ unconfirmed: 0 });
+
+    const failures = await failureEvents(t);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toMatchObject({ idempotencyKey: `outbox-unconfirmed:${row.eventId}`, loanId });
+    const activity = await bob.client.query(api.activity.forLoan, { loanId });
+    expect(activity.map((a) => a.kind)).toEqual(["delivery_failure"]);
+    const health = await admin.client.query(api.admin.integrationHealth, {});
+    expect(health.outbox.unconfirmed).toBe(1);
+    expect(health.unconfirmed.map((u) => u.id)).toEqual([row._id]);
+  });
+
+  test("a confirmed row is not flagged", async () => {
+    const { t } = setupTest();
+    const { row } = await deliveredRow(t);
+    await writeBack(t, row, "sent");
+    vi.advanceTimersByTime(CONFIRM_WITHIN_MS + 60_000);
+    expect(await t.mutation(internal.outbox.sweep, {})).toMatchObject({ unconfirmed: 0 });
+    expect(await failureEvents(t)).toHaveLength(0);
+  });
+
+  test("a failed Discord write-back flags the row at once and a late success clears it", async () => {
+    const { t } = setupTest();
+    const admin = await signIn(t, "Ada", { email: "admin@example.com" });
+    const { row } = await deliveredRow(t);
+    await writeBack(t, row, "failed");
+    expect(await failureEvents(t)).toHaveLength(1);
+    expect((await admin.client.query(api.admin.integrationHealth, {})).unconfirmed).toHaveLength(1);
+
+    await writeBack(t, row, "sent");
+    expect(await failureEvents(t)).toHaveLength(0);
+    expect((await admin.client.query(api.admin.integrationHealth, {})).unconfirmed).toHaveLength(0);
+  });
+
+  test("an admin can resend an unconfirmed row but not a confirmed one", async () => {
+    const { t, fetchMock } = setupTest();
+    const admin = await signIn(t, "Ada", { email: "admin@example.com" });
+    const { row } = await deliveredRow(t);
+
+    await expectAppError(admin.client.mutation(api.admin.retryOutbox, { outboxId: row._id }), "CONFLICT");
+
+    vi.advanceTimersByTime(CONFIRM_WITHIN_MS + 60_000);
+    await t.mutation(internal.outbox.sweep, {});
+    await admin.client.mutation(api.admin.retryOutbox, { outboxId: row._id });
+    await drainScheduled(t);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect((await outboxRows(t))[0]).toMatchObject({ status: "delivered", attempts: 1 });
+    expect(await failureEvents(t)).toHaveLength(0);
+
+    await writeBack(t, row, "sent");
+    await expectAppError(admin.client.mutation(api.admin.retryOutbox, { outboxId: row._id }), "CONFLICT");
+  });
+
+  test("retryAllDead re-queues every dead row and needs an admin", async () => {
+    const { t, fetchMock } = setupTest({ fetchImpl: respond(401, 401, 202) });
+    const admin = await signIn(t, "Ada", { email: "admin@example.com" });
+    const { alice, bob } = await requestLoan(t);
+    const ladder = await createTool(alice.client, { name: "Ladder" });
+    await bob.client.mutation(api.loans.request, { toolId: ladder, startDate: "2026-12-20", endDate: "2026-12-21" });
+    await drainScheduled(t);
+    expect((await outboxRows(t)).map((r) => r.status)).toEqual(["dead", "dead"]);
+
+    await expectAppError(bob.client.mutation(api.admin.retryAllDead, {}), "FORBIDDEN");
+    expect(await admin.client.mutation(api.admin.retryAllDead, {})).toEqual({ retried: 2, remaining: false });
+    await drainScheduled(t);
+    expect((await outboxRows(t)).map((r) => r.status)).toEqual(["delivered", "delivered"]);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("ops alerts", () => {
+  const OPS_URL = "https://discord.test/api/webhooks/ops";
+
+  test("a dead-lettered delivery alerts the ops webhook once, without mentions or embeds", async () => {
+    const { t, fetchMock } = setupTest({ fetchImpl: respond(401) });
+    vi.stubEnv("OPS_DISCORD_WEBHOOK_URL", OPS_URL);
+    await requestLoan(t);
+    await drainScheduled(t);
+
+    const opsCalls = fetchMock.mock.calls.filter(([url]) => url === OPS_URL);
+    expect(opsCalls).toHaveLength(1);
+    const init = opsCalls[0][1]!;
+    expect(init.redirect).toBe("error");
+    const body = JSON.parse(init.body as string);
+    expect(body.allowed_mentions).toEqual({ parse: [] });
+    expect(body.flags).toBe(4);
+    const [row] = await outboxRows(t);
+    expect(body.content).toContain(row.eventId);
+    expect(body.content).not.toContain("Alice");
+    expect(body.content).not.toContain("Cordless drill");
+  });
+
+  test("a missed run alerts once per day", async () => {
+    const { t, fetchMock } = setupTest();
+    vi.stubEnv("OPS_DISCORD_WEBHOOK_URL", OPS_URL);
+    await t.mutation(internal.maintenance.missedRunCheck, {});
+    vi.advanceTimersByTime(27 * 3_600_000);
+    await t.mutation(internal.maintenance.missedRunCheck, {});
+    await t.mutation(internal.maintenance.missedRunCheck, {});
+    await drainScheduled(t);
+    expect(fetchMock.mock.calls.filter(([url]) => url === OPS_URL)).toHaveLength(1);
+  });
+
+  test("without the ops webhook the failure is only recorded", async () => {
+    const { t, fetchMock } = setupTest({ fetchImpl: respond(401) });
+    await requestLoan(t);
+    await drainScheduled(t);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await failureEvents(t)).toHaveLength(1);
   });
 });
 
