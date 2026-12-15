@@ -6,7 +6,7 @@ Import functions with `import { api } from "@/convex/_generated/api"` and types 
 
 ## Functions
 
-"Who" is enforced in Convex. `user` means any signed-in user who has run `ensureCurrent`; `admin` means `users.role === "admin"`.
+"Who" is enforced in Convex. `user` means any signed-in user who has run `ensureCurrent`; `admin` means the stored `users.role` is `"admin"` and the current token's verified email is in `ADMIN_EMAILS` (see "Behaviour the UI should know about").
 
 ```
 Public (no sign-in)
@@ -25,11 +25,11 @@ Loans (user)
   api.loans.request           mutation { toolId, startDate, endDate, note? }         → Id<"loans">   (not the owner)
   api.loans.approve           mutation { loanId }                                    → null   (owner only)
   api.loans.decline           mutation { loanId, reason? }                           → null   (owner only)
-  api.loans.cancel            mutation { loanId }                                    → null   (borrower only)
+  api.loans.cancel            mutation { loanId }                                    → null   (borrower; owner on a future approved booking)
   api.loans.markReturned      mutation { loanId }                                    → null   (owner only)
   api.loans.listMyRequests    query    { status?: LoanStatus }                       → LoanView[]   (as borrower, newest first, at most 100)
   api.loans.listIncoming      query    { status?: LoanStatus }                       → LoanView[]   (as owner, newest first, at most 100)
-  api.loans.get               query    { loanId }                                    → LoanView & { note? }   (parties or admin; note for parties only)
+  api.loans.get               query    { loanId }                                    → LoanView   (parties or admin)
 Activity (user)
   api.activity.forLoan        query    { loanId }                                    → ActivityItem[]   (parties or admin)
 Admin (admin)
@@ -38,7 +38,8 @@ Admin (admin)
   api.admin.listLenders       query    {}                                            → { id, firstName, activeListings, completedLoans, trustedLender }[]
   api.admin.setTrustedLender  mutation { userId, trusted }                           → null
   api.admin.integrationHealth query    {}                                            → see notes
-  api.admin.retryOutbox       mutation { outboxId }                                  → null   (dead rows only)
+  api.admin.retryOutbox       mutation { outboxId }                                  → null   (dead or unconfirmed rows)
+  api.admin.retryAllDead      mutation {}                                            → { retried, remaining }
   api.admin.auditFor          query    { targetTable, targetId }                     → see notes
 ```
 
@@ -49,11 +50,11 @@ Errors are thrown as `ConvexError<AppErrorData>`. Show `err.data.message` and br
 | Function or type | Notes |
 |---|---|
 | `ToolDetail` (from `api.tools.get`) | `ToolCard & { removed: boolean; bookedRanges: DateRange[]; myOpenRequest: LoanView \| null }`. A removed tool is still returned to its owner and to anyone who has a loan on it; anyone else gets NOT_FOUND. `bookedRanges` includes an overdue, unreturned loan extended through today. |
-| `LoanView` | `{ id, status, startDate, endDate, isOverdue, myRole, tool: { id, name, category, removed }, counterpart: PublicPerson, requestedAt, decidedAt?, returnedAt?, cancelledAt?, cancelReason?: "borrower" \| "owner" \| "listing_removed" \| "expired", declineReason?, conflict?, lastActivity: ActivityItem \| null }`. `declineReason` is only included for the owner and the borrower, never for an admin who is not a party. |
+| `LoanView` | `{ id, status, startDate, endDate, isOverdue, myRole, tool: { id, name, category, removed }, counterpart: PublicPerson, requestedAt, decidedAt?, returnedAt?, cancelledAt?, cancelReason?: "borrower" \| "owner" \| "listing_removed" \| "expired", declineReason?, note?, conflict?, lastActivity: ActivityItem \| null }`. `note` is the borrower's request note. `note` and `declineReason` are included only for the owner and the borrower (so in `listIncoming`, `listMyRequests`, `get` and `ToolDetail.myOpenRequest`), never for an admin who is not a party, and no public query returns them. |
 | `api.tools.listMine` | Returns `MyToolCard[]`, which is `ToolCard & { pendingRequestCount: number }`. |
 | `ToolCard` | `{ id, name, category, condition, description, availability, owner: PublicPerson, isMine }`. `PublicPerson` is `{ firstName, trustedLender }`. |
 | `api.admin.listAllLoans` | Returns `PaginationResult<AdminLoanView>`. `AdminLoanView` is `LoanView & { owner: PublicPerson; borrower: PublicPerson }`. When the admin is not a party, `myRole` is `"admin"` and `counterpart` is the owner. |
-| `api.admin.integrationHealth` | Returns `{ outbox: { pending, delivering, delivered, dead, unconfirmed }` (counts; the first four are capped at 1000 each, `unconfirmed` at 20), `dead: OutboxSummary[]`, `unconfirmed: OutboxSummary[]`, `failures: { id, kind, channel, loanId, workflow, n8nExecutionId, detail, occurredAt }[]`, `lastOverdueFetchAt: number \| null }`, where `OutboxSummary` is `{ id, eventId, eventType, loanId, attempts, lastHttpStatus, lastError, updatedAt }`. `unconfirmed` lists delivered rows that n8n never confirmed as posted to Discord (at most 20). Nullable fields are `null`, not missing. `outbox.unconfirmed` and `unconfirmed` are additions; existing fields are unchanged. |
+| `api.admin.integrationHealth` | Returns `{ outbox: { pending, delivering, delivered, dead, unconfirmed }` (counts; the first four are capped at 1000 each, `unconfirmed` at 20), `dead: OutboxSummary[]`, `unconfirmed: OutboxSummary[]`, `failures: { id, kind, channel, loanId, workflow, n8nExecutionId, detail, occurredAt }[]`, `lastOverdueFetchAt: number \| null }`, where `OutboxSummary` is `{ id, eventId, eventType, loanId, attempts, lastHttpStatus, lastError, updatedAt }`. `unconfirmed` lists delivered rows that n8n never confirmed as posted to Discord (at most 20). `failures` lists open failures; a dead delivery's failure is removed when an admin retries it, and recorded again (with a new ops alert) if the retry fails too. Nullable fields are `null`, not missing. |
 | `api.admin.retryOutbox` | `{ outboxId }` → `null`. Accepts a `dead` row, or a `delivered` row listed in `unconfirmed` (shown as "Resend"). Any other row throws `CONFLICT`. |
 | `api.admin.retryAllDead` | `{}` → `{ retried: number, remaining: boolean }`. Re-queues up to 100 `dead` rows; `remaining` is true when more are left. Unconfirmed rows are not included. |
 | `api.admin.auditFor` | `{ targetTable, targetId }` → `{ id, action, actorId, details, at }[]`, newest first, at most 100. |
@@ -70,7 +71,7 @@ The `ConvexError` payload type is `AppErrorData = { code, message }`, exported f
 
 ## Behaviour the UI should know about
 
-- Call `api.users.ensureCurrent` once after `useConvexAuth().isAuthenticated` turns true. Until it has run, every `user*` function throws `UNAUTHENTICATED` with the message "Finish signing in and try again."
+- Call `api.users.ensureCurrent` once after `useConvexAuth().isAuthenticated` turns true. It takes the first name from the token's given name. A new user without one is called "Neighbour", and an existing user keeps their stored name when a later token has none. Until it has run, every `user*` function throws `UNAUTHENTICATED` with the message "Finish signing in and try again."
 - Admin rights are checked on every call against the current token: the stored role must be `admin` and the token's verified email must still be in `ADMIN_EMAILS`. Removing an address takes effect on that person's next call, and `api.users.me` reports `role: "user"` from then on. A newly added address only becomes admin after `ensureCurrent` runs.
 - Date rules for `api.loans.request`, all in UTC: the start date is today or later, the end date is on or after the start date, a loan lasts at most 14 days counting both ends, and the start date is at most 60 days ahead. Disable `ToolDetail.bookedRanges` in the date picker. An approved loan that is overdue and not returned is reported with its `endDate` extended to today, and the server refuses requests and approvals that overlap it.
 - A `requested` loan whose start date has passed is expired: it can't be approved, it doesn't block a new request for the same tool, it doesn't count toward the ten open requests, and `ToolDetail.myOpenRequest` ignores it. A cron just after midnight UTC closes it as `cancelled` with `cancelReason: "expired"` (no notification).
@@ -79,8 +80,8 @@ The `ConvexError` payload type is `AppErrorData = { code, message }`, exported f
   - `"on_loan"`: an approved loan has started and has not been returned, overdue loans included.
   - `"booked"`: there are only future approved loans.
   - `"available"`: there are no approved loans.
-- `LoanView.conflict` appears only for the owner on `requested` loans. It is true when the dates overlap an approved loan, which means approving would fail.
+- `LoanView.conflict` appears only for the owner on `requested` loans. It is true exactly when approving would fail: the dates overlap an approved loan, or another approved loan on the tool is overdue and not yet returned. Nobody knows when an overdue tool will come back, so no other booking on that tool can be approved until the owner marks the overdue loan returned. Borrowers can still request dates from tomorrow on, and those requests wait with `conflict: true`.
 - Permissions:
   - Only the owner can call `approve`, `decline` and `markReturned`.
   - The borrower can call `cancel` while the loan is `requested`, or `approved` with a start date still in the future. The owner can call `cancel` only on an `approved` loan with a start date still in the future.
-  - Admins have no extra powers over loans.
+  - Admins cannot approve, decline, cancel or return anyone's loan. Removing a listing (`api.admin.removeTool`) does cancel its pending requests and future approved bookings, as described above.
