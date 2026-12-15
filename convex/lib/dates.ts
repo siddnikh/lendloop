@@ -49,6 +49,16 @@ export function heldRange(
   return { startDate: loan.startDate, endDate: loan.endDate < today ? today : loan.endDate };
 }
 
+// Nobody knows when an overdue tool will come back, so while one is out no other booking on
+// the tool can be approved, even for dates after today. Requests are still accepted.
+export function blocksApproval(
+  approved: { startDate: string; endDate: string },
+  request: { startDate: string; endDate: string },
+  today: string,
+): boolean {
+  return approved.endDate < today || rangesOverlap(heldRange(approved, today), request);
+}
+
 export function isExpiredRequest(loan: { status: string; startDate: string }, today: string): boolean {
   return loan.status === "requested" && loan.startDate < today;
 }

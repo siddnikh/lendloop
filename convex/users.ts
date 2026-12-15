@@ -1,4 +1,4 @@
-/* eslint-disable no-restricted-imports */
+// eslint-disable-next-line no-restricted-imports -- these run before a users row exists.
 import { mutation, query } from "./_generated/server";
 import { writeAudit } from "./lib/audit";
 import { findStoredUser, findUser, requireIdentity, roleForIdentity } from "./lib/auth";

@@ -6,7 +6,7 @@ import type {
   conditionValidator,
   loanStatusValidator,
 } from "../schema";
-import { heldRange, rangesOverlap, todayUtc } from "./dates";
+import { blocksApproval, heldRange, todayUtc } from "./dates";
 
 export type Category = Infer<typeof categoryValidator>;
 export type Condition = Infer<typeof conditionValidator>;
@@ -182,7 +182,7 @@ export async function hasApprovedOverlap(
     .query("loans")
     .withIndex("by_tool", (q) => q.eq("toolId", loan.toolId).eq("status", "approved"))
     .collect();
-  return approved.some((a) => a._id !== loan._id && rangesOverlap(heldRange(a, today), loan));
+  return approved.some((a) => a._id !== loan._id && blocksApproval(a, loan, today));
 }
 
 export async function toLoanView(

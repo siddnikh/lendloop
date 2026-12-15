@@ -8,7 +8,7 @@ import { appError } from "./lib/errors";
 import { adminMutation, adminQuery } from "./lib/functions";
 import { cleanSingleLine, requireLength } from "./lib/sanitize";
 import { currentDay, toLoanView, toPublicPerson, type AdminLoanView } from "./lib/views";
-import { unconfirmedKey } from "./outbox";
+import { deadKey, unconfirmedKey } from "./outbox";
 import { loanStatusValidator } from "./schema";
 import { cancelOpenLoansForRemovedTool } from "./tools";
 
@@ -213,7 +213,14 @@ async function unconfirmedEvent(ctx: MutationCtx, eventId: string) {
   return event?.status === "failed" ? event : null;
 }
 
+// The dead-letter record is cleared like the unconfirmed flag, so a successful retry stops
+// showing as a failure and a retry that dies again records and alerts afresh.
 async function requeue(ctx: MutationCtx, row: Doc<"webhookOutbox">, actorId: Id<"users">) {
+  const deadEvent = await ctx.db
+    .query("automationEvents")
+    .withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", deadKey(row.eventId)))
+    .unique();
+  if (deadEvent) await ctx.db.delete(deadEvent._id);
   const now = Date.now();
   await ctx.db.patch(row._id, { status: "pending", attempts: 0, nextAttemptAt: now, updatedAt: now });
   await ctx.scheduler.runAfter(0, internal.outbox.deliver, { outboxId: row._id });

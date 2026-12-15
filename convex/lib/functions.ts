@@ -1,5 +1,5 @@
-/* eslint-disable no-restricted-imports */
 import { customCtx, customMutation, customQuery } from "convex-helpers/server/customFunctions";
+// eslint-disable-next-line no-restricted-imports -- the builders wrap the raw ones.
 import { mutation, query } from "../_generated/server";
 import { requireAdmin, requireUser } from "./auth";
 

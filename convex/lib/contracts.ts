@@ -45,9 +45,6 @@ export const notificationCheckBody = z
   .object({ v: z.literal(1), eventId: shortId, loanId: shortId })
   .strict();
 
-export type ReminderStatusBody = z.infer<typeof reminderStatusBody>;
-export type AutomationEventBody = z.infer<typeof automationEventBody>;
-
 export type OverdueLoansResponse = {
   v: 1;
   reminderDate: string;

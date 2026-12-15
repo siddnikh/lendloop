@@ -85,30 +85,47 @@ export const missedRunCheck = internalMutation({
   },
 });
 
+const RETENTION_BATCH = 500;
+export const DELIVERED_RETENTION_DAYS = 30;
+export const DEAD_RETENTION_DAYS = 90;
+export const EVENTS_RETENTION_DAYS = 180;
+
+async function purgeOutbox(
+  ctx: MutationCtx,
+  status: "delivered" | "dead",
+  cutoff: number,
+): Promise<number> {
+  const rows = await ctx.db
+    .query("webhookOutbox")
+    .withIndex("by_status_next", (q) => q.eq("status", status).lt("nextAttemptAt", cutoff))
+    .take(RETENTION_BATCH);
+  let deleted = 0;
+  for (const row of rows) {
+    if ((row.deliveredAt ?? row.updatedAt) >= cutoff) continue;
+    await ctx.db.delete(row._id);
+    deleted++;
+  }
+  return deleted;
+}
+
 export const retention = internalMutation({
   args: {},
   handler: async (ctx) => {
     const now = Date.now();
-    const outboxCutoff = now - 30 * DAY_MS;
-    const eventsCutoff = now - 180 * DAY_MS;
-    let deleted = 0;
-    const delivered = await ctx.db
-      .query("webhookOutbox")
-      .withIndex("by_status_next", (q) =>
-        q.eq("status", "delivered").lt("nextAttemptAt", outboxCutoff),
-      )
-      .take(500);
-    for (const row of delivered) {
-      if ((row.deliveredAt ?? row.updatedAt) >= outboxCutoff) continue;
-      await ctx.db.delete(row._id);
-      deleted++;
-    }
-    const events = await ctx.db.query("automationEvents").order("asc").take(500);
-    for (const row of events) {
+    const delivered = await purgeOutbox(ctx, "delivered", now - DELIVERED_RETENTION_DAYS * DAY_MS);
+    const dead = await purgeOutbox(ctx, "dead", now - DEAD_RETENTION_DAYS * DAY_MS);
+    const eventsCutoff = now - EVENTS_RETENTION_DAYS * DAY_MS;
+    let events = 0;
+    for (const row of await ctx.db.query("automationEvents").order("asc").take(RETENTION_BATCH)) {
       if (row._creationTime >= eventsCutoff) break;
       await ctx.db.delete(row._id);
-      deleted++;
+      events++;
     }
-    return { deleted };
+    // Continue only after deleting a full batch: rescheduling on a full read would loop
+    // forever once a batch holds rows that are fetched but too recent to delete.
+    if ([delivered, dead, events].some((n) => n === RETENTION_BATCH)) {
+      await ctx.scheduler.runAfter(0, internal.maintenance.retention, {});
+    }
+    return { deleted: delivered + dead + events };
   },
 });

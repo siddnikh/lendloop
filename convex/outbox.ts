@@ -30,6 +30,7 @@ const RECONCILE_BATCH = 500;
 
 export const notifyKey = (eventId: string) => `notify:${eventId}`;
 export const unconfirmedKey = (eventId: string) => `outbox-unconfirmed:${eventId}`;
+export const deadKey = (eventId: string) => `outbox-dead:${eventId}`;
 
 export function backoffWithJitter(attempt: number): number {
   const base = BACKOFF_MS[Math.min(attempt - 1, BACKOFF_MS.length - 1)];
@@ -37,7 +38,7 @@ export function backoffWithJitter(attempt: number): number {
 }
 
 export function appLink(loanId: Id<"loans">): string {
-  return `${(env.APP_URL ?? "").replace(/\/+$/, "")}/loans/${loanId}`;
+  return `${env.APP_URL.replace(/\/+$/, "")}/loans/${loanId}`;
 }
 
 async function findEvent(ctx: MutationCtx, idempotencyKey: string) {
@@ -61,7 +62,7 @@ async function markDead(
   await recordOpsFailure(
     ctx,
     {
-      idempotencyKey: `outbox-dead:${row.eventId}`,
+      idempotencyKey: deadKey(row.eventId),
       kind: "delivery_failure",
       status: "failed",
       channel: "n8n",
