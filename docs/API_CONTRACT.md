@@ -14,7 +14,7 @@ Import functions with `import { api } from "@/convex/_generated/api"` and types 
 | `api.admin.listAllLoans` | Returns `PaginationResult<AdminLoanView>`. `AdminLoanView` is `LoanView & { owner: PublicPerson; borrower: PublicPerson }`. When the admin is not a party, `myRole` is `"admin"` and `counterpart` is the owner. |
 | `api.admin.integrationHealth` | Returns `{ outbox: { pending, delivering, delivered, dead }` (counts, capped at 1000 each), `dead: { id, eventId, eventType, loanId, attempts, lastHttpStatus, lastError, updatedAt }[]`, `failures: { id, kind, channel, loanId, workflow, n8nExecutionId, detail, occurredAt }[]`, `lastOverdueFetchAt: number \| null }`. Nullable fields are `null`, not missing. |
 | `api.admin.auditFor` | `{ targetTable, targetId }` → `{ id, action, actorId, details, at }[]`, newest first, at most 100. |
-| `api.tools.listPublic` | Returns active tools that are not on loan today. They are ordered by category, then newest first within a category. |
+| `api.tools.listPublic`, `api.tools.list` | `listPublic` returns only active tools that are not on loan today. Without a category filter, both are ordered by category key in reverse alphabetical order, then newest first within a category. With a filter, they are newest first. Sort on the client if you need a different order. |
 | `api.tools.remove` | It is also blocked when a future booking is approved, not only during an active loan. The borrower has to cancel first. |
 
 ## Exported types
