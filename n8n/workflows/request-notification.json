@@ -213,291 +213,22 @@
     },
     {
       "parameters": {
-        "operation": "removeItemsSeenInPreviousExecutions",
-        "logic": "removeItemsWithAlreadySeenKeyValues",
-        "dedupeValue": "={{ $json.event.eventId }}",
-        "options": {}
-      },
-      "id": "272f31b3-6f36-e684-d6b5-1aab4c5e0415",
-      "name": "Skip replays",
-      "type": "n8n-nodes-base.removeDuplicates",
-      "typeVersion": 2,
-      "position": [
-        1920,
-        220
-      ]
-    },
-    {
-      "parameters": {
-        "rules": {
-          "values": [
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "852da35c-9873-69e1-29ff-f43da5691742",
-                    "leftValue": "={{ $json.event.type }}",
-                    "rightValue": "loan.requested",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "requested"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "6045332b-cc04-ef2d-1b75-868bae6ef4b2",
-                    "leftValue": "={{ $json.event.type }}",
-                    "rightValue": "loan.approved",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "approved"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "c7a24b2d-1ec3-856e-ab45-6b83b42cfcf9",
-                    "leftValue": "={{ $json.event.type }}",
-                    "rightValue": "loan.declined",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "declined"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "c3888030-1d53-7d74-ba5a-f095f88f840c",
-                    "leftValue": "={{ $json.event.type }}",
-                    "rightValue": "loan.cancelled",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "cancelled"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "4e02404c-4bfd-e985-c255-d07f7cb1d4be",
-                    "leftValue": "={{ $json.event.type }}",
-                    "rightValue": "loan.returned",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "returned"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "id": "f3a67bd3-03bc-b934-7304-a245d864c61c",
-      "name": "Route by type",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        2160,
-        220
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "dcaff5f0-f52a-6ea7-24bf-d1f9659efb93",
-              "name": "content",
-              "value": "=Hi {{ $json.event.recipient.firstName }}, a neighbour asked to borrow your *{{ $json.event.tool.name }}* ({{ $json.event.dates.start }} to {{ $json.event.dates.end }}). Review the request: {{ $json.event.link }}",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "6a53c804-2798-ac2c-9193-8091815f4b38",
-      "name": "Compose requested",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2400,
-        -60
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "d23d4cea-bda7-c1d8-0d3d-26b367fb5caf",
-              "name": "content",
-              "value": "=Hi {{ $json.event.recipient.firstName }}, your request to borrow *{{ $json.event.tool.name }}* ({{ $json.event.dates.start }} to {{ $json.event.dates.end }}) was approved. Details: {{ $json.event.link }}",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "164ab1ab-8e67-00dd-0f66-5ba0ac386748",
-      "name": "Compose approved",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2400,
-        90
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "3b973a34-6567-5cec-b8da-a532f9060845",
-              "name": "content",
-              "value": "=Hi {{ $json.event.recipient.firstName }}, your request to borrow *{{ $json.event.tool.name }}* ({{ $json.event.dates.start }} to {{ $json.event.dates.end }}) was declined. Details: {{ $json.event.link }}",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "3b254691-c994-7926-e192-c3df4452e2dc",
-      "name": "Compose declined",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2400,
-        240
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "dd5b13ca-0f94-08ef-afde-33d3a2801863",
-              "name": "content",
-              "value": "=Hi {{ $json.event.recipient.firstName }}, the loan of *{{ $json.event.tool.name }}* ({{ $json.event.dates.start }} to {{ $json.event.dates.end }}) was cancelled. Details: {{ $json.event.link }}",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "7218e44e-fd43-4499-ff7e-108aeeec72de",
-      "name": "Compose cancelled",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2400,
-        390
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "8016cb01-e482-10ae-976a-839c9a7cff35",
-              "name": "content",
-              "value": "=Hi {{ $json.event.recipient.firstName }}, *{{ $json.event.tool.name }}* ({{ $json.event.dates.start }} to {{ $json.event.dates.end }}) was marked as returned. Thanks for lending. Details: {{ $json.event.link }}",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "b9af7850-d876-9f89-b8ac-22c2c59162c7",
-      "name": "Compose returned",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2400,
-        540
-      ]
-    },
-    {
-      "parameters": {
         "authentication": "webhook",
         "operation": "sendLegacy",
         "content": "={{ $json.content }}",
-        "options": {}
+        "options": {
+          "flags": [
+            "SUPPRESS_EMBEDS"
+          ]
+        }
       },
       "id": "64f66e58-2832-0f84-194e-39ffa2f7d1a4",
       "name": "Notify Discord",
       "type": "n8n-nodes-base.discord",
       "typeVersion": 2,
       "position": [
-        2640,
-        220
+        2720,
+        140
       ],
       "credentials": {
         "discordWebhookApi": {
@@ -514,7 +245,7 @@
       "parameters": {
         "mode": "runOnceForEachItem",
         "language": "javaScript",
-        "jsCode": "const e = $input.item.json.error;\nif (e === undefined || e === null || e === '') return { json: { status: 'sent' } };\nlet m = typeof e === 'string' ? e : e.message || 'unknown error';\nm = m.replace(/https?:\\/\\/\\S+/gi, '[url]').replace(/[A-Za-z0-9+\\/_=-]{24,}/g, '[redacted]').slice(0, 300);\nreturn { json: { status: 'failed', error: m } };"
+        "jsCode": "const e = $input.item.json.error;\nif (e === undefined || e === null || e === '') return { json: { status: 'sent' } };\nlet m = typeof e === 'string' ? e : e.message || 'unknown error';\nconst uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nm = m.replace(/https?:\\/\\/\\S+/gi, '[url]').replace(/[A-Za-z0-9+\\/_=-]{24,}/g, (t) => (uuid.test(t) ? t : '[redacted]')).slice(0, 300);\nreturn { json: { status: 'failed', error: m } };"
       },
       "id": "48c5fd92-ad4e-3e2a-972d-b63252f8a166",
       "name": "Delivery result",
@@ -522,7 +253,7 @@
       "typeVersion": 2,
       "position": [
         2880,
-        220
+        140
       ]
     },
     {
@@ -536,8 +267,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3120,
-        220
+        3040,
+        140
       ]
     },
     {
@@ -553,8 +284,8 @@
       "type": "n8n-nodes-base.crypto",
       "typeVersion": 2,
       "position": [
-        3360,
-        220
+        3200,
+        140
       ],
       "credentials": {
         "crypto": {
@@ -594,8 +325,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3600,
-        220
+        3360,
+        140
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -630,8 +361,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3840,
-        220
+        3520,
+        140
       ]
     },
     {
@@ -644,51 +375,157 @@
       "type": "n8n-nodes-base.stopAndError",
       "typeVersion": 1,
       "position": [
-        4080,
+        3680,
         140
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const event = $('Verify').first().json.event;\nconst bodyString = JSON.stringify({ v: 1, eventId: event.eventId, loanId: event.loanId });\nconst ts = String(Math.floor(Date.now() / 1000));\nreturn { json: { bodyString, ts, canonical: 'v1.' + ts + '.POST./n8n/notification-check.' + bodyString } };"
+      },
+      "id": "806dc409-47e6-4769-97c0-2ba109831071",
+      "name": "Build check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.canonical }}",
+        "dataPropertyName": "sig",
+        "encoding": "hex"
+      },
+      "id": "a2df87eb-b6eb-440e-98e8-e5004a8b4781",
+      "name": "Sign check",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        220
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "LendLoop HMAC n8n→Convex"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.convexSiteUrl }}/n8n/notification-check",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ 'v1=' + $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.bodyString }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "2154406d-a97a-4021-888b-5f9aa8ba6c10",
+      "name": "Already sent?",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2240,
+        220
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "057a5a74-23cc-4a2a-b762-c815894624cc",
+              "leftValue": "={{ $json.send }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f3af1cc6-0d11-4acf-b122-469a66f3f0ed",
+      "name": "Not sent yet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5693b318-9447-42c6-8baf-8f135385c0dd",
+              "name": "content",
+              "type": "string",
+              "value": "={{ (() => { const e = $('Verify').first().json.event; return e.type === 'loan.requested' ? 'Hi ' + e.recipient.firstName + ', you have a new borrow request on LendLoop. Sign in to review it: ' + e.link : 'Hi ' + e.recipient.firstName + ', there is an update on one of your LendLoop loans. Sign in to see it: ' + e.link; })() }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "97bcf6c4-debb-4af4-9921-c8abc0c2251c",
+      "name": "Compose message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2560,
+        140
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "407f6384-b85b-4fec-91d0-b6ec80b9a68a",
+      "name": "Skip: already sent",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2560,
+        320
       ]
     }
   ],
   "connections": {
-    "Route by type": {
-      "main": [
-        [
-          {
-            "node": "Compose requested",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Compose approved",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Compose declined",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Compose cancelled",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Compose returned",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Loan event in": {
       "main": [
         [
@@ -773,83 +610,6 @@
         ]
       ]
     },
-    "Respond 202": {
-      "main": [
-        [
-          {
-            "node": "Skip replays",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Skip replays": {
-      "main": [
-        [
-          {
-            "node": "Route by type",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Compose requested": {
-      "main": [
-        [
-          {
-            "node": "Notify Discord",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Compose approved": {
-      "main": [
-        [
-          {
-            "node": "Notify Discord",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Compose declined": {
-      "main": [
-        [
-          {
-            "node": "Notify Discord",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Compose cancelled": {
-      "main": [
-        [
-          {
-            "node": "Notify Discord",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Compose returned": {
-      "main": [
-        [
-          {
-            "node": "Notify Discord",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Notify Discord": {
       "main": [
         [
@@ -917,6 +677,79 @@
         [
           {
             "node": "Stop: delivery failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond 202": {
+      "main": [
+        [
+          {
+            "node": "Build check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build check": {
+      "main": [
+        [
+          {
+            "node": "Sign check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign check": {
+      "main": [
+        [
+          {
+            "node": "Already sent?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already sent?": {
+      "main": [
+        [
+          {
+            "node": "Not sent yet?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not sent yet?": {
+      "main": [
+        [
+          {
+            "node": "Compose message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip: already sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose message": {
+      "main": [
+        [
+          {
+            "node": "Notify Discord",
             "type": "main",
             "index": 0
           }

@@ -2,15 +2,19 @@ import { paginationOptsValidator, type PaginationResult } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
 import { writeAudit } from "./lib/audit";
 import { appError } from "./lib/errors";
 import { adminMutation, adminQuery } from "./lib/functions";
 import { cleanSingleLine, requireLength } from "./lib/sanitize";
 import { currentDay, toLoanView, toPublicPerson, type AdminLoanView } from "./lib/views";
+import { unconfirmedKey } from "./outbox";
 import { loanStatusValidator } from "./schema";
 import { cancelOpenLoansForRemovedTool } from "./tools";
 
 const OUTBOX_STATUSES = ["pending", "delivering", "delivered", "dead"] as const;
+const RETRY_ALL_LIMIT = 100;
+const UNCONFIRMED_PREFIX = unconfirmedKey("");
 
 export const removeTool = adminMutation({
   args: { toolId: v.id("tools"), note: v.optional(v.string()) },
@@ -160,13 +164,29 @@ export const integrationHealth = adminQuery({
           .take(20)),
       );
     }
+    const flagged = await ctx.db
+      .query("automationEvents")
+      .withIndex("by_kind_status", (q) => q.eq("kind", "delivery_failure").eq("status", "failed"))
+      .order("desc")
+      .take(100);
+    const unconfirmed: Doc<"webhookOutbox">[] = [];
+    for (const event of flagged) {
+      if (!event.idempotencyKey.startsWith(UNCONFIRMED_PREFIX) || !event.eventId) continue;
+      const row = await ctx.db
+        .query("webhookOutbox")
+        .withIndex("by_eventId", (q) => q.eq("eventId", event.eventId!))
+        .unique();
+      if (row?.status === "delivered") unconfirmed.push(row);
+      if (unconfirmed.length >= 20) break;
+    }
     const state = await ctx.db
       .query("integrationState")
       .withIndex("by_key", (q) => q.eq("key", "singleton"))
       .unique();
     return {
-      outbox,
+      outbox: { ...outbox, unconfirmed: unconfirmed.length },
       dead: dead.map(outboxSummary),
+      unconfirmed: unconfirmed.map(outboxSummary),
       failures: failures
         .sort((a, b) => b.occurredAt - a.occurredAt)
         .slice(0, 20)
@@ -185,22 +205,59 @@ export const integrationHealth = adminQuery({
   },
 });
 
+async function unconfirmedEvent(ctx: MutationCtx, eventId: string) {
+  const event = await ctx.db
+    .query("automationEvents")
+    .withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", unconfirmedKey(eventId)))
+    .unique();
+  return event?.status === "failed" ? event : null;
+}
+
+async function requeue(ctx: MutationCtx, row: Doc<"webhookOutbox">, actorId: Id<"users">) {
+  const now = Date.now();
+  await ctx.db.patch(row._id, { status: "pending", attempts: 0, nextAttemptAt: now, updatedAt: now });
+  await ctx.scheduler.runAfter(0, internal.outbox.deliver, { outboxId: row._id });
+  await writeAudit(ctx, {
+    actorId,
+    action: "outbox.retry",
+    targetTable: "webhookOutbox",
+    targetId: row._id,
+    details: { previousStatus: row.status },
+  });
+}
+
+// A delivered row may only be re-sent once it has been flagged unconfirmed; otherwise an
+// admin could re-post any notification. The flag is cleared so that, if the re-send is not
+// confirmed either, the sweeper flags and alerts again.
 export const retryOutbox = adminMutation({
   args: { outboxId: v.id("webhookOutbox") },
   handler: async (ctx, { outboxId }): Promise<null> => {
     const row = await ctx.db.get(outboxId);
     if (!row) throw appError("NOT_FOUND", "That delivery doesn't exist.");
-    if (row.status !== "dead") throw appError("CONFLICT", "Only failed deliveries can be retried.");
-    const now = Date.now();
-    await ctx.db.patch(outboxId, { status: "pending", attempts: 0, nextAttemptAt: now, updatedAt: now });
-    await ctx.scheduler.runAfter(0, internal.outbox.deliver, { outboxId });
-    await writeAudit(ctx, {
-      actorId: ctx.user._id,
-      action: "outbox.retry",
-      targetTable: "webhookOutbox",
-      targetId: outboxId,
-    });
+    if (row.status === "delivered") {
+      const flag = await unconfirmedEvent(ctx, row.eventId);
+      if (!flag) throw appError("CONFLICT", "That notification was delivered and can't be resent.");
+      await ctx.db.delete(flag._id);
+    } else if (row.status !== "dead") {
+      throw appError("CONFLICT", "Only failed deliveries can be retried.");
+    }
+    await requeue(ctx, row, ctx.user._id);
     return null;
+  },
+});
+
+// Unconfirmed rows are left out on purpose: n8n may have posted them and only the
+// write-back was lost, so re-sending is a per-row decision.
+export const retryAllDead = adminMutation({
+  args: {},
+  handler: async (ctx): Promise<{ retried: number; remaining: boolean }> => {
+    const dead = await ctx.db
+      .query("webhookOutbox")
+      .withIndex("by_status_next", (q) => q.eq("status", "dead"))
+      .take(RETRY_ALL_LIMIT + 1);
+    const batch = dead.slice(0, RETRY_ALL_LIMIT);
+    for (const row of batch) await requeue(ctx, row, ctx.user._id);
+    return { retried: batch.length, remaining: dead.length > RETRY_ALL_LIMIT };
   },
 });
 

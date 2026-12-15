@@ -2,7 +2,7 @@ import { httpRouter } from "convex/server";
 import type { z } from "zod";
 import { internal } from "./_generated/api";
 import { env, httpAction, type ActionCtx } from "./_generated/server";
-import { automationEventBody, reminderStatusBody } from "./lib/contracts";
+import { automationEventBody, notificationCheckBody, reminderStatusBody } from "./lib/contracts";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verifySignature } from "./lib/hmac";
 
 export const MAX_BODY_BYTES = 16 * 1024;
@@ -97,13 +97,31 @@ const automationEvents = httpAction(async (ctx, request) => {
   return outcome.ok ? json(200, { result: outcome.result }) : badRequest();
 });
 
+const notificationCheck = httpAction(async (ctx, request) => {
+  const verified = await readVerified(request);
+  if (!verified.ok) return verified.response;
+  const body = parseBody(notificationCheckBody, verified.body);
+  if (!body) return badRequest();
+  const outcome = await ctx.runQuery(internal.n8nEndpoints.notificationCheck, {
+    eventId: body.eventId,
+    loanId: body.loanId,
+  });
+  return outcome.ok ? json(200, { send: outcome.send }) : badRequest();
+});
+
 const methodNotAllowed = httpAction(async () => json(405, { error: "method_not_allowed" }));
 
 const http = httpRouter();
 http.route({ path: "/n8n/overdue-loans", method: "GET", handler: overdueLoans });
 http.route({ path: "/n8n/reminder-status", method: "POST", handler: reminderStatus });
 http.route({ path: "/n8n/automation-events", method: "POST", handler: automationEvents });
-for (const path of ["/n8n/overdue-loans", "/n8n/reminder-status", "/n8n/automation-events"]) {
+http.route({ path: "/n8n/notification-check", method: "POST", handler: notificationCheck });
+for (const path of [
+  "/n8n/overdue-loans",
+  "/n8n/reminder-status",
+  "/n8n/automation-events",
+  "/n8n/notification-check",
+]) {
   http.route({ path, method: "OPTIONS", handler: methodNotAllowed });
 }
 

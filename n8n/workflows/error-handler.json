@@ -95,7 +95,7 @@
       "parameters": {
         "mode": "runOnceForEachItem",
         "language": "javaScript",
-        "jsCode": "const j = $input.item.json;\nconst message = String(j.rawMessage)\n  .replace(/https?:\\/\\/\\S+/gi, '[url]')\n  .replace(/[A-Za-z0-9+\\/_=-]{24,}/g, '[redacted]')\n  .slice(0, 300);\nreturn { json: { workflow: j.workflow, executionId: j.executionId, executionUrl: j.executionUrl, lastNode: j.lastNode, message } };"
+        "jsCode": "const j = $input.item.json;\nconst uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst message = String(j.rawMessage)\n  .replace(/https?:\\/\\/\\S+/gi, '[url]')\n  .replace(/[A-Za-z0-9+\\/_=-]{24,}/g, (t) => (uuid.test(t) ? t : '[redacted]'))\n  .slice(0, 300);\nreturn { json: { workflow: j.workflow, executionId: j.executionId, executionUrl: j.executionUrl, lastNode: j.lastNode, message } };"
       },
       "id": "14fc9756-d67e-a247-b6f4-f56874df791d",
       "name": "Redact",
@@ -111,7 +111,11 @@
         "authentication": "webhook",
         "operation": "sendLegacy",
         "content": "={{ '[LendLoop] ' + $json.workflow + ' failed at ' + $json.lastNode + ': ' + $json.message + ' (' + $json.executionUrl + ')' }}",
-        "options": {}
+        "options": {
+          "flags": [
+            "SUPPRESS_EMBEDS"
+          ]
+        }
       },
       "id": "f3f0281b-5569-c0c8-5868-a3535d31ebda",
       "name": "Alert ops",

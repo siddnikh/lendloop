@@ -12,7 +12,7 @@ Browser ──Clerk session──▶ Next.js (Vercel) ──Convex client (JWT, 
           n8n (Docker) ── Discord webhooks (neighbours, ops)                         │
            │                                                                       │
            └── signed GET /n8n/overdue-loans, POST /n8n/reminder-status, ─────────▶ HTTP actions
-               POST /n8n/automation-events                                         (*.convex.site)
+               POST /n8n/notification-check, POST /n8n/automation-events           (*.convex.site)
 ```
 
 Request notification, end to end:
@@ -24,10 +24,12 @@ Borrower      Convex mutation (one transaction)            Convex action        
    │                  schedule outbox.deliver ──────────▶ claim row (pending→delivering)
    │                                                     sign + POST ─────────▶ verify HMAC, ±300 s
    │                                                                           respond 202
-   │                                                     markDelivered          dedupe on eventId
-   │                                                                           send message ───────────▶ "Hi Alice…"
+   │                                                     markDelivered          signed POST /n8n/notification-check
+   │                  "already sent?" (read only) ◀──────────────────────────────┘ skip if yes
+   │                                                                           send message ───────────▶ "Hi Alice, you have a new…"
    │                                                                           signed POST /n8n/automation-events
    │                  upsert automationEvents "notify:<eventId>" ◀─────────────┘
+   │                  outbox.sweep: delivered but no "sent" after 15 min → delivery_failure, Resend
    │ (UI shows "Notification sent just now" from activity.forLoan)
 ```
 
@@ -37,7 +39,7 @@ Overdue reminders: n8n's schedule runs daily at 09:00 Asia/Kolkata. It calls `GE
 
 | Path | Role |
 |---|---|
-| `convex/convex.config.ts` | Declares the six required env vars. A push fails if any is missing. |
+| `convex/convex.config.ts` | Declares the six required env vars and the optional `OPS_DISCORD_WEBHOOK_URL`. A push fails if a required one is missing. |
 | `convex/auth.config.ts` | Clerk issuer and `applicationID: "convex"` |
 | `convex/schema.ts` | Tables and shared validators |
 | `convex/lib/functions.ts` | `userQuery`, `userMutation`, `adminQuery` and `adminMutation` builders (convex-helpers custom functions) |
@@ -91,8 +93,8 @@ requested ──approve (owner)──▶ approved ──markReturned (owner, on/
 |---|---|
 | Secrets | `CONVEX_TO_N8N_HMAC_SECRET` and `N8N_TO_CONVEX_HMAC_SECRET`. There is one per direction, so a leak of one cannot forge the other direction. |
 | Headers | `X-LendLoop-Timestamp: <unix seconds>` and `X-LendLoop-Signature: v1=<hex HMAC-SHA256>` |
-| Signed string | `v1.<timestamp>.<METHOD>.<pathname>.<raw body>`, with an empty body for GET. Signing the method and path stops a signature being replayed against another endpoint. |
-| Window | ±300 s. Replays inside the window are harmless, because the GET is read-only and every POST is idempotent. |
+| Signed string | `v1.<timestamp>.<METHOD>.<pathname>.<raw body>`, with an empty body for GET. Signing the method and path stops a signature being replayed against another endpoint. The fields have no length prefixes; that is unambiguous only because every signed path is a fixed route without dots. The query string is not signed, so no endpoint reads one. |
+| Window | ±300 s, with no nonce. Every POST is idempotent, and `notification-check` only reads, so replaying them changes nothing. The `GET /n8n/overdue-loans` is not read-only: it moves the `lastOverdueFetchAt` heartbeat. A captured GET replayed inside the window would return the same first names and links again and reset the missed-run clock by up to 5 minutes. That needs a captured request from inside TLS, so it is accepted; a nonce cache keyed on the signature would close it. |
 | Verify | Convex uses Web Crypto `crypto.subtle.verify`, which compares in constant time. n8n uses the Crypto node with a credential plus an XOR comparison in a Code node. In both, the body is parsed only after the signature checks out. |
 | Failure | Convex returns `401 {"error":"unauthorized"}` with no reason. The reason is logged (`missing_header`, `malformed`, `stale` or `bad_signature`) without the body or the signature. |
 | Guards | A POST needs `Content-Type: application/json` (otherwise 400). The body may be at most 16 KB (otherwise 413). The body must pass a strict zod schema (otherwise 400). `OPTIONS` returns 405. No CORS headers are sent. |
@@ -108,32 +110,40 @@ Convex scheduled actions run at most once and are never retried, so retries come
 
    | Response | Result |
    |---|---|
-   | 2xx | `delivered` |
-   | 400, 401, 403, 404, 410, 413 or 422 | `dead` immediately, because retrying cannot fix a bad signature or a bad URL |
-   | Timeout, network error, 408, 429 or 5xx | Retried, up to 6 attempts in total, with backoff of 30 s, 2 min, 10 min, 30 min and 2 h, each ±20% jitter |
+   | 2xx | `delivered` (n8n accepted it; the Discord post comes later, see step 7) |
+   | 400, 401, 403, 410, 413 or 422 | `dead` immediately, because retrying cannot fix a bad signature or a malformed body |
+   | Timeout, network error, 404, 408, 429 or 5xx | Retried, up to 6 attempts in total, with backoff of 30 s, 2 min, 10 min, 30 min and 2 h, each ±20% jitter. 404 is retried because n8n answers 404 for a webhook whose workflow is being imported or re-published. |
 
-5. A `dead` row writes an `automationEvents` row (`delivery_failure`, key `outbox-dead:<eventId>`). It appears in the loan's activity and on the admin health page, where an admin can press Retry (`admin.retryOutbox`).
-6. A cron runs `outbox.sweep` every 10 minutes. It recovers rows left in `delivering` for more than 5 minutes by a crashed action, and `pending` rows whose scheduled job never ran.
+   The request is sent with `redirect: "error"`, so a redirect can never carry the signed body to another host.
+
+5. A `dead` row writes an `automationEvents` row (`delivery_failure`, key `outbox-dead:<eventId>`). It appears in the loan's activity and on the admin health page, where an admin can press Retry (`admin.retryOutbox`) or Retry All Failed (`admin.retryAllDead`, up to 100 rows per press).
+6. A cron runs `outbox.sweep` every 10 minutes. It recovers rows left in `delivering` for more than 5 minutes by a crashed action, and `pending` rows whose scheduled job never ran. A stuck row that has already used all 6 attempts goes to `dead` instead of being sent again.
+7. **Delivery confirmation.** n8n answers 202 before it posts to Discord, so `delivered` does not mean the person was told. The confirmation is a `sent` write-back for `notify:<eventId>`. The sweeper looks at `delivered` rows from the last 6 hours, and for any row delivered more than 15 minutes ago without that confirmation it writes a `delivery_failure` row with key `outbox-unconfirmed:<eventId>`. A `failed` write-back from n8n (Discord down after n8n's own retries) writes the same row at once. This covers both an n8n crash between the 202 and the write-back, which used to leave no trace, and a Discord outage longer than n8n's retries. The row shows in the loan activity and under Unconfirmed Notifications on the admin health page with a Resend button. `admin.retryOutbox` accepts a `delivered` row only while it carries this flag, so an admin cannot re-post an arbitrary notification. Resending clears the flag, and if the resend is not confirmed either, the sweeper flags it again. A late `sent` write-back deletes the flag, so neither the health page nor the loan activity keeps saying the notification failed. Retry All Failed leaves unconfirmed rows out on purpose: if only the write-back was lost, a resend posts twice, so it is a per-row decision.
 
 ### 4.3 What crosses the boundary (data minimisation)
 
 **Convex → n8n:** `{ v, eventId, type, occurredAt, loanId, recipient: { role, firstName }, tool: { name }, dates: { start, end }, link }`.
 
 - Nothing else is sent: no email, no Clerk or user ids, no borrower note, no tool description, no decline reason, and no name for the other party.
-- Text is sanitised before it leaves: control characters are removed, `@` becomes `＠` so a tool named `@everyone` cannot ping a channel, backticks are dropped, and lengths are capped.
+- Text is sanitised before it leaves (`sanitizeOutbound`): control characters are removed, backticks are dropped, lengths are capped, `://` becomes `:／／` so no scheme forms a clickable link, and `@ < > [ ] ( ) * _ ~ | # \` become inert lookalikes (`＠ ‹ › ［ ］ （ ） ＊ ＿ ～ ｜ ＃ ＼`). That rules out pings (`@everyone`), channel and role mentions (`<#id>`, `<@&id>`), masked links (`[text](url)`) and markdown. Bare domains without a scheme are left alone because Discord does not link them.
 - Tests assert the exact key set.
+
+**What reaches the Discord channel.** The neighbours channel is shared, so the message carries only what the recipient needs to know that something is waiting: their first name, one generic sentence, and the loan link. `loan.requested` reads "Hi Alice, you have a new borrow request on LendLoop. Sign in to review it: <link>". Every other event reads "Hi Alice, there is an update on one of your LendLoop loans. Sign in to see it: <link>", and the overdue reminder reads "Hi Bob, one of your LendLoop loans needs your attention. Sign in to see it: <link>". The channel no longer shows the tool, the dates, the outcome (approved, declined, cancelled) or that someone is overdue. Dates in particular reveal when a tool and often its owner are away. The link is safe to show because `/loans/<id>` needs a sign-in and answers NOT_FOUND to anyone who is not a party. The first name stays because, in a shared channel, a message with no name reaches nobody; dropping it too would need per-person delivery (Discord DMs through a bot, or email), which is the real fix for a deployment holding sensitive data. The payload to n8n still carries the tool name and dates, because changing it is a breaking change to the signed v1 contract; n8n keeps them only in its execution history (14 days). A v2 payload without them is the next step.
+
+Discord posts are sent with the suppress-embeds flag, so the link never unfurls into a preview. n8n 3.6.4's Discord node silently drops an `allowed_mentions` field (checked by importing and running the workflow against a mock), so mention safety in n8n rests on the sanitising above and on templates that contain no mentions. Alerts sent from Convex (section 4.5) do set `allowed_mentions: { parse: [] }`.
 
 **n8n → Convex** (`https://<deployment>.convex.site`):
 
 | Endpoint | Request | Response |
 |---|---|---|
-| `GET /n8n/overdue-loans` | no body | `{ v: 1, reminderDate, loans: [{ loanId, reminderKey, borrowerFirstName, toolName, endDate, daysOverdue, link }] }`, at most 100 loans. A loan already reminded today (a `sent` row for today's key) is left out. Each call also records `lastOverdueFetchAt`. |
-| `POST /n8n/reminder-status` | `{ v: 1, reminderKey, loanId, status: "sent" \| "failed", channel: "discord", n8nExecutionId, error? }` | `{ result: "recorded" \| "duplicate" \| "updated" }`. Returns 400 if the `reminderKey` prefix is not the `loanId`, or if the loan is unknown. |
-| `POST /n8n/automation-events` | `{ v: 1, idempotencyKey, kind: "notification" \| "workflow_error", status, eventId?, loanId?, channel: "discord" \| "n8n", workflow?, n8nExecutionId, error? }` | Same as above. The key must be `notify:<eventId>` for a notification or `n8n-error:<n8nExecutionId>` for a workflow error, otherwise 400. This means n8n cannot overwrite reminder or outbox records by choosing a key. |
+| `GET /n8n/overdue-loans` | no body | `{ v: 1, reminderDate, loans: [{ loanId, reminderKey, borrowerFirstName, toolName, endDate, daysOverdue, link }] }`, at most 100 loans. A loan already reminded today (a `sent` row for today's key) is left out. The rest are ordered by the date of their last sent reminder, oldest first (never reminded counts as oldest), then by end date. With more than 100 overdue loans, the ones left out today go first tomorrow, so nobody is starved; each loan is then reminded every ⌈n/100⌉ days rather than daily. Up to 2,000 overdue loans are considered per call. Each call also records `lastOverdueFetchAt`. n8n only uses `borrowerFirstName` and `link` from each item. |
+| `POST /n8n/reminder-status` | `{ v: 1, reminderKey, loanId, status: "sent" \| "failed", channel: "discord", n8nExecutionId, error? }` | `{ result: "recorded" \| "duplicate" \| "updated" \| "ignored" }`. Returns 400 if the `reminderKey` prefix is not the `loanId`, if the loan is unknown, or if the key's date is not today (UTC). Yesterday's key is accepted for one hour after midnight UTC, for a run that straddles it. Returns `ignored` without recording anything if the loan was returned or cancelled after the fetch, which is a real race rather than an error. |
+| `POST /n8n/notification-check` | `{ v: 1, eventId, loanId }` | `{ send: boolean }`, read only. `send` is false once `notify:<eventId>` is `sent`. Returns 400 unless an outbox row with that `eventId` exists for that `loanId`. n8n asks this after replying 202 and before posting to Discord. |
+| `POST /n8n/automation-events` | `{ v: 1, idempotencyKey, kind: "notification" \| "workflow_error", status, eventId?, loanId?, channel: "discord" \| "n8n", workflow?, n8nExecutionId, error? }` | Same as above. The key must be `notify:<eventId>` for a notification or `n8n-error:<n8nExecutionId>` for a workflow error, otherwise 400. This means n8n cannot overwrite reminder or outbox records by choosing a key. A notification is also rejected with 400 unless an outbox row with that `eventId` exists for that `loanId`. |
 
 ### 4.4 Idempotent write-backs
 
-`automationEvents.idempotencyKey` is unique per logical event: `notify:<eventId>`, `reminder:<loanId>:<date>`, `n8n-error:<executionId>`, `outbox-dead:<eventId>` or `missed-run:<date>`. The upsert works as follows:
+`automationEvents.idempotencyKey` is unique per logical event: `notify:<eventId>`, `reminder:<loanId>:<date>`, `n8n-error:<executionId>`, `outbox-dead:<eventId>`, `outbox-unconfirmed:<eventId>` or `missed-run:<date>`. The upsert works as follows:
 
 | Existing row | Incoming | Result |
 |---|---|---|
@@ -142,18 +152,25 @@ Convex scheduled actions run at most once and are never retried, so retries come
 | `failed` | `sent` | becomes `sent`, `updated` |
 | `failed` | `failed` | `updatedAt` refreshed, `duplicate` |
 
-Convex has no unique indexes. Uniqueness holds anyway because mutations are serializable: a racing duplicate conflicts, Convex retries it, and the retry sees the row. n8n adds a second guard with its own Remove Duplicates on `eventId`.
+Convex has no unique indexes. Uniqueness holds anyway because mutations are serializable: a racing duplicate conflicts, Convex retries it, and the retry sees the row.
 
-`error` text is redacted before storage (`https?://…` becomes `[url]`, runs of 24 or more token characters become `[redacted]`, cut to 300 characters) and kept only in the admin-only `detail` field. n8n redacts the same way before sending, so a Discord webhook URL, which contains its token, does not leak through an error message.
+n8n does not deduplicate on its own any more. It used to record the `eventId` in a Remove Duplicates node before posting, so an event whose Discord post failed could never be sent again. Now it asks `POST /n8n/notification-check` and posts only while Convex has no `sent` confirmation, so a replayed request, a Convex retry and an admin resend are each posted at most once after a confirmed send. Two copies of the same event arriving within the same few seconds, before either has written back, can both be posted; that needs a duplicate inside the 300 s window and is accepted.
+
+`error` text is redacted before storage (`https?://…` becomes `[url]`, runs of 24 or more token characters become `[redacted]` unless the run is exactly a UUID, cut to 300 characters) and kept only in the admin-only `detail` field. Event ids are UUIDs, so they survive and an alert can be traced to its outbox row. n8n redacts the same way before sending, so a Discord webhook URL, which contains its token, does not leak through an error message.
 
 ### 4.5 Failures never fail silently
 
 | Failure | Where it shows |
 |---|---|
-| n8n unreachable, or rejects the webhook | Outbox retries, then `dead` and a `delivery_failure` row. Shown on the admin health page and in the loan activity, with a Retry button. |
+| n8n unreachable, or rejects the webhook | Outbox retries, then `dead` and a `delivery_failure` row. Shown on the admin health page and in the loan activity, with Retry and Retry All Failed. Convex also alerts the ops channel (see below). |
+| n8n accepted the event but crashed, or Discord stayed down past n8n's retries | No `sent` confirmation within 15 minutes (or a `failed` write-back) gives an `outbox-unconfirmed` `delivery_failure` row with a Resend button (section 4.2, step 7). The crash case also alerts ops from Convex. |
 | Discord or HTTP node fails inside n8n | Node-level retries (3 tries, 5 s apart). After that the execution fails and the Error Handler workflow posts to the ops Discord channel and writes a `workflow_error` row to Convex. |
-| Some reminders in a batch fail | Each failure is written back as `failed`. The run continues, then ends with Stop and Error, so the execution is marked failed. |
+| Some reminders in a batch fail | Each failed post is written back as `failed`. A write-back that itself fails three times is routed to an error output and counted instead of stopping the loop, so the remaining borrowers are still reminded. The run then ends with Stop and Error ("x of n reminders failed to send, y could not be recorded in Convex"), which triggers the Error Handler. |
 | n8n down, so the daily schedule never fires | The hourly Convex cron `missedRunCheck` sees `lastOverdueFetchAt` is more than 26 h old and writes a `missed_run` row, at most once per UTC day. |
+
+**Who gets told.** `missed_run` and `delivery_failure` rows happen exactly when n8n may be down, so they cannot rely on n8n's Error Handler. When `OPS_DISCORD_WEBHOOK_URL` is set, Convex posts the first occurrence of each (per idempotency key) straight to that Discord webhook from an action, with `allowed_mentions: { parse: [] }`, link previews suppressed and redirects refused. The alert names the event type and event id, never a person or a tool. When the variable is not set, these failures are only **recorded**: they appear on the admin Integration health tab and in the loan activity, and nobody is notified. A failed alert post is logged and not retried; the record stays either way.
+
+n8n's own webhook answers 401 to a bad signature without raising an error, so a burst of forged requests does not flood the ops channel. Those requests are still saved as executions in n8n's execution list (`saveDataSuccessExecution: all`), which is where to look.
 
 ## 5. Environment variables
 
@@ -167,6 +184,7 @@ The names are listed in `/.env.example` (Next.js and Convex) and `/n8n/.env.exam
 | `N8N_REQUEST_WEBHOOK_URL` | The request-notification workflow's webhook URL (`…/webhook/lendloop/request-events`) |
 | `CONVEX_TO_N8N_HMAC_SECRET` | Signs outbound webhooks. Must equal the n8n credential `LendLoop HMAC Convex→n8n`. |
 | `N8N_TO_CONVEX_HMAC_SECRET` | Verifies n8n's calls. Must equal the n8n credential `LendLoop HMAC n8n→Convex`. |
+| `OPS_DISCORD_WEBHOOK_URL` | Optional. A Discord webhook URL for ops alerts sent directly from Convex (section 4.5). Usually the same channel as the n8n credential `LendLoop Discord ops`. Unset means failures are recorded but not announced. |
 
 The typed `env` export from `convex/_generated/server` is `process.env` with types. Tests fill it with `vi.stubEnv`, so the plan's `lib/env.ts` fallback was not needed.
 
@@ -205,9 +223,11 @@ bun run check:n8n   # fails if any exported workflow contains a secret
 | `loans.test.ts` | Non-party gets NOT_FOUND, wrong party gets FORBIDDEN, admin cannot act on loans, date rules, overlap and race, every illegal transition, the outbox payload's exact key set, mention neutralising |
 | `admin.test.ts` | FORBIDDEN on every admin function for plain users, admin removal mid-loan, all loans, Trusted Lender, lenders, activity redaction |
 | `hmac.test.ts` | A vector computed independently with `openssl dgst -sha256 -hmac`, tampered body, method, path or secret, ±300 s window, malformed headers |
-| `http.test.ts` | 401, 400, 413 and 405 paths, replay inside the window (duplicate) and outside it (401), overdue payload, same-day suppression and next-day key, idempotent upserts (`recorded`, `duplicate`, `updated`), key/kind binding, redaction |
+| `http.test.ts` | 401, 400, 413 and 405 paths, replay inside the window (duplicate) and outside it (401), overdue payload, same-day suppression and next-day key, rotation of a backlog over 100 loans, idempotent upserts (`recorded`, `duplicate`, `updated`), key/kind binding, reminder keys for other days and for loans no longer overdue, notification write-backs that match no outbox event, the pre-send check, redaction |
 | `tests/node/check-no-secrets.test.ts` | The committed workflows pass, and the fixtures with a Discord URL, credential `data`, `pinData`, a hex secret or a real `convexSiteUrl` all fail |
-| `outbox.test.ts` | The signed bytes equal the stored payload, 503/503/network/200 ending `delivered` at 4 attempts, 401 going `dead` after 1 attempt with exactly one failure event, the attempt cap, double `deliver` sending once, admin retry, sweeper recovery, missed-run check, retention |
+| `tests/node/n8n-workflows.test.ts` | Runs the JavaScript of the Code nodes and checks the workflow graph: the pre-send check sits between the 202 and the Discord post, no Remove Duplicates node, failed reminder write-backs are counted and loop back, channel messages hold no tool or dates, suppress-embeds on every Discord node, UUIDs survive redaction |
+| `tests/node/sanitize.test.ts` | Links, masked links, channel and role mentions and markdown are defanged; UUIDs survive redaction |
+| `outbox.test.ts` | The signed bytes equal the stored payload, 503/503/network/200 ending `delivered` at 4 attempts, 401 going `dead` after 1 attempt with exactly one failure event, 404 retried, `redirect: "error"`, the attempt cap, the sweeper's cap on stuck rows, double `deliver` sending once, admin retry and Retry All Failed, unconfirmed deliveries flagged once and resendable, ops alerts sent once without mentions, sweeper recovery, missed-run check, retention |
 
 ### 7.1 End-to-end check that was run locally
 
@@ -215,7 +235,7 @@ The test used a local anonymous Convex backend, n8n 3.6.4 in Docker, and a mock 
 
 | Scenario | Observed |
 |---|---|
-| `loans.request` on real Convex | The outbox delivered on attempt 1 and n8n returned 202. The owner got "Hi Alice, a neighbour asked to borrow your *Ladder*…" without the borrower's note, and Convex recorded `notify:<eventId>` as `sent`. |
+| `loans.request` on real Convex | The outbox delivered on attempt 1 and n8n returned 202. The owner got "Hi Alice, a neighbour asked to borrow your *Ladder*…" without the borrower's note, and Convex recorded `notify:<eventId>` as `sent`. (That was the wording at the time; messages now carry only a first name and a link, see section 4.3.) |
 | Overdue Reminders, first run | The signed GET was accepted, one reminder was sent ("Hi Zoë, *＠everyone Hedge trimmer* was due back…"), and the write-back returned `recorded`. |
 | Overdue Reminders, second run the same day | Ended at "Nothing overdue" with no Discord message. |
 | Discord returning 500 | 3 tries, then a `failed` reminder written back to Convex, then the execution failed with "1 of 1 reminders failed". |
