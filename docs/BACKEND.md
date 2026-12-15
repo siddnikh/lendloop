@@ -206,7 +206,23 @@ bun run check:n8n   # fails if any exported workflow contains a secret
 | `admin.test.ts` | FORBIDDEN on every admin function for plain users, admin removal mid-loan, all loans, Trusted Lender, lenders, activity redaction |
 | `hmac.test.ts` | A vector computed independently with `openssl dgst -sha256 -hmac`, tampered body, method, path or secret, ±300 s window, malformed headers |
 | `http.test.ts` | 401, 400, 413 and 405 paths, replay inside the window (duplicate) and outside it (401), overdue payload, same-day suppression and next-day key, idempotent upserts (`recorded`, `duplicate`, `updated`), key/kind binding, redaction |
+| `tests/node/check-no-secrets.test.ts` | The committed workflows pass, and the fixtures with a Discord URL, credential `data`, `pinData`, a hex secret or a real `convexSiteUrl` all fail |
 | `outbox.test.ts` | The signed bytes equal the stored payload, 503/503/network/200 ending `delivered` at 4 attempts, 401 going `dead` after 1 attempt with exactly one failure event, the attempt cap, double `deliver` sending once, admin retry, sweeper recovery, missed-run check, retention |
+
+### 7.1 End-to-end check that was run locally
+
+The test used a local anonymous Convex backend, n8n 3.6.4 in Docker, and a mock Discord server on the host. It used throwaway credentials and an SSRF override for the run only; both were removed afterwards and n8n was re-imported clean.
+
+| Scenario | Observed |
+|---|---|
+| `loans.request` on real Convex | The outbox delivered on attempt 1 and n8n returned 202. The owner got "Hi Alice, a neighbour asked to borrow your *Ladder*…" without the borrower's note, and Convex recorded `notify:<eventId>` as `sent`. |
+| Overdue Reminders, first run | The signed GET was accepted, one reminder was sent ("Hi Zoë, *＠everyone Hedge trimmer* was due back…"), and the write-back returned `recorded`. |
+| Overdue Reminders, second run the same day | Ended at "Nothing overdue" with no Discord message. |
+| Discord returning 500 | 3 tries, then a `failed` reminder written back to Convex, then the execution failed with "1 of 1 reminders failed". |
+| Webhook with a wrong secret, or a timestamp 400 s old | 401 `{"error":"unauthorized"}` |
+| Notification whose Discord send fails | 3 tries, a `failed` write-back, then the Error Handler alerted ops and recorded `n8n-error:<id>`, with the event id redacted. |
+
+Not run: real Discord, Clerk sign-in, a cloud Convex deployment, and Tailscale Funnel.
 
 ## 7a. Differences from PLAN_BACKEND.md
 
