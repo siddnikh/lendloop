@@ -10,7 +10,7 @@ export const ensureCurrent = mutation({
   handler: async (ctx): Promise<Me> => {
     const identity = await requireIdentity(ctx);
     const now = Date.now();
-    const firstName = cleanSingleLine(identity.givenName ?? "").slice(0, 40) || "Neighbour";
+    const givenName = cleanSingleLine(identity.givenName ?? "").slice(0, 40);
     const role = roleForIdentity(identity);
 
     const existing = await findStoredUser(ctx);
@@ -18,7 +18,7 @@ export const ensureCurrent = mutation({
       const id = await ctx.db.insert("users", {
         tokenIdentifier: identity.tokenIdentifier,
         clerkUserId: identity.subject,
-        firstName,
+        firstName: givenName || "Neighbour",
         role,
         trustedLender: false,
         createdAt: now,
@@ -34,6 +34,8 @@ export const ensureCurrent = mutation({
       return toMe((await ctx.db.get(id))!);
     }
 
+    // A token without a given name must not wipe the name we already have.
+    const firstName = givenName || existing.firstName;
     await ctx.db.patch(existing._id, { firstName, role, lastSeenAt: now });
     if (existing.role !== role) {
       await writeAudit(ctx, {

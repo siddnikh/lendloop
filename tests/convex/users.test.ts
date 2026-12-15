@@ -52,6 +52,31 @@ test("users.me is null signed out and before ensureCurrent", async () => {
   expect(await client.query(api.users.me, {})).toMatchObject({ firstName: "Newbie", role: "user" });
 });
 
+test("a token without a given name keeps the stored first name", async () => {
+  const { t } = setupTest();
+  const identity = {
+    tokenIdentifier: "https://test.clerk.accounts.dev|Zoe",
+    subject: "Zoe",
+    issuer: "https://test.clerk.accounts.dev",
+  };
+  await t.withIdentity({ ...identity, givenName: "Zoë" }).mutation(api.users.ensureCurrent, {});
+  const nameless = t.withIdentity(identity);
+  expect((await nameless.mutation(api.users.ensureCurrent, {})).firstName).toBe("Zoë");
+  expect(await nameless.query(api.users.me, {})).toMatchObject({ firstName: "Zoë" });
+  await t.withIdentity({ ...identity, givenName: "Zoe" }).mutation(api.users.ensureCurrent, {});
+  expect(await nameless.query(api.users.me, {})).toMatchObject({ firstName: "Zoe" });
+});
+
+test("a new user without a given name is called Neighbour", async () => {
+  const { t } = setupTest();
+  const client = t.withIdentity({
+    tokenIdentifier: "https://test.clerk.accounts.dev|Anon",
+    subject: "Anon",
+    issuer: "https://test.clerk.accounts.dev",
+  });
+  expect((await client.mutation(api.users.ensureCurrent, {})).firstName).toBe("Neighbour");
+});
+
 test("signed-out callers are UNAUTHENTICATED on user functions", async () => {
   const { t } = setupTest();
   await expectAppError(t.query(api.tools.list, {}), "UNAUTHENTICATED");

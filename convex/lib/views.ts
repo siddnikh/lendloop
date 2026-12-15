@@ -60,6 +60,7 @@ export type LoanView = {
   cancelledAt?: number;
   cancelReason?: NonNullable<Doc<"loans">["cancelReason"]>;
   declineReason?: string;
+  note?: string;
   conflict?: boolean;
   lastActivity: ActivityItem | null;
 };
@@ -217,9 +218,10 @@ export async function toLoanView(
   if (loan.returnedAt !== undefined) view.returnedAt = loan.returnedAt;
   if (loan.cancelledAt !== undefined) view.cancelledAt = loan.cancelledAt;
   if (loan.cancelReason !== undefined) view.cancelReason = loan.cancelReason;
-  // Like the note, the decline reason is between the two parties; admins don't see it.
-  if (loan.declineReason !== undefined && myRole !== "admin") {
-    view.declineReason = loan.declineReason;
+  // The note and the decline reason are between the two parties; admins don't see them.
+  if (myRole !== "admin") {
+    if (loan.declineReason !== undefined) view.declineReason = loan.declineReason;
+    if (loan.note !== undefined) view.note = loan.note;
   }
   if (myRole === "owner" && loan.status === "requested") {
     view.conflict = await hasApprovedOverlap(ctx, loan, opts.today);

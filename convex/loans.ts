@@ -325,18 +325,17 @@ export const listIncoming = userQuery({
 
 export const get = userQuery({
   args: { loanId: v.id("loans") },
-  handler: async (ctx, { loanId }): Promise<LoanView & { note?: string }> => {
+  handler: async (ctx, { loanId }): Promise<LoanView> => {
     const loan = await ctx.db.get(loanId);
     const isParty =
       !!loan && (loan.ownerId === ctx.user._id || loan.borrowerId === ctx.user._id);
     if (!loan || (!isParty && ctx.user.role !== "admin")) {
       throw appError("NOT_FOUND", "That request doesn't exist.");
     }
-    const view = await toLoanView(ctx, loan, ctx.user._id, {
+    return toLoanView(ctx, loan, ctx.user._id, {
       today: await currentDay(ctx),
       asAdmin: !isParty,
     });
-    return isParty && loan.note ? { ...view, note: loan.note } : view;
   },
 });
 
