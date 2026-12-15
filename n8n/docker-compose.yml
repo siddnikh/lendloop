@@ -2,8 +2,19 @@ name: lendloop-n8n
 
 services:
   n8n:
-    image: n8nio/n8n:3.6.4
+    # Tag for readability, digest so the tag can't be moved under us.
+    image: n8nio/n8n:3.6.4@sha256:c2539249dee5873adad75a8e4ffb9fbe58e1de9a1ddb92991e50e7fd405c47a0
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+          pids: 512
     ports:
       - "127.0.0.1:5678:5678"
     env_file: .env
@@ -24,7 +35,7 @@ services:
       N8N_PERSONALIZATION_ENABLED: "false"
     volumes:
       - n8n_data:/home/node/.n8n
-      - ./workflows:/workflows
+      - ./workflows:/workflows:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz || exit 1"]
       interval: 15s
@@ -33,13 +44,24 @@ services:
       start_period: 30s
 
   task-runners:
-    image: n8nio/runners:3.6.4
+    image: n8nio/runners:3.6.4@sha256:811095c9c7f4ae3fa5ef10d4417afd439f7be85adf79629dec5c0fed943f56e9
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1g
+          pids: 256
     environment:
       N8N_RUNNERS_TASK_BROKER_URI: http://n8n:5679
       N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN}
     depends_on:
-      - n8n
+      n8n:
+        condition: service_healthy
 
 volumes:
   n8n_data:
