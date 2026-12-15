@@ -224,9 +224,9 @@ bun run check:n8n   # fails if any exported workflow contains a secret
 
 | Suite | Covers |
 |---|---|
-| `users.test.ts` | Admin bootstrap (verified only, case-insensitive), demotion with an audit row, UNAUTHENTICATED paths, and no email stored |
+| `users.test.ts` | Admin bootstrap (verified only, case-insensitive), demotion with an audit row, UNAUTHENTICATED paths, no email stored, a stored first name kept when a later token has none ("Neighbour" only for a new user) |
 | `tools.test.ts` | The public list returns exactly `{name, category}` and hides tools on loan, owner-only edit and delete (admins included), validation, removal cascades, availability |
-| `loans.test.ts` | Non-party gets NOT_FOUND, wrong party gets FORBIDDEN, admin cannot act on loans, date rules, overlap and race, every illegal transition, the outbox payload's exact key set, mention neutralising |
+| `loans.test.ts` | Non-party gets NOT_FOUND, wrong party gets FORBIDDEN, admin cannot act on loans, date rules, overlap and race, every illegal transition, the outbox payload's exact key set, mention neutralising, the request note visible to both parties and to nobody else, and no approval while another loan on the tool is overdue |
 | `admin.test.ts` | FORBIDDEN on every admin function for plain users, admin removal mid-loan, all loans, Trusted Lender, lenders, activity redaction |
 | `hmac.test.ts` | A vector computed independently with `openssl dgst -sha256 -hmac`, tampered body, method, path or secret, ±300 s window, malformed headers |
 | `http.test.ts` | 401, 400, 413 and 405 paths, replay inside the window (duplicate) and outside it (401), overdue payload, same-day suppression and next-day key, rotation of a backlog over 100 loans, idempotent upserts (`recorded`, `duplicate`, `updated`), key/kind binding, reminder keys for other days and for loans no longer overdue, notification write-backs that match no outbox event, the pre-send check, redaction |
