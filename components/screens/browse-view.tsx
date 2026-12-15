@@ -1,0 +1,257 @@
+"use client";
+
+import { Plus, Search } from "lucide-react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { ActionButton } from "@/components/app/action-button";
+import { PageHeader } from "@/components/app/page-header";
+import { Retryable } from "@/components/app/retryable";
+import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
+import { TOOL_GRID, ToolCard, ToolCardSkeleton } from "@/components/app/tool-card";
+import { CategoryIcon } from "@/components/brand/category-icon";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { api, type Category, type ToolCard as ToolCardData } from "@/lib/convex-api";
+import { useAppQuery } from "@/lib/convex-hooks";
+import { plural } from "@/lib/format";
+import { CATEGORIES, categoryLabel, isCategory } from "@/lib/labels";
+import { useUrlParams } from "@/lib/use-url-param";
+import { cn } from "@/lib/utils";
+
+const PAGE_SIZE = 48;
+
+export function BrowseView() {
+  const { searchParams, setParams } = useUrlParams();
+  const rawCategory = searchParams.get("category");
+  const category = isCategory(rawCategory) ? rawCategory : undefined;
+  const availableOnly = searchParams.get("available") !== "0";
+  const q = searchParams.get("q") ?? "";
+
+  return (
+    <div className="space-y-6">
+      <Retryable>
+        <BrowseHeader category={category} />
+      </Retryable>
+      <div className="space-y-4">
+        <SearchField initial={q} onCommit={(value) => setParams({ q: value || null })} />
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <CategoryFilter value={category} onChange={(value) => setParams({ category: value ?? null })} />
+          <div className="flex shrink-0 items-center gap-3">
+            <Switch
+              id="available-only"
+              checked={availableOnly}
+              onCheckedChange={(checked) => setParams({ available: checked ? null : "0" })}
+            />
+            <Label htmlFor="available-only" className="text-sm font-normal">
+              Available now only
+            </Label>
+          </div>
+        </div>
+      </div>
+      <Retryable>
+        <ToolResults
+          category={category}
+          availableOnly={availableOnly}
+          query={q}
+          onClear={() => setParams({ category: null, q: null, available: null })}
+          onIncludeOnLoan={() => setParams({ available: "0" })}
+        />
+      </Retryable>
+    </div>
+  );
+}
+
+function BrowseHeader({ category }: { category?: Category }) {
+  const all = useAppQuery(api.tools.list, {});
+  const count = all.status === "success" ? all.data.length : undefined;
+  return (
+    <PageHeader
+      title="Browse Tools"
+      description={count === undefined ? " " : `${plural(count, "tool")} from your neighbours`}
+      action={
+        <LinkButton href={category ? `/tools/new?category=${category}` : "/tools/new"} className="hidden md:inline-flex">
+          <Plus aria-hidden="true" />
+          List a Tool
+        </LinkButton>
+      }
+    />
+  );
+}
+
+function SearchField({ initial, onCommit }: { initial: string; onCommit: (value: string) => void }) {
+  const [value, setValue] = useState(initial);
+  useEffect(() => {
+    if (value.trim() === initial) return;
+    const timer = setTimeout(() => onCommit(value.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [value, initial, onCommit]);
+  return (
+    <div className="relative">
+      <Label htmlFor="tool-search" className="sr-only">
+        Search tools
+      </Label>
+      <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        id="tool-search"
+        type="search"
+        name="q"
+        autoComplete="off"
+        spellCheck={false}
+        enterKeyHint="search"
+        placeholder="Search tools…"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        className="h-11 pl-9 text-base shadow-xs md:max-w-md md:text-sm"
+      />
+    </div>
+  );
+}
+
+function CategoryFilter({ value, onChange }: { value?: Category; onChange: (value?: Category) => void }) {
+  const chips: { value?: Category; label: string }[] = [{ label: "All" }, ...CATEGORIES];
+  return (
+    <div role="group" aria-label="Filter by category" className="-mx-4 min-w-0 overflow-x-auto px-4 no-scrollbar fade-x md:mx-0 md:px-0 md:[mask-image:none]">
+      <div className="flex w-max gap-2 pr-6 md:flex-wrap md:pr-0">
+        {chips.map((chip) => {
+          const pressed = chip.value === value;
+          return (
+            <button
+              key={chip.label}
+              type="button"
+              aria-pressed={pressed}
+              onClick={() => onChange(chip.value)}
+              className={cn(
+                "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium transition-[background-color,color,box-shadow,scale] duration-150 active:scale-[0.96]",
+                pressed
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-card text-muted-foreground shadow-xs hover:bg-accent hover:text-foreground",
+              )}
+            >
+              {chip.value ? <CategoryIcon category={chip.value} className="size-4" /> : null}
+              {chip.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function matches(tool: ToolCardData, query: string) {
+  const needle = query.toLowerCase();
+  return tool.name.toLowerCase().includes(needle) || tool.description.toLowerCase().includes(needle);
+}
+
+function ToolResults({
+  category,
+  availableOnly,
+  query,
+  onClear,
+  onIncludeOnLoan,
+}: {
+  category?: Category;
+  availableOnly: boolean;
+  query: string;
+  onClear: () => void;
+  onIncludeOnLoan: () => void;
+}) {
+  const tools = useAppQuery(api.tools.list, category ? { category } : {});
+  const deferredQuery = useDeferredValue(query);
+  const [limit, setLimit] = useState(PAGE_SIZE);
+
+  const visible = useMemo(() => {
+    if (tools.status !== "success") return [];
+    const filtered = tools.data.filter(
+      (tool) => (!availableOnly || tool.availability !== "on_loan") && (!deferredQuery || matches(tool, deferredQuery)),
+    );
+    return filtered.sort((a, b) => Number(a.availability === "on_loan") - Number(b.availability === "on_loan"));
+  }, [tools, availableOnly, deferredQuery]);
+
+  if (tools.status === "pending") {
+    return (
+      <div className={TOOL_GRID} aria-busy="true" aria-label="Loading tools">
+        {Array.from({ length: 6 }, (_, i) => (
+          <ToolCardSkeleton key={i} />
+        ))}
+      </div>
+    );
+  }
+
+  if (tools.status === "error") {
+    return <ErrorState title="Couldn’t load tools" />;
+  }
+
+  const filtersActive = Boolean(category || deferredQuery);
+  const noun = category ? `${categoryLabel(category).toLowerCase()} tool` : "tool";
+
+  if (tools.data.length === 0 && !category) {
+    return (
+      <EmptyState
+        illustration="empty-tools"
+        title="No tools in the loop yet"
+        body="Be the first. List something you’d lend a neighbour."
+        action={<LinkButton href="/tools/new">List a Tool</LinkButton>}
+      />
+    );
+  }
+
+  if (visible.length === 0) {
+    return (
+      <>
+        <ResultsLine text={`No ${noun}s${availableOnly ? " available now" : ""}${deferredQuery ? ` matching “${deferredQuery}”` : ""}`} />
+        <EmptyState
+          illustration="no-results"
+          title={`No ${category ? categoryLabel(category).toLowerCase() + " " : ""}tools ${availableOnly ? "available" : "found"}`}
+          body="Try another category, or include tools that are on loan right now."
+          action={
+            <>
+              {filtersActive ? (
+                <ActionButton variant="outline" onClick={onClear}>
+                  Clear Filters
+                </ActionButton>
+              ) : null}
+              {availableOnly ? (
+                <ActionButton variant={filtersActive ? "ghost" : "outline"} onClick={onIncludeOnLoan}>
+                  Include On-Loan Tools
+                </ActionButton>
+              ) : null}
+            </>
+          }
+        />
+      </>
+    );
+  }
+
+  const shown = visible.slice(0, limit);
+  return (
+    <div className="space-y-4">
+      <ResultsLine
+        text={`Showing ${plural(visible.length, noun)}${availableOnly ? " available now" : ""}${deferredQuery ? ` matching “${deferredQuery}”` : ""}`}
+      />
+      <ul className={TOOL_GRID}>
+        {shown.map((tool) => (
+          <li key={tool.id} className="flex">
+            <ToolCard tool={tool} className="w-full" />
+          </li>
+        ))}
+      </ul>
+      <div className="flex justify-center pt-2">
+        {visible.length > limit ? (
+          <ActionButton variant="outline" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
+            Load More
+          </ActionButton>
+        ) : visible.length > PAGE_SIZE ? (
+          <p className="text-sm text-muted-foreground">That’s every tool.</p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ResultsLine({ text }: { text: string }) {
+  return (
+    <p aria-live="polite" className="text-sm text-muted-foreground tabular-nums">
+      {text}
+    </p>
+  );
+}

@@ -19,6 +19,8 @@ type MutationOptions<Result> = {
   // Shown for errors that aren't ConvexErrors, e.g. "Couldn't send your request."
   failure: string;
   onError?: (error: unknown) => void;
+  // Validation and conflict errors are shown by the caller next to the field instead of as a toast.
+  inlineErrors?: boolean;
 };
 
 export function useAppMutation<Mutation extends FunctionReference<"mutation">>(
@@ -37,7 +39,7 @@ export function useAppMutation<Mutation extends FunctionReference<"mutation">>(
       if (inFlight.current) return undefined;
       inFlight.current = true;
       setPending(true);
-      const { success, failure, onError } = optionsRef.current;
+      const { success, failure, onError, inlineErrors } = optionsRef.current;
       try {
         const result = await mutate(args);
         const message = typeof success === "function" ? success(result) : success;
@@ -56,7 +58,7 @@ export function useAppMutation<Mutation extends FunctionReference<"mutation">>(
             duration: Infinity,
             action: { label: "Try Again", onClick: () => void runRef.current(args) },
           });
-        } else {
+        } else if (!inlineErrors) {
           toast.error(info.message, { duration: Infinity });
         }
         onError?.(error);
