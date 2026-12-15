@@ -3,7 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ApproveButton, CancelRequestButton, DeclineButton, MarkReturnedButton } from "@/components/app/loan-actions";
+import { ApproveButton, CancelBookingButton, CancelRequestButton, DeclineButton, MarkReturnedButton } from "@/components/app/loan-actions";
 import { LoanDates, LoanStatusBadge, activityLabel } from "@/components/app/loan-bits";
 import { RelativeTime } from "@/components/app/relative-time";
 import { Retryable } from "@/components/app/retryable";
@@ -167,6 +167,9 @@ function Actions({ loan, status }: { loan: LoanDetail; status: ReturnType<typeof
       <MarkReturnedButton key="return" loan={loan} variant={status === "overdue" ? "default" : "outline"} className="w-full sm:w-auto" />,
     );
   }
+  if (loan.myRole === "owner" && status === "approved") {
+    buttons.push(<CancelBookingButton key="cancel-booking" loan={loan} variant="outline" className="w-full sm:w-auto" />);
+  }
   if (loan.myRole === "borrower" && (loan.status === "requested" || status === "approved")) {
     buttons.push(<CancelRequestButton key="cancel" loan={loan} variant="outline" className="w-full sm:w-auto" />);
   }
@@ -189,6 +192,21 @@ type TimelineEntry = {
   automation?: ActivityItem;
 };
 
+function cancelledText(loan: LoanDetail, owner: string, borrower: string) {
+  switch (loan.cancelReason) {
+    case "owner":
+      return `${owner} cancelled the booking`;
+    case "borrower":
+      return `${borrower} cancelled the request`;
+    case "listing_removed":
+      return "The listing was removed, so the request was cancelled";
+    case "expired":
+      return "The request expired before anyone replied";
+    default:
+      return "The request was cancelled";
+  }
+}
+
 function lifecycle(loan: LoanDetail): TimelineEntry[] {
   const other = loan.counterpart.firstName;
   const owner = loan.myRole === "owner" ? "You" : loan.myRole === "borrower" ? other : "The lender";
@@ -208,7 +226,7 @@ function lifecycle(loan: LoanDetail): TimelineEntry[] {
     entries.push({ key: "declined", at: loan.decidedAt, icon: "declined", text: `${owner} declined the request` });
   }
   if (loan.cancelledAt !== undefined) {
-    entries.push({ key: "cancelled", at: loan.cancelledAt, icon: "declined", text: "The request was cancelled" });
+    entries.push({ key: "cancelled", at: loan.cancelledAt, icon: "declined", text: cancelledText(loan, owner, borrower) });
   }
   if (loan.returnedAt !== undefined) {
     entries.push({ key: "returned", at: loan.returnedAt, icon: "returned", text: `${owner} marked it returned` });
