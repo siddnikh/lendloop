@@ -1,9 +1,27 @@
 import type { UserIdentity } from "convex/server";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import { env, type QueryCtx } from "../_generated/server";
 import { appError } from "./errors";
+import type { Role } from "./views";
 
 type LoanParty = "owner" | "borrower";
+
+export function adminEmailSet(raw: string | undefined): Set<string> {
+  return new Set(
+    (raw ?? "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+// Only a verified email may grant admin; the email itself is never stored.
+export function roleForIdentity(identity: UserIdentity): Role {
+  const email = identity.email?.toLowerCase();
+  return identity.emailVerified === true && email && adminEmailSet(env.ADMIN_EMAILS).has(email)
+    ? "admin"
+    : "user";
+}
 
 export async function requireIdentity(ctx: QueryCtx): Promise<UserIdentity> {
   const identity = await ctx.auth.getUserIdentity();
@@ -11,7 +29,7 @@ export async function requireIdentity(ctx: QueryCtx): Promise<UserIdentity> {
   return identity;
 }
 
-export async function findUser(ctx: QueryCtx): Promise<Doc<"users"> | null> {
+export async function findStoredUser(ctx: QueryCtx): Promise<Doc<"users"> | null> {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) return null;
   return await ctx.db
@@ -20,6 +38,18 @@ export async function findUser(ctx: QueryCtx): Promise<Doc<"users"> | null> {
       q.eq("tokenIdentifier", identity.tokenIdentifier),
     )
     .unique();
+}
+
+// The stored role is only a record of the last sync. Admin is granted only while both the
+// stored role and the current token agree, so removing an address from ADMIN_EMAILS (or a
+// changed email in Clerk) revokes access on the next call, not at the next ensureCurrent.
+export async function findUser(ctx: QueryCtx): Promise<Doc<"users"> | null> {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) return null;
+  const user = await findStoredUser(ctx);
+  if (!user) return null;
+  const role: Role = user.role === "admin" && roleForIdentity(identity) === "admin" ? "admin" : "user";
+  return { ...user, role };
 }
 
 export async function requireUser(ctx: QueryCtx): Promise<Doc<"users">> {
