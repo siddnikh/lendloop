@@ -1,6 +1,8 @@
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { SIGNATURE_HEADER, TIMESTAMP_HEADER, signRequest, verifySignature } from "../../convex/lib/hmac";
 
 type Node = {
   name: string;
@@ -29,6 +31,20 @@ function runCode(code: string, item: Record<string, unknown>, refs: Record<strin
   const fn = new Function("$input", "$", "$execution", code);
   return fn({ item: { json: item }, all: () => [] }, $, { id: "1" });
 }
+
+// Evaluates an n8n "={{ ... }}" parameter. Only the plain JavaScript inside the braces is
+// supported, which is all these workflows use.
+function evalExpression(value: string, scope: { $: (name: string) => unknown; $json?: unknown }) {
+  if (!value.startsWith("=")) return value;
+  return value
+    .slice(1)
+    .replace(/\{\{([\s\S]+?)\}\}/g, (_m, expr: string) =>
+      String(new Function("$", "$json", `return (${expr});`)(scope.$, scope.$json)),
+    );
+}
+type Assignment = { name: string; value: string };
+const assignments = (n: Node) =>
+  (n.parameters.assignments as { assignments: Assignment[] }).assignments;
 
 const notification = load("request-notification");
 const overdue = load("overdue-reminders");
@@ -118,5 +134,97 @@ describe("all workflows", () => {
     expect(out.json.message).toContain(eventId);
     expect(out.json.message).toContain("[redacted]");
     expect(out.json.message).not.toContain("abab");
+  });
+});
+
+describe("signature canonicalisation matches Convex byte for byte", () => {
+  const convexToN8n = "convex-to-n8n-test-secret";
+  const n8nToConvex = "n8n-to-convex-test-secret";
+  const path = "/webhook/lendloop/request-events";
+  const payload = {
+    v: 1,
+    eventId,
+    type: "loan.requested",
+    occurredAt: "2026-12-15T10:00:00.000Z",
+    loanId: "loan1",
+    recipient: { role: "owner", firstName: "Zoë" },
+    tool: { name: "Zoë's ＠drill （big） 🔧" },
+    dates: { start: "2026-12-16", end: "2026-12-17" },
+    link: "https://lendloop.test/loans/loan1",
+  };
+
+  // Models the webhook's binary body, "Raw body to text" (extractFromFile decodes as UTF-8
+  // by default), "Canonical" and the Crypto node's HMAC (Node's createHmac over a string,
+  // which also encodes UTF-8). It does not run n8n itself.
+  async function n8nVerifies(body: string, decode: (bytes: Buffer) => string) {
+    const signed = await signRequest({ secret: convexToN8n, method: "POST", path, body });
+    const headers = {
+      "x-lendloop-timestamp": signed[TIMESTAMP_HEADER],
+      "x-lendloop-signature": signed[SIGNATURE_HEADER],
+    };
+    const rawBody = decode(Buffer.from(new TextEncoder().encode(body)));
+    const $ = (name: string) =>
+      name === "Loan event in" ? { first: () => ({ json: { headers } }) } : undefined;
+    const item: Record<string, unknown> = { rawBody };
+    for (const a of assignments(node(notification, "Canonical"))) {
+      item[a.name] = evalExpression(a.value, { $, $json: item });
+    }
+    item.expectedSig = createHmac("sha256", convexToN8n).update(String(item.canonical)).digest("hex");
+    return runCode(node(notification, "Verify").parameters.jsCode!, item).json;
+  }
+
+  test("the raw body is decoded with the default encoding", () => {
+    const raw = node(notification, "Raw body to text").parameters;
+    expect(raw.operation).toBe("text");
+    expect(raw.options).toEqual({});
+  });
+
+  test("a non-ASCII payload signed by Convex verifies in n8n", async () => {
+    const out = await n8nVerifies(JSON.stringify(payload), (b) => b.toString("utf8"));
+    expect(out.valid).toBe(true);
+    expect(out.event.tool.name).toBe(payload.tool.name);
+  });
+
+  test("decoding the body any other way would fail the check", async () => {
+    const out = await n8nVerifies(JSON.stringify(payload), (b) => b.toString("latin1"));
+    expect(out.valid).toBe(false);
+  });
+
+  test("a non-ASCII write-back signed in n8n verifies in Convex", async () => {
+    const built = runCode(node(errorHandler, "Build error event").parameters.jsCode!, {
+      executionId: "42",
+      workflow: "LendLoop Request Notification",
+      message: "Zoë's ＠drill （big） failed: ünïcödé 🔧",
+    }).json;
+    const sig = createHmac("sha256", n8nToConvex).update(built.canonical).digest("hex");
+    const verified = await verifySignature({
+      secret: n8nToConvex,
+      method: "POST",
+      path: "/n8n/automation-events",
+      body: built.bodyString,
+      timestampHeader: built.ts,
+      signatureHeader: `v1=${sig}`,
+    });
+    expect(verified).toEqual({ ok: true });
+  });
+});
+
+describe("n8n expressions", () => {
+  test("a trailing slash on convexSiteUrl does not change the signed path", () => {
+    const http = notification.nodes.find((n) => String(n.parameters.url ?? "").includes("/n8n/notification-check"))!;
+    const $ = () => ({ first: () => ({ json: { convexSiteUrl: "https://x.convex.site//" } }) });
+    expect(evalExpression(String(http.parameters.url), { $ })).toBe("https://x.convex.site/n8n/notification-check");
+  });
+
+  test("errors without an execution get distinct ids and keep the trigger message", () => {
+    const summary = assignments(node(errorHandler, "Summary"));
+    const field = (name: string) => summary.find((a) => a.name === name)!.value;
+    const trigger = { workflow: { name: "LendLoop Overdue Reminders" }, trigger: { error: { message: "boom" } } };
+    const $ = () => ({ first: () => ({ json: trigger }) });
+    const first = evalExpression(field("executionId"), { $ });
+    expect(first).toMatch(/^trigger-\d+$/);
+    expect(evalExpression(field("rawMessage"), { $ })).toBe("boom");
+    const withExecution = () => ({ first: () => ({ json: { execution: { id: "7" } } }) });
+    expect(evalExpression(field("executionId"), { $: withExecution })).toBe("7");
   });
 });

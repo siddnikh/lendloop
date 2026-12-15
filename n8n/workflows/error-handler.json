@@ -57,7 +57,7 @@
             {
               "id": "6a1a5171-d070-f8ec-3e97-508b19b5ae05",
               "name": "executionId",
-              "value": "={{ String($('Error Trigger').first().json.execution?.id || 'unknown') }}",
+              "value": "={{ String($('Error Trigger').first().json.execution?.id || 'trigger-' + Date.now()) }}",
               "type": "string"
             },
             {
@@ -75,7 +75,7 @@
             {
               "id": "078f1430-f6af-f8bf-9c2b-7d5295a335dd",
               "name": "rawMessage",
-              "value": "={{ $('Error Trigger').first().json.execution?.error?.message || 'unknown error' }}",
+              "value": "={{ $('Error Trigger').first().json.execution?.error?.message || $('Error Trigger').first().json.trigger?.error?.message || 'unknown error' }}",
               "type": "string"
             }
           ]
@@ -174,7 +174,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Config').first().json.convexSiteUrl }}/n8n/automation-events",
+        "url": "={{ $('Config').first().json.convexSiteUrl.replace(/\\/+$/, '') }}/n8n/automation-events",
         "sendHeaders": true,
         "specifyHeaders": "keypair",
         "headerParameters": {
