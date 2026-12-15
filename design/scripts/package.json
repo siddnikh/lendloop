@@ -1,0 +1,12 @@
+{
+  "name": "lendloop-design-scripts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build-tokens.ts && bun build-logo.ts && bun build-icons.ts && bun build-illustrations.ts && bun export-png.ts && bun build-preview.ts",
+    "check": "bun check-contrast.ts"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}
