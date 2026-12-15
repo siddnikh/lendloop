@@ -1,0 +1,16 @@
+{
+  "id": "FixtureBadDiscord",
+  "name": "Fixture discord url",
+  "nodes": [
+    {
+      "id": "2d8a3e3a-4c0a-4f73-9c5e-9a7f6b5c4d32",
+      "name": "Notify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [0, 0],
+      "parameters": { "method": "POST", "url": "https://discord.com/api/webhooks/123456789/not-a-real-token" }
+    }
+  ],
+  "connections": {},
+  "settings": {}
+}

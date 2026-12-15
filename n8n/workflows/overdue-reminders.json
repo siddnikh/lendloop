@@ -1,0 +1,605 @@
+{
+  "id": "LendLoopOverdue01",
+  "name": "LendLoop Overdue Reminders",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "7b1d275f-feac-fb68-e389-1fa5b4e088ef",
+      "name": "Daily 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d6e23045-6a4c-dea7-8093-5f251ce60294",
+              "name": "convexSiteUrl",
+              "value": "https://YOUR-DEPLOYMENT.convex.site",
+              "type": "string"
+            },
+            {
+              "id": "41a59782-bb36-a7d6-509b-c67875971e80",
+              "name": "appName",
+              "value": "LendLoop",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "d28536fc-5759-5f2e-27c3-eade25b28c34",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const ts = String(Math.floor(Date.now() / 1000));\nreturn { json: { ts, bodyString: '', canonical: 'v1.' + ts + '.GET./n8n/overdue-loans.' } };"
+      },
+      "id": "7d1931c1-a565-2e66-41c7-88e067bd982e",
+      "name": "Build GET request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.canonical }}",
+        "dataPropertyName": "sig",
+        "encoding": "hex"
+      },
+      "id": "672b798a-3244-4c86-aa07-2fe44601b412",
+      "name": "Sign GET",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "LendLoop HMAC n8n→Convex"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.convexSiteUrl }}/n8n/overdue-loans",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ 'v1=' + $json.sig }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "968361e4-0a33-39f9-d0a3-94723f1ef709",
+      "name": "Fetch overdue loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "410a3a35-b338-96da-c807-65150b815272",
+              "leftValue": "={{ ($json.loans || []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "51b8558a-d406-64c4-c03c-325a4f7ba019",
+      "name": "Any overdue?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "49dc2170-6dae-e72e-c7c5-8ef7f46d1bd9",
+      "name": "Nothing overdue",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "loans",
+        "options": {}
+      },
+      "id": "4e8366a7-b802-93eb-68ea-f7363ff546c9",
+      "name": "Split loans",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "e82bd9c3-b830-ae30-6587-4874ae635eee",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1680,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "seconds"
+      },
+      "id": "544b7754-0de3-ec63-68c7-bb0199b4682c",
+      "name": "Wait 1s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        340
+      ],
+      "webhookId": "843a6809-ee90-017b-a3d7-9b24be0ba6a0"
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "operation": "sendLegacy",
+        "content": "=Hi {{ $json.borrowerFirstName }}, *{{ $json.toolName }}* was due back on {{ $json.endDate }} ({{ $json.daysOverdue }} days ago). Please arrange the return: {{ $json.link }}",
+        "options": {}
+      },
+      "id": "ef012fa8-aee9-7a1f-053f-c13454a2427c",
+      "name": "Send reminder",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        340
+      ],
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "LendLoop Discord neighbours"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const e = $input.item.json.error;\nif (e === undefined || e === null || e === '') return { json: { status: 'sent' } };\nlet m = typeof e === 'string' ? e : e.message || 'unknown error';\nm = m.replace(/https?:\\/\\/\\S+/gi, '[url]').replace(/[A-Za-z0-9+\\/_=-]{24,}/g, '[redacted]').slice(0, 300);\nreturn { json: { status: 'failed', error: m } };"
+      },
+      "id": "64976a20-4b41-b44f-1c45-80b5593de698",
+      "name": "Delivery result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const r = $input.item.json;\nconst loan = $('Loop Over Items').item.json;\nconst body = {\n  v: 1,\n  reminderKey: loan.reminderKey,\n  loanId: loan.loanId,\n  status: r.status,\n  channel: 'discord',\n  n8nExecutionId: String($execution.id),\n};\nif (r.status === 'failed') body.error = r.error;\nconst bodyString = JSON.stringify(body);\nconst ts = String(Math.floor(Date.now() / 1000));\nreturn { json: { status: r.status, bodyString, ts, canonical: 'v1.' + ts + '.POST./n8n/reminder-status.' + bodyString } };"
+      },
+      "id": "53761462-0ef1-7b9c-2474-981b713d092c",
+      "name": "Build reminder status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.canonical }}",
+        "dataPropertyName": "sig",
+        "encoding": "hex"
+      },
+      "id": "11cb9c7b-bd0e-a344-ccb3-653749e4760e",
+      "name": "Sign reminder status",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        340
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "LendLoop HMAC n8n→Convex"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.convexSiteUrl }}/n8n/reminder-status",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ 'v1=' + $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.bodyString }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "76f23f07-e151-80dc-c768-1fdaeff18148",
+      "name": "Record reminder status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3120,
+        340
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const rows = $('Build reminder status').all();\nconst failed = rows.filter((r) => r.json.status === 'failed').length;\nreturn [{ json: { failed, total: rows.length } }];"
+      },
+      "id": "d9c5ad5d-92f4-fdab-e5d1-e2e04582277c",
+      "name": "Count failures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "48fdf425-9b78-b3f5-2a21-af623e6f8383",
+              "leftValue": "={{ $json.failed }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0638d791-da03-c169-bdb1-e37aadb5e80b",
+      "name": "Any failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2160,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ $json.failed + ' of ' + $json.total + ' reminders failed' }}"
+      },
+      "id": "55c514fe-dcb4-b0c1-efed-f4aaad1a1c69",
+      "name": "Stop: reminders failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2400,
+        80
+      ]
+    }
+  ],
+  "connections": {
+    "Daily 09:00": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Build GET request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build GET request": {
+      "main": [
+        [
+          {
+            "node": "Sign GET",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign GET": {
+      "main": [
+        [
+          {
+            "node": "Fetch overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch overdue loans": {
+      "main": [
+        [
+          {
+            "node": "Any overdue?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any overdue?": {
+      "main": [
+        [
+          {
+            "node": "Split loans",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nothing overdue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split loans": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Count failures",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 1s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 1s": {
+      "main": [
+        [
+          {
+            "node": "Send reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reminder": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery result": {
+      "main": [
+        [
+          {
+            "node": "Build reminder status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build reminder status": {
+      "main": [
+        [
+          {
+            "node": "Sign reminder status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign reminder status": {
+      "main": [
+        [
+          {
+            "node": "Record reminder status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record reminder status": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count failures": {
+      "main": [
+        [
+          {
+            "node": "Any failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any failed?": {
+      "main": [
+        [
+          {
+            "node": "Stop: reminders failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "errorWorkflow": "LendLoopErrHandler"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

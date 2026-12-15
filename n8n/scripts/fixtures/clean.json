@@ -1,0 +1,25 @@
+{
+  "id": "FixtureClean001",
+  "name": "Fixture clean",
+  "nodes": [
+    {
+      "id": "0b6f1c1e-2a8e-4d51-9a3c-7e5d4f3a2b10",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [0, 0],
+      "parameters": { "assignments": { "assignments": [{ "id": "a1", "name": "convexSiteUrl", "value": "https://YOUR-DEPLOYMENT.convex.site", "type": "string" }] } }
+    },
+    {
+      "id": "1c7f2d2f-3b9f-4e62-8b4d-8f6e5a4b3c21",
+      "name": "Sign",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [240, 0],
+      "parameters": { "action": "hmac", "value": "={{ $json.canonical }}" },
+      "credentials": { "crypto": { "id": "REPLACE_WITH_CREDENTIAL_ID", "name": "LendLoop HMAC n8n→Convex" } }
+    }
+  ],
+  "connections": { "Config": { "main": [[{ "node": "Sign", "type": "main", "index": 0 }]] } },
+  "settings": { "executionOrder": "v1" }
+}

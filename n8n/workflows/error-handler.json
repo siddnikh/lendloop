@@ -1,0 +1,291 @@
+{
+  "id": "LendLoopErrHandler",
+  "name": "LendLoop Error Handler",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "cfef4225-d649-37d6-3379-3335717e75a2",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bf1b1204-c730-32a8-1d7d-7489ecbd848c",
+              "name": "convexSiteUrl",
+              "value": "https://YOUR-DEPLOYMENT.convex.site",
+              "type": "string"
+            },
+            {
+              "id": "144b29f9-47d0-aa56-d620-9f59cdd9126f",
+              "name": "appName",
+              "value": "LendLoop",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "ab916ec3-c971-b284-363e-d12ca86e263a",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d47ea37a-a2c1-1f01-8ecd-2be1f2a5c582",
+              "name": "workflow",
+              "value": "={{ $('Error Trigger').first().json.workflow?.name || 'unknown workflow' }}",
+              "type": "string"
+            },
+            {
+              "id": "6a1a5171-d070-f8ec-3e97-508b19b5ae05",
+              "name": "executionId",
+              "value": "={{ String($('Error Trigger').first().json.execution?.id || 'unknown') }}",
+              "type": "string"
+            },
+            {
+              "id": "9abb2d82-0680-fd16-a12a-e3fb73a718d1",
+              "name": "executionUrl",
+              "value": "={{ $('Error Trigger').first().json.execution?.url || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "d504ae00-c878-7f99-a990-4356d893d518",
+              "name": "lastNode",
+              "value": "={{ $('Error Trigger').first().json.execution?.lastNodeExecuted || 'unknown node' }}",
+              "type": "string"
+            },
+            {
+              "id": "078f1430-f6af-f8bf-9c2b-7d5295a335dd",
+              "name": "rawMessage",
+              "value": "={{ $('Error Trigger').first().json.execution?.error?.message || 'unknown error' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3ecd582f-80ad-10db-59e1-cea1cc72dc6e",
+      "name": "Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const j = $input.item.json;\nconst message = String(j.rawMessage)\n  .replace(/https?:\\/\\/\\S+/gi, '[url]')\n  .replace(/[A-Za-z0-9+\\/_=-]{24,}/g, '[redacted]')\n  .slice(0, 300);\nreturn { json: { workflow: j.workflow, executionId: j.executionId, executionUrl: j.executionUrl, lastNode: j.lastNode, message } };"
+      },
+      "id": "14fc9756-d67e-a247-b6f4-f56874df791d",
+      "name": "Redact",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "operation": "sendLegacy",
+        "content": "={{ '[LendLoop] ' + $json.workflow + ' failed at ' + $json.lastNode + ': ' + $json.message + ' (' + $json.executionUrl + ')' }}",
+        "options": {}
+      },
+      "id": "f3f0281b-5569-c0c8-5868-a3535d31ebda",
+      "name": "Alert ops",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        960,
+        200
+      ],
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "LendLoop Discord ops"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const j = $input.item.json;\nconst body = {\n  v: 1,\n  idempotencyKey: 'n8n-error:' + j.executionId,\n  kind: 'workflow_error',\n  status: 'failed',\n  channel: 'n8n',\n  workflow: j.workflow,\n  n8nExecutionId: j.executionId,\n  error: j.message,\n};\nconst bodyString = JSON.stringify(body);\nconst ts = String(Math.floor(Date.now() / 1000));\nreturn { json: { bodyString, ts, canonical: 'v1.' + ts + '.POST./n8n/automation-events.' + bodyString } };"
+      },
+      "id": "4c81de74-5414-3e75-b122-1266fd55258c",
+      "name": "Build error event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.canonical }}",
+        "dataPropertyName": "sig",
+        "encoding": "hex"
+      },
+      "id": "b750de4c-778f-bace-2ee4-4236a396315e",
+      "name": "Sign error event",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        400
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "LendLoop HMAC n8n→Convex"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.convexSiteUrl }}/n8n/automation-events",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ 'v1=' + $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.bodyString }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "b1e7d4ba-7c22-8bd6-60c7-54b38484fa9f",
+      "name": "Record error in Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summary": {
+      "main": [
+        [
+          {
+            "node": "Redact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redact": {
+      "main": [
+        [
+          {
+            "node": "Alert ops",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build error event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build error event": {
+      "main": [
+        [
+          {
+            "node": "Sign error event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign error event": {
+      "main": [
+        [
+          {
+            "node": "Record error in Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

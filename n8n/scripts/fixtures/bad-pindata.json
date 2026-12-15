@@ -1,0 +1,17 @@
+{
+  "id": "FixtureBadPinData",
+  "name": "Fixture pin data",
+  "nodes": [
+    {
+      "id": "4fac5a5c-6e2c-4b95-9e7a-1c9b8d7e6f54",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [0, 0],
+      "parameters": {}
+    }
+  ],
+  "connections": {},
+  "pinData": { "Webhook": [{ "json": { "recipient": { "firstName": "Asha" } } }] },
+  "settings": {}
+}
