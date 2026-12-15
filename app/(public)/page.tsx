@@ -31,7 +31,7 @@ export default function LandingPage() {
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6">
         <section
           id="hero"
-          className="grid items-center gap-8 pt-8 pb-14 sm:pt-12 lg:min-h-[calc(100dvh-4rem-6rem)] lg:grid-cols-[1.1fr_0.9fr] lg:gap-12 lg:pb-20"
+          className="grid items-center gap-8 pt-8 pb-14 sm:pt-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-12 lg:pt-16 lg:pb-20"
         >
           <div className="space-y-6">
             <p className="rise-in text-xs font-semibold tracking-[0.12em] text-link uppercase">
@@ -87,7 +87,7 @@ export default function LandingPage() {
             <p className="text-sm">Borrow what you need. Lend what you don’t.</p>
             <p className="text-xs text-muted-foreground">A demo project. No real tools were harmed.</p>
           </div>
-          <ThemeToggle />
+          <ThemeToggle className="self-start sm:self-auto" />
         </div>
       </footer>
 
