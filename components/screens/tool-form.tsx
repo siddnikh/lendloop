@@ -18,10 +18,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useMe } from "@/components/app/session";
-import { isInvalidId } from "@/components/screens/tool-detail-view";
 import { api, type Category, type Condition, type Id, type ToolDetail } from "@/lib/convex-api";
 import { useAppMutation, useAppQuery } from "@/lib/convex-hooks";
-import { errorInfo, isNotFound } from "@/lib/errors";
+import { errorInfo, isInvalidId, isNotFound } from "@/lib/errors";
 import { CATEGORIES, CONDITIONS, isCategory } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 

@@ -25,3 +25,7 @@ export function isNotFound(error: unknown) {
   const { code } = errorInfo(error, "");
   return code === "NOT_FOUND" || code === "FORBIDDEN";
 }
+
+export function isInvalidId(error: unknown) {
+  return error instanceof Error && /ArgumentValidationError|does not match validator/i.test(error.message);
+}

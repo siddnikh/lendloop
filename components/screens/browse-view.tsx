@@ -80,11 +80,27 @@ function BrowseHeader({ category }: { category?: Category }) {
 
 function SearchField({ initial, onCommit }: { initial: string; onCommit: (value: string) => void }) {
   const [value, setValue] = useState(initial);
+  const [lastSeen, setLastSeen] = useState(initial);
+  const [committed, setCommitted] = useState(initial);
+
+  // Adopt URL changes we didn't make ourselves (Clear Filters, back/forward).
+  if (initial !== lastSeen) {
+    setLastSeen(initial);
+    if (initial !== committed) {
+      setCommitted(initial);
+      setValue(initial);
+    }
+  }
+
   useEffect(() => {
-    if (value.trim() === initial) return;
-    const timer = setTimeout(() => onCommit(value.trim()), 250);
+    const next = value.trim();
+    if (next === committed) return;
+    const timer = setTimeout(() => {
+      setCommitted(next);
+      onCommit(next);
+    }, 250);
     return () => clearTimeout(timer);
-  }, [value, initial, onCommit]);
+  }, [value, committed, onCommit]);
   return (
     <div className="relative">
       <Label htmlFor="tool-search" className="sr-only">

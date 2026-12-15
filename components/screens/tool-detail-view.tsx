@@ -18,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { api, type Id, type ToolDetail } from "@/lib/convex-api";
 import { useAppMutation, useAppQuery } from "@/lib/convex-hooks";
-import { errorInfo, isNotFound } from "@/lib/errors";
+import { errorInfo, isInvalidId, isNotFound } from "@/lib/errors";
 import { formatRange, loanDays, plural } from "@/lib/format";
 import { categoryLabel, conditionLabel } from "@/lib/labels";
 import { cn } from "@/lib/utils";
@@ -42,10 +42,6 @@ function ToolDetailLoader({ toolId }: { toolId: Id<"tools"> }) {
     return <ErrorState title="Couldn’t load this tool" />;
   }
   return <ToolDetailReady tool={tool.data} />;
-}
-
-export function isInvalidId(error: unknown) {
-  return error instanceof Error && /ArgumentValidationError|does not match validator/i.test(error.message);
 }
 
 function ToolNotFound() {
@@ -176,11 +172,19 @@ function OwnerPanel({ tool }: { tool: ToolDetail }) {
           <Pencil aria-hidden="true" />
           Edit Tool
         </LinkButton>
-        <ActionButton variant="destructive" className="flex-1" onClick={() => setDeleting(true)}>
+        <ActionButton
+          variant="destructive"
+          className="flex-1"
+          disabled={tool.availability !== "available"}
+          onClick={() => setDeleting(true)}
+        >
           <Trash2 aria-hidden="true" />
           Delete Tool
         </ActionButton>
       </div>
+      {tool.availability !== "available" ? (
+        <p className="text-sm text-muted-foreground">You can delete it once the current loan or booking is over.</p>
+      ) : null}
       <Link href="/incoming" className="inline-flex text-sm text-link underline-offset-4 hover:underline">
         See requests for your tools
       </Link>
