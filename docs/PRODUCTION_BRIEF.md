@@ -20,12 +20,12 @@ n8n is overkill for "a loan changed, tell someone". In production I'd publish ev
 
 A daily "who is overdue" check is a scheduled query, not a workflow. I'd run it as a cron job: a Convex cron, or Upstash QStash calling a signed endpoint (QStash is what I use on my other apps). Either one keeps it next to the data, with fewer moving parts and no separate server that has to stay awake. Reminders go out through the same queue as other notifications.
 
-## 4. Move photos to Cloudflare R2 behind its CDN
+## 4. Serve photos from a CDN
 
-Photos live in Convex file storage today, which is fine for a demo. For production I'd move them to R2, for three reasons:
+Photos live in Convex file storage today, which is fine for a demo. For production I'd move them to object storage behind a CDN. On the AWS stack that's private S3 behind CloudFront; if the app weren't on AWS, Cloudflare R2 would be my pick, because it charges nothing for egress. The reasons:
 
-- **No egress fees.** Images are the heaviest thing the app serves, and on R2 serving them costs nothing extra.
-- **Served from the edge.** Cloudflare's CDN caches photos close to each user, and image resizing can serve a small thumbnail on Browse and the full photo on the tool page. Today the app keeps hand-made thumbnails only for stock photos.
+- **Cheaper to serve.** Images are the heaviest thing the app serves. CloudFront caching cuts repeat reads from S3, and R2 charges no egress at all.
+- **Served from the edge.** The CDN caches photos close to each user, and resizing at the edge (CloudFront Functions or Lambda@Edge, or Cloudflare Images) can serve a small thumbnail on Browse and the full photo on the tool page. Today the app keeps hand-made thumbnails only for stock photos.
 - **Storage that isn't tied to the backend.** Uploads use short-lived presigned URLs, and a sweep cleans up abandoned ones, the same pattern I use on my other apps.
 
 ## 5. Payments: pay to request, on the lender's available dates
@@ -95,3 +95,22 @@ The shared Discord channel goes away. Each person gets their own notifications:
 ## 13. An accessibility audit with real people
 
 The UI rules cover a lot, but I haven't tested with assistive technology. I'd run an audit against WCAG 2.2 AA: screen readers on iOS and Android, keyboard-only use, 200% text and reduced motion. Then I'd ask a few neighbours who rely on these tools to borrow something end to end, and fix what they get stuck on.
+
+## How this maps to Fluence's stack
+
+For production I'd stick with AWS as the stack end to end, so LendLoop runs on the same platform, tooling and compliance controls as Fluence's other products. The demo uses Vercel, Convex and Clerk because the brief asked for them. Here is where each piece would land:
+
+| Today | On AWS | Why |
+|---|---|---|
+| Clerk | Amazon Cognito (user pools, groups for `user` and `admin`, MFA and passkeys) | One identity system for every product, roles as groups, sign-in events in CloudTrail |
+| Next.js on Vercel | Next.js on ECS Fargate (or Amplify Hosting) behind CloudFront and WAF | One network boundary, WAF rules and rate limits at the edge |
+| Convex functions | API Gateway + Lambda for the API, the same role checks in a shared auth layer | Same "check on the server, every call" rule, in Fluence's runtime |
+| Convex database | RDS Postgres (or DynamoDB for the event and audit tables), encrypted with KMS | Encryption at rest with keys Fluence controls, point-in-time recovery |
+| Convex file storage | Private S3 behind CloudFront, presigned uploads | No public buckets, short-lived upload URLs |
+| n8n on a Mac mini | n8n on ECS Fargate with RDS, or EventBridge Scheduler + SQS + Lambda for reminders and notifications | No single machine to babysit, retries and dead letters built in |
+| Audit table in Convex | The app audit trail plus AWS CloudTrail for every infrastructure and data-access action | Auditability for regulated environments: who did what, when, from where |
+| Discord alerts, Telegram health check | CloudWatch alarms, Sentry for errors, Datadog for logs, traces and dashboards | Errors and slow paths visible before users report them |
+| Secrets in Convex env and n8n credentials | Secrets Manager with KMS, rotated with two active keys | Rotation without downtime, every secret read logged |
+| (No AI features yet) | Amazon Bedrock with Guardrails, for example a listing helper that writes a description from a photo | Content filters and PII redaction on input and output, prompts and responses logged without personal data, a human always confirms before anything is posted |
+
+What stays the same is the design: data minimisation at every boundary, signed and idempotent integrations, failures that are loud, and roles enforced on the server.

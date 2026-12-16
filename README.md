@@ -213,11 +213,14 @@ Names only; no values are committed. [`.env.example`](./.env.example) and [`n8n/
 - A verified email before borrowing, passkeys, and bot protection at sign-up.
 - Delete my account and data in the app, plus a privacy policy and terms.
 
-**Under the hood**
+**Under the hood: staying on AWS**
+
+For production I'd stick with AWS as the stack, so LendLoop runs on the same platform as Fluence's other products: **Cognito** for sign-in and roles, **API Gateway + Lambda** or **ECS Fargate** for the app, **RDS** with **KMS** encryption, **CloudTrail** for audit, **Bedrock with Guardrails** for any AI features, and **Sentry + Datadog** for errors and monitoring. The mapping is in [How this maps to Fluence's stack](./docs/PRODUCTION_BRIEF.md#how-this-maps-to-fluences-stack).
+
 
 - Separate dev, staging and production, each with its own Convex deployment and a Clerk production instance.
 - Notifications moved off n8n onto a queue (Redis to start), and the daily reminder onto a plain cron job. If n8n stays, it runs on a stable host (on AWS: **ECS Fargate** with **RDS Postgres**, behind an **ALB with WAF** that exposes only the one webhook path).
-- On AWS: email through **SES**, **SQS** if the queue lives on AWS, HMAC keys in **Secrets Manager** with two active keys for rotation, and logs and alarms in **CloudWatch** plus Sentry. For photos I'd lean to Cloudflare R2 behind its CDN (S3 and CloudFront is the AWS equivalent); the brief explains why.
+- On AWS: email through **SES**, **SQS** if the queue lives on AWS, HMAC keys in **Secrets Manager** with two active keys for rotation, and logs and alarms in **CloudWatch** plus Sentry. Photos in private **S3** behind **CloudFront**.
 
 The short version of what I'd change and why is in [`docs/PRODUCTION_BRIEF.md`](./docs/PRODUCTION_BRIEF.md). The full technical list is in [`docs/PRODUCTION.md`](./docs/PRODUCTION.md).
 
