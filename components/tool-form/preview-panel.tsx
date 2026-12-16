@@ -86,7 +86,7 @@ function PreviewCard({ data }: { data: PreviewData }) {
 const STEPS = [
   { icon: Search, text: "Neighbours find it on Browse straight away." },
   { icon: CalendarCheck, text: "They request dates. You approve or decline." },
-  { icon: BellRing, text: "We remind them before it’s due back." },
+  { icon: BellRing, text: "If it runs late, we send them a friendly reminder." },
 ];
 
 function HowItWorks() {

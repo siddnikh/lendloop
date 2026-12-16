@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 export const BROWSE_GRID = "grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4";
 
 const CARD =
-  "group/card relative flex h-full flex-col rounded-2xl bg-card p-2 shadow-sm transition-shadow duration-200 hover:shadow-md has-[a:focus-visible]:shadow-md has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50";
+  "group/card relative flex h-full w-full min-w-0 flex-col rounded-2xl bg-card p-2 shadow-sm transition-shadow duration-200 hover:shadow-md has-[a:focus-visible]:shadow-md has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50";
 const BODY = "flex min-w-0 flex-1 flex-col gap-3 px-2 pt-3 pb-1";
 
 function Owner({ tool }: { tool: ToolCard }) {
