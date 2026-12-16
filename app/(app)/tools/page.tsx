@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { TOOL_GRID, ToolCardSkeleton } from "@/components/app/tool-card";
+import { BROWSE_GRID, BrowseToolCardSkeleton } from "@/components/tools/browse-tool-card";
 import { BrowseView } from "@/components/screens/browse-view";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -19,9 +19,9 @@ function BrowseSkeleton() {
           <Skeleton key={i} className="h-10 w-24 rounded-full" />
         ))}
       </div>
-      <div className={TOOL_GRID}>
+      <div className={BROWSE_GRID}>
         {Array.from({ length: 6 }, (_, i) => (
-          <ToolCardSkeleton key={i} />
+          <BrowseToolCardSkeleton key={i} />
         ))}
       </div>
     </div>

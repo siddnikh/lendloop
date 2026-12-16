@@ -2,7 +2,7 @@
 
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { Retryable } from "@/components/app/retryable";
-import { CategoryArt } from "@/components/brand/category-art";
+import { ToolPhoto } from "@/components/brand/tool-photo";
 import { BrowseToolsLink } from "@/components/landing/browse-tools-link";
 import styles from "@/components/landing/landing.module.css";
 import { SignInCta } from "@/components/landing/sign-in-cta";
@@ -75,7 +75,7 @@ function LiveBoard() {
           <ul className={GRID} aria-busy="true" aria-label="Loading tools">
             {Array.from({ length: MOBILE_LIMIT }, (_, i) => (
               <li key={i} className={cn(STICKER, TILTS[i % TILTS.length], "max-sm:rotate-0")}>
-                <Skeleton className="size-12 rounded-[14px]" />
+                <Skeleton className="aspect-[4/3] w-full shrink-0 rounded-[14px] sm:size-16 sm:aspect-square" />
                 <div className="min-w-0 flex-1 space-y-2 py-0.5">
                   <Skeleton className="h-4 w-3/4" />
                   <Skeleton className="h-3.5 w-1/2" />
@@ -151,7 +151,13 @@ function PublicToolCard({
 }) {
   return (
     <li className={cn(STICKER, styles.lift, tilt, hideOnMobile && "max-sm:hidden")}>
-      <CategoryArt category={tool.category} size="thumb" />
+      <ToolPhoto
+        photoUrl={tool.photoUrl}
+        category={tool.category}
+        name={tool.name}
+        sizes="(min-width: 640px) 64px, 45vw"
+        className="aspect-[4/3] rounded-[14px] sm:size-16 sm:aspect-square"
+      />
       <div className="min-w-0">
         <h3 className="line-clamp-2 text-sm leading-5 font-semibold break-words sm:text-base sm:leading-6">{tool.name}</h3>
         <p className="text-sm text-muted-foreground">{categoryLabel(tool.category)}</p>
