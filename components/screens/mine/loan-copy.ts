@@ -138,11 +138,14 @@ export function dueCardBody(loan: CopyLoan, display: Display, role: LoanRole): s
   return null;
 }
 
-export type ListingStats = { listed: number; onLoan: number; waiting: number };
+export type ListingStats = { listed: number; freeNow: number; bookedAhead: number; onLoan: number; waiting: number };
 
+/** Every active listing lands in exactly one of free now, booked ahead (free today) or on loan. */
 export function listingStats(tools: { availability: string; pendingRequestCount: number }[]): ListingStats {
   return {
     listed: tools.length,
+    freeNow: tools.filter((t) => t.availability === "available").length,
+    bookedAhead: tools.filter((t) => t.availability === "booked").length,
     onLoan: tools.filter((t) => t.availability === "on_loan").length,
     waiting: tools.reduce((sum, t) => sum + t.pendingRequestCount, 0),
   };

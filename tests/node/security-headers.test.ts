@@ -74,3 +74,12 @@ test("the CSP lets tool photos load from Convex storage but not over websockets"
   expect(img).toContain("https://*.convex.cloud");
   expect(img).not.toContain("wss://");
 });
+
+test("images may come from Clerk's image host (profile photos) and nowhere else off-site but Convex", async () => {
+  const csp = (
+    await loadHeaders({ NEXT_PUBLIC_CONVEX_URL: "https://happy-otter-123.convex.cloud" })
+  ).get("Content-Security-Policy")!;
+  expect(directive(csp, "img-src")).toBe(
+    "img-src 'self' data: blob: https://img.clerk.com https://*.convex.cloud https://happy-otter-123.convex.cloud",
+  );
+});

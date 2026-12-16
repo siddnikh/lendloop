@@ -8,6 +8,7 @@ import type {
   notificationKindValidator,
 } from "../schema";
 import { addDays, blocksApproval, heldRange, isExpiredRequest, todayUtc } from "./dates";
+import { memberSince, profilePhotoUrl } from "./profile";
 
 export type Category = Infer<typeof categoryValidator>;
 export type Condition = Infer<typeof conditionValidator>;
@@ -37,9 +38,18 @@ export type Me = {
   firstName: string;
   role: Role;
   trustedLender: boolean;
+  imageUrl: string | null;
 };
 
-export type PublicPerson = { firstName: string; trustedLender: boolean };
+// Only for signed-in views: the signed-out list (tools.listPublic) never includes a person.
+export type PublicPerson = {
+  firstName: string;
+  trustedLender: boolean;
+  imageUrl: string | null;
+  memberSince: number | null;
+};
+
+export type NotificationPerson = { firstName: string; imageUrl: string | null };
 
 export type DateRange = { startDate: string; endDate: string };
 
@@ -111,6 +121,7 @@ export type NotificationView = {
   link: string;
   createdAt: number;
   readAt: number | null;
+  person: NotificationPerson | null;
 };
 
 export const PUBLIC_ACTIVITY_KINDS = new Set<ActivityItem["kind"]>([
@@ -125,13 +136,19 @@ export function toMe(user: Doc<"users">): Me {
     firstName: user.firstName,
     role: user.role,
     trustedLender: user.trustedLender,
+    imageUrl: profilePhotoUrl(user.imageUrl),
   };
 }
 
 export function toPublicPerson(user: Doc<"users"> | null): PublicPerson {
   return user
-    ? { firstName: user.firstName, trustedLender: user.trustedLender }
-    : { firstName: "Former neighbour", trustedLender: false };
+    ? {
+        firstName: user.firstName,
+        trustedLender: user.trustedLender,
+        imageUrl: profilePhotoUrl(user.imageUrl),
+        memberSince: memberSince(user),
+      }
+    : { firstName: "Former neighbour", trustedLender: false, imageUrl: null, memberSince: null };
 }
 
 // Convex re-runs a query when what it read changes, not when the clock does. Reading the clock

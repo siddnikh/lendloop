@@ -3,6 +3,7 @@
 import { ArrowUpRight, CalendarDays, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { MemberSince } from "@/components/app/member-since";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { LinkButton } from "@/components/app/states";
 import { TrustedBadge } from "@/components/app/trusted-badge";
@@ -106,12 +107,19 @@ function QuickViewBody({ card, intent, desktop }: { card: ToolCard; intent: Quic
           Lender
         </h3>
         <div className="flex items-center gap-3">
-          <NeighbourAvatar name={tool.owner.firstName} you={tool.isMine} size="md" />
+          <NeighbourAvatar name={tool.owner.firstName} you={tool.isMine} imageUrl={tool.owner.imageUrl} size="md" />
           <div className="min-w-0">
             <p className="truncate font-medium">
               {tool.isMine ? "You" : personName(tool.owner, "neighbour", { capitalize: true })}
             </p>
-            {tool.owner.trustedLender ? <TrustedBadge /> : <p className="text-sm text-muted-foreground">Your neighbour</p>}
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              {tool.owner.trustedLender ? <TrustedBadge /> : null}
+              {tool.owner.memberSince ? (
+                <MemberSince ms={tool.owner.memberSince} />
+              ) : tool.owner.trustedLender ? null : (
+                <span className="text-sm text-muted-foreground">Your neighbour</span>
+              )}
+            </p>
           </div>
         </div>
       </section>

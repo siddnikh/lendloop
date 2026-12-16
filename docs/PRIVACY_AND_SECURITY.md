@@ -43,10 +43,10 @@ Three details matter more than they look:
 
 | Who | What they see |
 |---|---|
-| Visitor (signed out) | Name and category of tools that are available right now. No owners, descriptions or ids |
-| Neighbour (signed in) | Tools, descriptions and condition. Owners by first name and a Trusted badge. Tools on loan show "Out right now" and when they're back, never who has them or whether they're late |
+| Visitor (signed out) | Name and category of tools that are available right now. No owners, photos of people, descriptions or ids |
+| Neighbour (signed in) | Tools, descriptions and condition. Owners by first name, their profile photo if they uploaded one to their account, the month they joined ("Member since Mar 2025") and a Trusted badge. Tools on loan show "Out right now" and when they're back, never who has them or whether they're late |
 | Lender and borrower | The loan, its dates and the borrower's note. The note is visible only to these two |
-| Admin | Every loan with first names, for support and health. Not the note. Admins can't approve, decline, cancel or return someone else's loan |
+| Admin | Every loan with first names, profile photos and member-since months, for support and health. Not the note. Admins can't approve, decline, cancel or return someone else's loan |
 | n8n (receives) | Event and loan ids, event type, the recipient's role and first name, the tool's name, the loan dates and a link. The key set is fixed, and a test fails if one is added. No email, user id, note, description or decline reason |
 | Discord (shows) | A first name, a generic line and a link. Never the tool, dates or "overdue" |
 
@@ -56,6 +56,7 @@ Evidence: [views.ts](../convex/lib/views.ts), [auth.ts](../convex/lib/auth.ts) (
 
 - **No email.** Clerk handles sign-in and holds the email. Convex reads it from the sign-in token only to decide whether someone is an admin, and never saves it ("the users row stores no email" in [users.test.ts](../tests/convex/users.test.ts)).
 - **No address or phone number.** The approved-loan screen says "use your request note to agree a time" instead of asking for one.
+- **Only an uploaded profile photo, never a generated one.** The users row keeps the URL of the photo someone uploaded to their account (from the sign-in token's `picture` claim), so neighbours can recognise each other. Clerk's generated initials avatar and any URL not on `img.clerk.com` are dropped on the server ([profile.ts](../convex/lib/profile.ts), tested in [profile.test.ts](../tests/convex/profile.test.ts)). Removing the photo in your account clears it at your next sign-in. The image is loaded with no referrer, and the CSP allows images only from the app, Convex storage and `img.clerk.com`.
 - **No precise location.** The browser's location access is turned off in the `Permissions-Policy` header.
 
 ### How long things are kept

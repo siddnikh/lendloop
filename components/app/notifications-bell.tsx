@@ -22,6 +22,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { Retryable, useRetry } from "@/components/app/retryable";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,8 +47,22 @@ const KIND_ICON: Record<NotificationView["kind"], { Icon: LucideIcon; tone: stri
   loan_returned: { Icon: PackageCheck, tone: "bg-success/15 text-success" },
 };
 
-function KindIcon({ kind }: { kind: string }) {
+function KindIcon({ kind, person }: { kind: string; person?: NotificationView["person"] }) {
   const { Icon, tone } = KIND_ICON[kind as NotificationView["kind"]] ?? { Icon: Bell, tone: "bg-secondary text-foreground" };
+  // With a photo, the face says who and a small badge keeps the kind.
+  if (person?.imageUrl) {
+    return (
+      <span aria-hidden="true" className="relative size-9 shrink-0">
+        <NeighbourAvatar name={person.firstName} imageUrl={person.imageUrl} size="md" className="size-9" />
+        {/* Some tones are translucent, so the badge sits on a solid popover-coloured disc. */}
+        <span className="absolute -right-1 -bottom-1 size-[1.125rem] rounded-full bg-popover ring-2 ring-popover">
+          <span className={cn("inline-flex size-full items-center justify-center rounded-full", tone)}>
+            <Icon className="size-2.5" strokeWidth={2.5} />
+          </span>
+        </span>
+      </span>
+    );
+  }
   return (
     <span aria-hidden="true" className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-full", tone)}>
       <Icon className="size-4" />
@@ -214,7 +229,7 @@ function NotificationsPanel({ unreadCount, onNavigate }: { unreadCount: number; 
                   onClick={() => open(n)}
                   className="flex w-full gap-3 rounded-xl px-3 py-2.5 text-left transition-[background-color] duration-150 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                 >
-                  <KindIcon kind={n.kind} />
+                  <KindIcon kind={n.kind} person={n.person} />
                   <span className="min-w-0 flex-1 space-y-0.5">
                     <span className={cn("block text-sm text-pretty", n.readAt === null ? "font-semibold" : "font-medium")}>
                       {n.title}

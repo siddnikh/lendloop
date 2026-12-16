@@ -16,7 +16,7 @@ export type PreviewData = {
   category: Category | null;
   condition: Condition | null;
   photo: { src: string | null; source: "yours" | "stock" | "none" };
-  owner: { firstName: string; trustedLender: boolean };
+  owner: { firstName: string; trustedLender: boolean; imageUrl: string | null };
 };
 
 const PHOTO_NOTE: Record<PreviewData["photo"]["source"], string> = {
@@ -73,7 +73,7 @@ function PreviewCard({ data }: { data: PreviewData }) {
             <Placeholder>Pick a condition</Placeholder>
           )}
           <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-            <NeighbourAvatar name={data.owner.firstName} size="xs" />
+            <NeighbourAvatar name={data.owner.firstName} imageUrl={data.owner.imageUrl} size="xs" />
             <span className="truncate">{data.owner.firstName}</span>
             {data.owner.trustedLender ? <TrustedBadge compact /> : null}
           </span>

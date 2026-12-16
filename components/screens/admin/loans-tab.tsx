@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Component, type ReactNode } from "react";
 import { ActionButton } from "@/components/app/action-button";
 import { LoanDates, LoanStatusBadge } from "@/components/app/loan-bits";
+import { MemberSince } from "@/components/app/member-since";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { TrustedBadge } from "@/components/app/trusted-badge";
@@ -58,9 +59,14 @@ class LoansBoundary extends Component<{ children: ReactNode }, { error: unknown;
 function Person({ person }: { person: PublicPerson }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      <NeighbourAvatar name={person.firstName} size="xs" />
-      <span className="truncate">{person.firstName}</span>
-      {person.trustedLender ? <TrustedBadge compact /> : null}
+      <NeighbourAvatar name={person.firstName} imageUrl={person.imageUrl} size="sm" className="size-6" />
+      <span className="flex min-w-0 flex-col">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{person.firstName}</span>
+          {person.trustedLender ? <TrustedBadge compact /> : null}
+        </span>
+        <MemberSince ms={person.memberSince} compact className="leading-4" />
+      </span>
     </span>
   );
 }

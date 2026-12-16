@@ -7,7 +7,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/app/action-button";
+import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { useRetry } from "@/components/app/retryable";
+import { useMe, useMyImageUrl } from "@/components/app/session";
 import { useTour } from "@/components/onboarding/tour";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -132,6 +134,8 @@ function ChecklistCard({
   const cardRef = useRef<HTMLElement>(null);
   const wasComplete = useRef<boolean | null>(null);
   const tour = useTour();
+  const me = useMe();
+  const myImageUrl = useMyImageUrl();
   const headingId = "first-steps-heading";
 
   // Celebrate only the moment the last step is done while the card is on screen.
@@ -150,7 +154,8 @@ function ChecklistCard({
       className={cn("rounded-2xl bg-card p-4 shadow-sm ring-1 ring-border/60", className)}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        <NeighbourAvatar name={me?.firstName ?? "You"} you imageUrl={myImageUrl} size="md" />
+        <div className="min-w-0 flex-1">
           <h2 id={headingId} className="text-base font-semibold">
             {data.complete ? "You’re all set" : "First steps"}
           </h2>
@@ -278,6 +283,7 @@ function StepAction({ stepKey, onAction, onTour }: { stepKey: OnboardingStepKey;
 
 function NameForm() {
   const [name, setName] = useState("");
+  const myImageUrl = useMyImageUrl();
   const save = useAppMutation(api.users.setFirstName, {
     success: () => `Thanks. Neighbours will see you as ${name.trim()}.`,
     failure: "Couldn’t save your name.",
@@ -288,7 +294,9 @@ function NameForm() {
     void save.run({ firstName: name });
   };
   return (
-    <form onSubmit={submit} className="mt-2 flex gap-2">
+    <form onSubmit={submit} className="mt-2 flex items-center gap-2">
+      {/* Live preview of how neighbours will see you next to your listings. */}
+      <NeighbourAvatar name={name.trim() || "You"} you imageUrl={myImageUrl} size="md" className="size-9" />
       <Label htmlFor="first-steps-name" className="sr-only">
         Your first name
       </Label>

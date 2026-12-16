@@ -60,6 +60,18 @@ export function formatDate(ms: number): string {
   return fullDate.format(ms);
 }
 
+const monthYear = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric", timeZone: "UTC" });
+const monthShortYear = new Intl.DateTimeFormat(undefined, { month: "short", year: "2-digit", timeZone: "UTC" });
+
+/** "Member since Mar 2025", or "since Mar ’25" for dense rows. */
+export function formatMemberSince(ms: number, compact = false): string {
+  if (!compact) return `Member since ${monthYear.format(ms)}`;
+  const parts = monthShortYear.formatToParts(ms);
+  const month = parts.find((p) => p.type === "month")?.value ?? "";
+  const year = parts.find((p) => p.type === "year")?.value ?? "";
+  return `since ${month} ’${year}`;
+}
+
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["year", 365 * DAY_MS],

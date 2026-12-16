@@ -106,6 +106,11 @@ export default defineSchema({
     tourCompletedAt: v.optional(v.number()),
     tourSkippedAt: v.optional(v.number()),
     checklistDismissedAt: v.optional(v.number()),
+    // An uploaded Clerk photo only (never Clerk's generated avatar); shown to signed-in
+    // neighbours wherever the first name is.
+    imageUrl: v.optional(v.string()),
+    // Overrides _creationTime for "Member since"; only the demo seed sets it.
+    memberSince: v.optional(v.number()),
   })
     .index("by_tokenIdentifier", ["tokenIdentifier"])
     .index("by_role", ["role"]),

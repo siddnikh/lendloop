@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ActionButton } from "@/components/app/action-button";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
+import { MemberSince } from "@/components/app/member-since";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { TrustedBadge } from "@/components/app/trusted-badge";
@@ -96,11 +97,12 @@ export function ListingsTab() {
                   {tool.name}
                 </Link>
                 <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-                  <NeighbourAvatar name={tool.owner.firstName} size="xs" />
+                  <NeighbourAvatar name={tool.owner.firstName} imageUrl={tool.owner.imageUrl} size="xs" />
                   <span className="truncate">
                     {tool.owner.firstName} · {categoryLabel(tool.category)}
                   </span>
                   {tool.owner.trustedLender ? <TrustedBadge compact /> : null}
+                  <MemberSince ms={tool.owner.memberSince} compact />
                 </p>
               </div>
               <AvailabilityBadge availability={tool.availability} />

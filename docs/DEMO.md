@@ -27,6 +27,8 @@ Several reviewers may use the same accounts, so something on the list may alread
 - [ ] **Borrowing:** look at a request in each state (pending, approved, on loan, returned, declined with the lender's reason, and cancelled). Cancel the pending kayak request if you like.
 - [ ] **Notifications:** the bell has three new requests waiting in Lending and two "free again" alerts, plus older answers to Alex's own requests. Every loan event (a request, an approval or decline, a cancellation, a return, and the day-before and overdue reminders) shows up there.
 - [ ] **Browse:** request something, for example the bluetooth speaker or the projector, from tomorrow onwards.
+- [ ] **Neighbours have faces:** each lender shows their profile photo and when they joined ("Member since Mar 2025") on the card, the quick view and the tool page. Try searching "driller": it finds the drill, Arjun's impact driver and Lena's screwdriver set.
+- [ ] **My tools:** the bar under the title splits Alex's tools into free now, booked ahead and on loan, with the requests waiting one tap away.
 - [ ] **Notify me:** Alex is watching Jordan's projector, which is out on loan. Sign in as Jordan, mark it returned, then come back as Alex to see the new alert.
 
 ## As Jordan (admin)

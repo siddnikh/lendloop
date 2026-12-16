@@ -3,6 +3,24 @@ import type { Category, Condition } from "./views";
 export const SEED_PEOPLE = ["siddharth", "alex", "jordan", "maya", "arjun", "sam", "lena", "bo"] as const;
 export type SeedPerson = (typeof SEED_PEOPLE)[number];
 
+// "Member since" for demo neighbours, as year and month. Siddharth, Alex's and Jordan's
+// real dates are kept unless listed here, and Riya always shows her real creation date.
+export const SEED_MEMBER_SINCE: Partial<Record<SeedPerson, string>> = {
+  maya: "2025-03",
+  arjun: "2025-06",
+  sam: "2024-11",
+  lena: "2024-08",
+  bo: "2026-09",
+  alex: "2026-01",
+  jordan: "2025-02",
+};
+
+// Mid-month at noon UTC, so the month reads the same in every time zone.
+export function memberSinceMs(yearMonth: string): number {
+  const [year, month] = yearMonth.split("-").map(Number);
+  return Date.UTC(year, month - 1, 15, 12);
+}
+
 export type ToolSeed = {
   key: string;
   owner: SeedPerson;
@@ -84,6 +102,8 @@ export const SEED_TOOLS: ToolSeed[] = [
     description: "Inflatable stand-up paddleboard with paddle, leash, pump and backpack. Suits beginners. A few scuffs on the rails." },
   { key: "arjun-mitre", owner: "arjun", name: "Mitre saw", category: "power_tools", condition: "good", createdDaysAgo: 24,
     description: "Sliding compound mitre saw, 216 mm blade. Great for skirting and decking. Heavy, so best collected by car." },
+  { key: "arjun-impact", owner: "arjun", name: "Impact driver", category: "power_tools", condition: "good", createdDaysAgo: 11,
+    description: "18V impact driver with one battery, a charger and a small set of hex bits. Drives long screws into decking without pre-drilling. Not a drill: it won't take round drill bits." },
   { key: "arjun-vacuum", owner: "arjun", name: "Wet and dry vacuum", category: "cleaning", condition: "fair", createdDaysAgo: 14,
     description: "20 litre wet and dry vacuum. Picks up water and building dust. The hose has a small repair with tape near the end." },
   { key: "sam-chairs", owner: "sam", name: "Folding chairs (set of 6)", category: "events", condition: "good", createdDaysAgo: 36,
@@ -98,6 +118,8 @@ export const SEED_TOOLS: ToolSeed[] = [
     description: "6 litre stovetop pressure cooker. Gasket was replaced recently. Works on gas and induction." },
   { key: "lena-badminton", owner: "lena", name: "Badminton set", category: "sports", condition: "good", createdDaysAgo: 23,
     description: "Four rackets, a net with poles and a tube of shuttlecocks. Sets up on any lawn in five minutes." },
+  { key: "lena-screwdrivers", owner: "lena", name: "Screwdriver set", category: "hand_tools", condition: "good", createdDaysAgo: 10,
+    description: "Twelve screwdrivers in a roll-up case: flat, Phillips and Pozidriv in several sizes, plus a few precision ones for glasses and toys. The smallest flat one has a slightly rounded tip." },
   { key: "lena-carpet", owner: "lena", name: "Carpet cleaner", category: "cleaning", condition: "good", createdDaysAgo: 12,
     description: "Upright carpet washer with an upholstery tool. Bring your own cleaning solution; I can point you to the one I use." },
   { key: "bo-speaker", owner: "bo", name: "Bluetooth speaker", category: "events", condition: "good", createdDaysAgo: 30,

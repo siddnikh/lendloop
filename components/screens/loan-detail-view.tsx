@@ -7,11 +7,13 @@ import { ApproveButton, CancelBookingButton, CancelRequestButton, DeclineButton,
 import { BackLink } from "@/components/app/back-link";
 import { LoanStatusBadge, activityLabel } from "@/components/app/loan-bits";
 import { LoanJourney } from "@/components/app/loan-journey";
+import { MemberSince } from "@/components/app/member-since";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { StickyActionBar } from "@/components/app/sticky-action-bar";
 import { RelativeTime } from "@/components/app/relative-time";
 import { RequestSentNotice } from "@/components/app/request-sent-notice";
 import { Retryable } from "@/components/app/retryable";
+import { useMyImageUrl } from "@/components/app/session";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { TrustedBadge } from "@/components/app/trusted-badge";
 import { InlineSvg } from "@/components/brand/inline-svg";
@@ -59,29 +61,34 @@ function LoanLoader({ loanId }: { loanId: Id<"loans"> }) {
 
 type Status = ReturnType<typeof loanDisplayStatus>;
 
-function people(loan: LoanDetail) {
+type Avatar = { name: string; you: boolean; imageUrl: string | null };
+
+function people(loan: LoanDetail, myImageUrl: string | null) {
   const lender = personName(loan.counterpart, "lender");
   const borrower = personName(loan.counterpart, "borrower");
+  const them: Avatar = { name: loan.counterpart.firstName, you: false, imageUrl: loan.counterpart.imageUrl ?? null };
+  const you: Avatar = { name: "You", you: true, imageUrl: myImageUrl };
   if (loan.myRole === "owner") {
-    return { lender: "You", borrower, verb: "Lending to", name: borrower, avatars: ["you", loan.counterpart.firstName] };
+    return { lender: "You", borrower, verb: "Lending to", name: borrower, avatars: [you, them] };
   }
   if (loan.myRole === "borrower") {
-    return { lender, borrower: "You", verb: "Borrowing from", name: lender, avatars: [loan.counterpart.firstName, "you"] };
+    return { lender, borrower: "You", verb: "Borrowing from", name: lender, avatars: [them, you] };
   }
-  return { lender, borrower: "the borrower", verb: "Lent by", name: lender, avatars: [loan.counterpart.firstName] };
+  return { lender, borrower: "the borrower", verb: "Lent by", name: lender, avatars: [them] };
 }
 
 /** Lender and borrower overlap like the two logo rings. */
-function PeopleMark({ avatars }: { avatars: string[] }) {
+function PeopleMark({ avatars }: { avatars: Avatar[] }) {
   return (
     <span className="flex shrink-0 -space-x-2" aria-hidden="true">
-      {avatars.map((name, i) => (
+      {avatars.map((a, i) => (
         <NeighbourAvatar
-          key={`${name}-${i}`}
-          name={name === "you" ? "You" : name}
-          you={name === "you"}
-          size="sm"
-          className="ring-2 ring-background"
+          key={`${a.name}-${i}`}
+          name={a.name}
+          you={a.you}
+          imageUrl={a.imageUrl}
+          size="md"
+          className="size-8 text-xs ring-2 ring-background"
         />
       ))}
     </span>
@@ -90,7 +97,8 @@ function PeopleMark({ avatars }: { avatars: string[] }) {
 
 function LoanReady({ loan }: { loan: LoanDetail }) {
   const status = loanDisplayStatus(loan);
-  const who = people(loan);
+  const myImageUrl = useMyImageUrl();
+  const who = people(loan, myImageUrl);
   const backHref = loan.myRole === "owner" ? "/incoming" : loan.myRole === "admin" ? "/admin" : "/requests";
   const backLabel = loan.myRole === "owner" ? "Lending" : loan.myRole === "admin" ? "Admin" : "Borrowing";
 
@@ -127,6 +135,7 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
               <span className="font-semibold">{who.name}</span>
             </span>
             {loan.counterpart.trustedLender ? <TrustedBadge /> : null}
+            <MemberSince ms={loan.counterpart.memberSince} compact />
           </p>
           {loan.tool.removed ? <p className="text-sm text-muted-foreground">This listing has since been removed.</p> : null}
         </div>

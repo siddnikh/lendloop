@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useMe } from "@/components/app/session";
+import { useMe, useMyImageUrl } from "@/components/app/session";
 import { CategoryPicker, categoryRadioId } from "@/components/tool-form/category-picker";
 import { ConditionPicker, conditionRadioId } from "@/components/tool-form/condition-picker";
 import { DescriptionField } from "@/components/tool-form/description-field";
@@ -104,6 +104,7 @@ function NotYours() {
 function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: Values; tool?: ToolDetail }) {
   const router = useRouter();
   const me = useMe();
+  const myImageUrl = useMyImageUrl();
   const initialPhoto: PhotoState = tool?.photoUrl ? { kind: "existing", url: tool.photoUrl } : { kind: "none" };
   const [values, setValues] = useState<Values>(initial);
   const [categorySource, setCategorySource] = useState<CategorySource>(initial.category ? "user" : null);
@@ -353,6 +354,7 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
     owner: {
       firstName: me ? personName(me, "neighbour", { capitalize: true }) : "You",
       trustedLender: me?.trustedLender ?? false,
+      imageUrl: myImageUrl,
     },
   };
 

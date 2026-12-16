@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { LoanDates, LoanStatusBadge } from "@/components/app/loan-bits";
 import { LoanJourney } from "@/components/app/loan-journey";
+import { MemberSince } from "@/components/app/member-since";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { ToolPhoto } from "@/components/brand/tool-photo";
 import type { Countdown } from "@/components/screens/mine/loan-copy";
@@ -60,12 +61,13 @@ export function LoanRow({
             <LoanDates loan={loan} className="text-sm text-muted-foreground" />
           </div>
           <p className="flex min-w-0 items-center gap-2 pt-0.5 text-sm">
-            <NeighbourAvatar name={loan.counterpart.firstName} size="sm" />
+            <NeighbourAvatar name={loan.counterpart.firstName} imageUrl={loan.counterpart.imageUrl} size="sm" />
             <span className="truncate">
               <span className="text-muted-foreground">{prefix} </span>
               {name}
             </span>
             {loan.counterpart.trustedLender ? <TrustedMark /> : null}
+            <MemberSince ms={loan.counterpart.memberSince} compact />
           </p>
         </div>
       </div>

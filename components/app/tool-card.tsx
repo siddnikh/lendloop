@@ -58,7 +58,7 @@ function Owner({ tool }: { tool: CardTool }) {
   const name = personName(tool.owner, "neighbour", { capitalize: true });
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-      <NeighbourAvatar name={tool.owner.firstName} size="xs" />
+      <NeighbourAvatar name={tool.owner.firstName} imageUrl={tool.owner.imageUrl} size="xs" />
       <span className="truncate">{name}</span>
       {tool.owner.trustedLender ? <TrustedBadge compact /> : null}
     </span>
