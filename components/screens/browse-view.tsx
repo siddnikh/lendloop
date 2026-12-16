@@ -6,8 +6,10 @@ import { ActionButton } from "@/components/app/action-button";
 import { PageHeader } from "@/components/app/page-header";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
-import { TOOL_GRID, ToolCard, ToolCardSkeleton } from "@/components/app/tool-card";
 import { CategoryIcon } from "@/components/brand/category-icon";
+import { BROWSE_GRID, BrowseToolCard, BrowseToolCardSkeleton } from "@/components/tools/browse-tool-card";
+import { HowItWorks } from "@/components/tools/how-it-works";
+import { ToolQuickView, type QuickViewIntent } from "@/components/tools/tool-quick-view";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -24,7 +26,7 @@ export function BrowseView() {
   const { searchParams, setParams } = useUrlParams();
   const rawCategory = searchParams.get("category");
   const category = isCategory(rawCategory) ? rawCategory : undefined;
-  const availableOnly = searchParams.get("available") !== "0";
+  const availableOnly = searchParams.get("available") === "1";
   const q = searchParams.get("q") ?? "";
 
   return (
@@ -32,6 +34,7 @@ export function BrowseView() {
       <Retryable>
         <BrowseHeader />
       </Retryable>
+      <HowItWorks />
       <div className="space-y-4">
         <SearchField initial={q} onCommit={(value) => setParams({ q: value || null })} />
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -40,7 +43,7 @@ export function BrowseView() {
             <Switch
               id="available-only"
               checked={availableOnly}
-              onCheckedChange={(checked) => setParams({ available: checked ? null : "0" })}
+              onCheckedChange={(checked) => setParams({ available: checked ? "1" : null })}
             />
             <Label htmlFor="available-only" className="text-sm font-normal">
               Available now only
@@ -54,7 +57,7 @@ export function BrowseView() {
           availableOnly={availableOnly}
           query={q}
           onClear={() => setParams({ category: null, q: null, available: null })}
-          onIncludeOnLoan={() => setParams({ available: "0" })}
+          onIncludeOnLoan={() => setParams({ available: null })}
         />
       </Retryable>
     </div>
@@ -168,20 +171,22 @@ function ToolResults({
   const tools = useAppQuery(api.tools.list, category ? { category } : {});
   const deferredQuery = useDeferredValue(query);
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const [quick, setQuick] = useState<{ id: ToolCardData["id"]; intent: QuickViewIntent } | null>(null);
 
   const visible = useMemo(() => {
     if (tools.status !== "success") return [];
     const filtered = tools.data.filter(
       (tool) => (!availableOnly || tool.availability !== "on_loan") && (!deferredQuery || matches(tool, deferredQuery)),
     );
+    // Out-on-loan tools stay listed (with Notify Me) but sort after the ones you can borrow today.
     return filtered.sort((a, b) => Number(a.availability === "on_loan") - Number(b.availability === "on_loan"));
   }, [tools, availableOnly, deferredQuery]);
 
   if (tools.status === "pending") {
     return (
-      <div className={TOOL_GRID} aria-busy="true" aria-label="Loading tools">
+      <div className={BROWSE_GRID} aria-busy="true" aria-label="Loading tools">
         {Array.from({ length: 6 }, (_, i) => (
-          <ToolCardSkeleton key={i} />
+          <BrowseToolCardSkeleton key={i} />
         ))}
       </div>
     );
@@ -250,18 +255,26 @@ function ToolResults({
   }
 
   const shown = visible.slice(0, limit);
+  // Read the live row so the open quick view follows Notify Me and availability changes.
+  const quickTool = quick ? (tools.data.find((t) => t.id === quick.id) ?? null) : null;
+  const outCount = visible.filter((t) => t.availability === "on_loan").length;
   return (
     <div className="space-y-4">
       <ResultsLine
-        text={`Showing ${plural(visible.length, noun)}${availableOnly ? " available now" : ""}${deferredQuery ? ` matching “${deferredQuery}”` : ""}`}
+        text={`Showing ${plural(visible.length, noun)}${availableOnly ? " available now" : ""}${deferredQuery ? ` matching “${deferredQuery}”` : ""}${!availableOnly && outCount > 0 ? `. ${outCount} out on loan, tap Notify Me to hear when ${outCount === 1 ? "it’s" : "they’re"} free.` : ""}`}
       />
-      <ul className={TOOL_GRID}>
-        {shown.map((tool) => (
+      <ul className={BROWSE_GRID}>
+        {shown.map((tool, i) => (
           <li key={tool.id} className="flex">
-            <ToolCard tool={tool} className="w-full" />
+            <BrowseToolCard
+              tool={tool}
+              priority={i < 4}
+              onOpen={(t, intent) => setQuick({ id: t.id, intent })}
+            />
           </li>
         ))}
       </ul>
+      <ToolQuickView tool={quickTool} intent={quick?.intent ?? "view"} onClose={() => setQuick(null)} />
       <div className="flex justify-center pt-2">
         {visible.length > limit ? (
           <ActionButton variant="outline" onClick={() => setLimit((n) => n + PAGE_SIZE)}>

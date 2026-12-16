@@ -5,31 +5,25 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ActionButton } from "@/components/app/action-button";
-import { DateRangeField, type IsoRange } from "@/components/app/date-range-field";
 import { BackLink } from "@/components/app/back-link";
 import { DeleteToolDialog } from "@/components/app/delete-tool-dialog";
-import { CancelRequestButton } from "@/components/app/loan-actions";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { StickyActionBar } from "@/components/app/sticky-action-bar";
-import { AvailabilityBadge } from "@/components/app/tool-card";
 import { TrustedBadge } from "@/components/app/trusted-badge";
-import { CategoryArt } from "@/components/brand/category-art";
-import { LoopRings } from "@/components/brand/loop-rings";
-import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
-import { api, type Id, type ToolDetail } from "@/lib/convex-api";
-import { useAppMutation, useAppQuery } from "@/lib/convex-hooks";
-import { errorInfo, isInvalidId, isNotFound } from "@/lib/errors";
-import { formatRange, loanDays, plural } from "@/lib/format";
-import { categoryLabel, conditionLabel } from "@/lib/labels";
-import { hasRealName, personName } from "@/lib/people";
-import { cn } from "@/lib/utils";
+import { ToolPhoto } from "@/components/brand/tool-photo";
 import { useInView } from "@/components/screens/discover/use-in-view";
-
-const NOTE_MAX = 280;
+import { AvailabilitySticker, availabilitySentence } from "@/components/tools/availability";
+import { BorrowPanel } from "@/components/tools/request-panel";
+import { Skeleton } from "@/components/ui/skeleton";
+import { api, type Id, type ToolDetail } from "@/lib/convex-api";
+import { useAppQuery } from "@/lib/convex-hooks";
+import { isInvalidId, isNotFound } from "@/lib/errors";
+import { formatRange } from "@/lib/format";
+import { categoryLabel, conditionLabel } from "@/lib/labels";
+import { personName } from "@/lib/people";
+import { cn } from "@/lib/utils";
 
 export function ToolDetailView() {
   const { id } = useParams<{ id: string }>();
@@ -82,7 +76,15 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
       <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
         <div className="space-y-8 lg:col-span-7">
           <header className="space-y-5">
-            <CategoryArt category={tool.category} size="hero" className="max-sm:h-28" />
+            <ToolPhoto
+              photoUrl={tool.photoUrl}
+              category={tool.category}
+              name={tool.name}
+              priority
+              labelStock
+              sizes="(min-width: 1024px) 640px, 100vw"
+              className="aspect-[4/3] rounded-2xl sm:aspect-[16/10]"
+            />
             <div className="min-w-0 space-y-3">
               <h1 className="font-display text-[1.75rem] leading-[2.125rem] font-[650] tracking-[-0.02em] break-words text-balance md:text-[2rem] md:leading-[2.375rem]">
                 {tool.name}
@@ -94,8 +96,11 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
                 <span className="inline-flex h-6 items-center rounded-full bg-secondary px-2.5 text-xs font-medium">
                   {conditionLabel(tool.condition)} condition
                 </span>
-                <AvailabilityBadge availability={tool.availability} />
+                <AvailabilitySticker detail={tool.availabilityDetail} />
               </div>
+              {!tool.isMine && tool.availabilityDetail.status !== "available" ? (
+                <p className="text-sm text-muted-foreground text-pretty">{availabilitySentence(tool.availabilityDetail)}</p>
+              ) : null}
             </div>
           </header>
 
@@ -168,7 +173,7 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
 
         <aside className="lg:col-span-5">
           <div className="rounded-xl bg-card p-5 shadow-sm sm:p-6 lg:sticky lg:top-24">
-            {tool.isMine ? <OwnerPanel tool={tool} /> : tool.myOpenRequest ? <PendingPanel tool={tool} /> : <RequestForm tool={tool} />}
+            {tool.isMine ? <OwnerPanel tool={tool} /> : <BorrowPanel tool={tool} placement="page" />}
           </div>
         </aside>
       </div>
@@ -224,169 +229,6 @@ function OwnerPanel({ tool }: { tool: ToolDetail }) {
   );
 }
 
-function PendingPanel({ tool }: { tool: ToolDetail }) {
-  const loan = tool.myOpenRequest!;
-  const owner = personName(tool.owner, "lender");
-  const named = hasRealName(tool.owner);
-  const range = formatRange(loan.startDate, loan.endDate);
-  const approved = loan.status === "approved";
-  return (
-    <div className="space-y-5">
-      <div className="space-y-3">
-        <LoopRings state={approved ? "linked" : "half"} size={44} className="text-foreground" />
-        <h2 className="text-lg font-semibold text-balance">
-          {approved ? "You’re Booked" : named ? `Request Sent to ${owner}` : "Request Sent"}
-        </h2>
-        <p className="text-pretty tabular-nums">
-          {approved
-            ? `${named ? owner : "The lender"} approved ${range}. Arrange pickup with ${named ? owner : "them"}.`
-            : `You asked for ${range}. You’ll see ${named ? `${owner}’s` : "the lender’s"} answer in My Requests.`}
-        </p>
-      </div>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <LinkButton href={`/loans/${loan.id}`} variant="outline" className="sm:flex-1">
-          View Request
-        </LinkButton>
-        <CancelRequestButton loan={loan} variant="outline" className="sm:flex-1" />
-      </div>
-    </div>
-  );
-}
-
-function RequestForm({ tool }: { tool: ToolDetail }) {
-  const owner = personName(tool.owner, "lender");
-  const formRef = useRef<HTMLFormElement>(null);
-  const submitRef = useRef<HTMLDivElement>(null);
-  const submitInView = useInView(submitRef);
-  const [range, setRange] = useState<IsoRange | undefined>();
-  const [note, setNote] = useState("");
-  const [inlineError, setInlineError] = useState<string | null>(null);
-  const [attempted, setAttempted] = useState(false);
-  const { run, pending } = useAppMutation(api.loans.request, {
-    success: `Request sent. We’ll tell ${owner} now.`,
-    failure: "Couldn’t send your request.",
-    inlineErrors: true,
-    onError: (error) => {
-      const info = errorInfo(error, "");
-      if (info.code !== "UNKNOWN" && info.code !== "UNAUTHENTICATED") setInlineError(info.message);
-    },
-  });
-  const complete = Boolean(range?.endDate);
-  const showPickError = attempted && !complete;
-
-  const openDates = () => {
-    const field = document.getElementById("loan-dates");
-    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    field?.click();
-  };
-
-  return (
-    <form
-      ref={formRef}
-      className="scroll-mt-20 space-y-5"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        setAttempted(true);
-        if (!range?.endDate) {
-          document.getElementById("loan-dates")?.focus();
-          return;
-        }
-        setInlineError(null);
-        const trimmed = note.trim();
-        await run({
-          toolId: tool.id,
-          startDate: range.startDate,
-          endDate: range.endDate,
-          ...(trimmed ? { note: trimmed } : {}),
-        });
-      }}
-    >
-      <h2 className="text-lg font-semibold">Request to Borrow</h2>
-      <div className="space-y-2">
-        <Label htmlFor="loan-dates">When do you need it?</Label>
-        <DateRangeField
-          id="loan-dates"
-          value={range}
-          onChange={(next) => {
-            setRange(next);
-            setInlineError(null);
-          }}
-          booked={tool.bookedRanges}
-          invalid={Boolean(inlineError) || showPickError}
-          describedBy="loan-dates-help"
-          disabled={pending}
-        />
-        <p
-          id="loan-dates-help"
-          aria-live="polite"
-          className={cn("text-sm tabular-nums", inlineError || showPickError ? "text-destructive" : "text-muted-foreground")}
-        >
-          {inlineError ??
-            (range?.endDate
-              ? `${plural(loanDays(range.startDate, range.endDate), "day")} · ${formatRange(range.startDate, range.endDate, true)}`
-              : showPickError
-                ? "Pick a start and end date first."
-                : "Up to 14 days. Booked days are greyed out.")}
-        </p>
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="loan-note">Message to {owner} (optional)</Label>
-        <Textarea
-          id="loan-note"
-          name="note"
-          autoComplete="off"
-          maxLength={NOTE_MAX}
-          value={note}
-          disabled={pending}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="e.g. For a weekend shelf project. Can pick up Friday after 6…"
-          className="min-h-24 text-base md:text-sm"
-        />
-        <p className="text-right text-xs text-muted-foreground tabular-nums">
-          {note.length}/{NOTE_MAX}
-        </p>
-      </div>
-      <div ref={submitRef} className="space-y-2">
-        <ActionButton type="submit" size="lg" className="w-full" pending={pending} pendingLabel="Sending request…">
-          Request to Borrow
-        </ActionButton>
-        <p className="text-center text-xs text-muted-foreground">
-          {complete ? `We’ll tell ${owner} right away. You’ll see the answer in My Requests.` : "Pick your dates first."}
-        </p>
-      </div>
-      <StickyActionBar visible={!submitInView}>
-        {range?.endDate ? (
-          <>
-            <button
-              type="button"
-              onClick={openDates}
-              className="min-w-0 flex-1 rounded-md text-left text-sm tabular-nums"
-              aria-label={`Change dates, currently ${formatRange(range.startDate, range.endDate, true)}`}
-            >
-              <span className="block truncate font-medium">{formatRange(range.startDate, range.endDate, true)}</span>
-              <span className="block text-muted-foreground">{plural(loanDays(range.startDate, range.endDate), "day")}</span>
-            </button>
-            <ActionButton
-              type="button"
-              size="lg"
-              pending={pending}
-              pendingLabel="Sending…"
-              onClick={() => formRef.current?.requestSubmit()}
-            >
-              Request to Borrow
-            </ActionButton>
-          </>
-        ) : (
-          <ActionButton type="button" size="lg" className="flex-1" onClick={openDates}>
-            <CalendarDays aria-hidden="true" />
-            Pick Dates
-          </ActionButton>
-        )}
-      </StickyActionBar>
-    </form>
-  );
-}
-
 export function ToolDetailSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Loading tool">
@@ -394,7 +236,7 @@ export function ToolDetailSkeleton() {
       <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
         <div className="space-y-8 lg:col-span-7">
           <div className="space-y-5">
-            <Skeleton className="h-28 w-full rounded-2xl sm:h-40" />
+            <Skeleton className="aspect-[4/3] w-full rounded-2xl sm:aspect-[16/10]" />
             <div className="space-y-3">
               <Skeleton className="h-9 w-3/4" />
               <div className="flex gap-2">

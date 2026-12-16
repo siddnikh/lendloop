@@ -27,6 +27,8 @@ const clerk = clerkFrontendApi();
 const clerkProtect = "https://*.protect.clerk.com";
 const cloudflareChallenge = "https://challenges.cloudflare.com";
 const convex = convexOrigins();
+// Tool photos are served from Convex file storage on the deployment's own origin.
+const convexImages = convex.filter((origin) => origin.startsWith("http"));
 const usesInsecureBackend = convex.some((origin) => origin.startsWith("http:"));
 
 // Static policy rather than per-request nonces: cacheComponents prerenders a
@@ -43,7 +45,7 @@ const csp = [
     cloudflareChallenge,
   ],
   ["style-src", "'self'", "'unsafe-inline'"],
-  ["img-src", "'self'", "data:", "blob:", "https://img.clerk.com"],
+  ["img-src", "'self'", "data:", "blob:", "https://img.clerk.com", ...convexImages],
   ["font-src", "'self'"],
   [
     "connect-src",

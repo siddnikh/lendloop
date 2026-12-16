@@ -64,3 +64,13 @@ test("a local http Convex backend is allowed and requests are not upgraded to ht
   expect(connect).toContain("ws://127.0.0.1:3210");
   expect(directive(csp, "upgrade-insecure-requests")).toBeUndefined();
 });
+
+test("the CSP lets tool photos load from Convex storage but not over websockets", async () => {
+  const csp = (
+    await loadHeaders({ NEXT_PUBLIC_CONVEX_URL: "https://happy-otter-123.convex.cloud" })
+  ).get("Content-Security-Policy")!;
+  const img = directive(csp, "img-src")!;
+  expect(img).toContain("https://happy-otter-123.convex.cloud");
+  expect(img).toContain("https://*.convex.cloud");
+  expect(img).not.toContain("wss://");
+});
