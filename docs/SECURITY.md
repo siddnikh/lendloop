@@ -1,6 +1,6 @@
 # Security and technical details
 
-Back to the [README](../README.md). The backend design, state machine and end-to-end check are in [BACKEND.md](./BACKEND.md).
+The reference detail behind the README's security section: architecture, roles and access control, integration security and data exposure. The readable version is [PRIVACY_AND_SECURITY.md](./PRIVACY_AND_SECURITY.md). Back to the [README](../README.md). The backend design, state machine and end-to-end check are in [BACKEND.md](./BACKEND.md).
 
 ## Architecture
 

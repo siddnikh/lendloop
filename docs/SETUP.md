@@ -1,6 +1,6 @@
 # Running LendLoop locally
 
-Back to the [README](../README.md).
+The full, step-by-step version of the README's quickstart: local setup including n8n, every environment variable, and what the tests cover. Back to the [README](../README.md).
 
 ## Local setup
 
@@ -121,7 +121,7 @@ bun run lint
 bun run check:n8n
 ```
 
-All four pass: `bun run test` runs 23 files and 339 tests, and typecheck, lint and `check:n8n` report no errors or warnings. GitHub Actions (`.github/workflows/ci.yml`) runs the same four checks plus `bun run build` on every push and pull request, with no secrets. The suites in `tests/`:
+All four pass: `bun run test` runs 28 files and 419 tests, and typecheck, lint and `check:n8n` report no errors or warnings. GitHub Actions (`.github/workflows/ci.yml`) runs the same four checks plus `bun run build` on every push and pull request, with no secrets. The main suites in `tests/`:
 
 | Suite | Covers |
 |---|---|
@@ -135,7 +135,10 @@ All four pass: `bun run test` runs 23 files and 339 tests, and typecheck, lint a
 | `check-no-secrets` | Committed workflows pass; fixtures containing a Discord URL, credential data, `pinData`, a hex secret or a real `convexSiteUrl` all fail |
 | `security-headers` | The CSP, frame, sniffing, referrer, permissions and HSTS headers; the Clerk host decoded from the publishable key; Convex https and wss origins; no https upgrade against a local http backend |
 | `webhook-gate` | Only correctly signed POSTs to the one path pass (bad, stale and missing signatures get 401 without reaching n8n); the gate will not start without its secret; 404, 405 and 413 (by header and while streaming); upstream timeout and unreachable n8n |
-| UI helpers | Display-name fallbacks, avatar tones, loan next-step copy, celebrations off under reduced motion, first bookable day across timezones |
+| `watches`, `onboarding` | Notify me and the alert when a tool is back; in-app notifications for every loan event; the welcome, tour and checklist state, and the nightly reset of the fresh reviewer account |
+| `photos`, `profile`, `stats`, `seed` | Photo type, size and reuse rules; profile photos and member-since; admin stats; the demo seed is safe to re-run |
+| `n8n-workflows` | The Code nodes and workflow graph: the already-sent check before Discord, signature checks with non-ASCII text, redaction |
+| UI helpers | Display-name fallbacks, avatar tones, loan next-step copy, celebrations off under reduced motion, first bookable day across timezones, search matching, tour steps |
 | `smoke` | Typed env is filled in tests, an admin and a user can sign in, and the public list returns only name and category |
 
 An end-to-end run was done locally with an anonymous local Convex backend, n8n 3.6.4 in Docker and a mock Discord server (throwaway credentials and an SSRF override, removed afterwards). It covered a request notification, the overdue reminder including same-day suppression, Discord failing with retries and write-back, bad signatures and stale timestamps, and the error handler. Results are in `docs/BACKEND.md` section 7.1. It was then run again for real: Clerk sign-in in a browser, a cloud Convex deployment, n8n in Docker behind the webhook gate and a public tunnel, and a real Discord channel. A request posted to Discord and came back to Convex as "sent" on the loan's timeline.

@@ -33,7 +33,7 @@ Several reviewers may use the same accounts, so something on the list may alread
 
 ## As Jordan (admin)
 
-- [ ] **Admin dashboard:** there are overdue loans, requests nobody has answered for more than two days, and a recently removed listing (a petrol chainsaw). The loans table's "Last automation" column shows the delivery history for each seeded loan.
+- [ ] **Admin dashboard:** there are overdue loans, requests nobody has answered for more than two days, and a recently removed listing (a petrol chainsaw). Below that, Health at a glance shows how the automation is running (notifications sent, the last overdue reminder run), and Stats shows how the neighbourhood uses LendLoop. The loans table's "Last automation" column shows the delivery history for each seeded loan.
 - [ ] **Admin tour:** take the tour from the account menu. Admins get three extra steps on the dashboard: Needs your attention, Health and Stats.
 - [ ] Remove a listing, or mark a lender as Trusted.
 - [ ] **Use the app as a neighbour too.** Jordan has their own listings and a pending request for Alex's tennis rackets.
