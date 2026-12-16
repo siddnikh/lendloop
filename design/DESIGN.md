@@ -584,12 +584,12 @@ There's no address, phone or photo field. Pickup is arranged in the request mess
 **Job:** track everything I've asked to borrow and what I need to give back.
 
 - `PageHeader` "Borrowing".
-- Segmented `Tabs` synced to `?status=`: **Active** (requested + approved + on loan + overdue) · **Past** (returned, declined, cancelled). Each tab label has a count.
+- Stacked sections on one scrolling page, each with a heading and a count: **With you** (on loan and overdue) · **Booked** (approved, not started) · **Waiting for a reply** · **History** (returned, declined, cancelled; collapsed behind "Show 3 past requests"). An empty section shrinks to one line. Old `?status=past` links open History.
 - `RequestRow`: tool name (links to the loan detail), owner first name, date range, `StatusBadge`, a context line and an action.
   - Requested: "Waiting for Priya" · **Cancel request** (ghost; inline confirmation with Undo).
-  - Approved, before start: "Approved · starts Fri 12 Dec. Pop round to pick it up on the first day."
-  - On loan: "Due back Sun 14 Dec" (in 2 days).
-  - Overdue: "Was due back 2 days ago. Please drop it back to Priya when you can." plus "Reminder sent 2 days ago".
+  - Approved, before start: a countdown chip "21 days to go" (then "Starts tomorrow", "Starts today") beside "Collect it from Priya on Fri, 12 Dec".
+  - On loan: a countdown chip "11 days left" beside "Bring it back to Priya by Sun, 14 Dec". The chip's icon, wording and colour shift together: normal, due soon (2 days or fewer), due today, overdue.
+  - Overdue: chip "2 days overdue" beside "Was due back on Sun, 14 Dec. Please bring it back to Priya when you can." plus "Reminder sent 2 days ago".
   - Declined: "Priya couldn't lend it this time." with **Browse similar** linking to `/tools?category=…`.
 - States: loading shows 3 row skeletons. Empty: "Nothing borrowed yet" with **Browse tools**. Error: `ErrorState`.
 
@@ -598,20 +598,21 @@ There's no address, phone or photo field. Pickup is arranged in the request mess
 **Job:** answer neighbours quickly and keep track of what's out.
 
 - `PageHeader` "Lending".
-- `Tabs`: **Needs reply** (pending, with a count) · **Lent out** (approved, on loan and overdue) · **History**.
+- Stacked sections on one scrolling page, each with a heading and a count: **Needs your reply** · **Out with neighbours** (on loan and overdue, overdue first) · **Booked** (approved, not started) · **History** (collapsed behind "Show 3 past loans"). An empty section shrinks to one line. `#out` links straight to a section, and old `?status=` links still land in the right one.
 - Pending card: borrower first name (+ Trusted badge if they are one), tool, date range + "3 days", their optional message quoted, "Requested 3 hours ago", and if the dates clash with another pending request: "Overlaps with Sam's request".
-- Actions: **Approve** (primary) and **Decline** (outline). Approve is one tap, applied optimistically: the card animates to the Lent out tab with toast "Approved. We’ve let Sam know." and rolls back with an error toast if the mutation fails. Decline opens a small `ConfirmDialog` with an optional reason ("Sam will see this"), because declining is the action people regret most.
+- Actions: **Approve** (primary) and **Decline** (outline). Approve is one tap, applied optimistically: the card animates out of Needs your reply and appears under Booked or Out with neighbours with toast "Approved. We’ve let Sam know." and rolls back with an error toast if the mutation fails. Decline opens a small `ConfirmDialog` with an optional reason ("Sam will see this"), because declining is the action people regret most.
 - Approving a request automatically declines other pending requests that overlap those dates. The dialog says so beforehand: "Approving will decline 1 overlapping request."
-- Lent out rows have **Mark as returned** (primary for overdue rows, outline otherwise), which confirms in place with Undo (6 s) instead of a dialog.
+- Every on-loan and overdue row has **Mark as returned** as its primary button, at every width, with the "Is it back with you?" confirm dialog. Rows also carry the same countdown chip as Borrowing ("11 days left", "3 days overdue").
 - States: loading shows 2 card skeletons. Empty: "No one’s asked yet" with **Go to My tools**. Error: `ErrorState`.
 
 ### 15.8 Loan detail (`/loans/[id]`)
 
 **Job:** one place for everything about a single loan, including what the automations did.
 
-- Header: tool name (h1), `StatusBadge`, date range and duration, "Lent by Priya to Sam". Each person sees the other's first name only.
-- **Due-date card**: "Due back Sun 14 Dec · in 2 days" or "Overdue by 2 days", with a `Progress` bar showing loan days elapsed (`aria-label` "Day 2 of 3").
-- Actions by role: the lender gets **Mark as returned**; the borrower gets a note "Bring it back to Priya. They’ll mark it returned." Admins see both parties and no actions besides viewing.
+- Header: tool name (h1), `StatusBadge`, a two-part date block (From Fri, 12 Dec → To Sun, 14 Dec, then "3 days"), and the counterpart line "Borrowing from **Priya**" or "Lending to **Sam**". Each person sees the other's first name only.
+- **Due-date card**, straight under the header: the days left are the hero ("11" + "days left", or "Today"), the date beneath ("Due back Sun, 14 Dec"), then the `Progress` bar (`aria-label` "Day 2 of 3"). Bookings show "21" + "days to go" and "Starts Fri, 12 Dec". Overdue reads "2" + "days overdue" in the overdue tone.
+- Next step under it, plain and without promising contact features the app doesn't have. Borrower, approved: "Priya has said yes. Collect it from Priya on Fri, 12 Dec and bring it back by Sun, 14 Dec. Use your request note to agree a time." (the last sentence only when they wrote a note).
+- Actions by role: the lender's **Mark as returned** is the primary (marigold) button inside the due-date card. The borrower gets "Bring it back to Priya by Sun, 14 Dec. Priya marks it returned once it’s home." Admins see both parties and no actions besides viewing.
 - **Activity** (`ActivityTimeline`, newest first, `<ol>` with `<time>`):
 
 | Event | Icon | Sentence (viewer-relative) | Delivery state |

@@ -1,11 +1,11 @@
 "use client";
 
-import { AlarmClock, ArrowRightLeft, CalendarCheck, CircleX, Clock, Inbox, type LucideIcon, Undo2 } from "lucide-react";
+import { ArrowRight, CircleX, Clock, Inbox, type LucideIcon, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ApproveButton, CancelBookingButton, CancelRequestButton, DeclineButton, MarkReturnedButton } from "@/components/app/loan-actions";
 import { BackLink } from "@/components/app/back-link";
-import { LoanDates, LoanStatusBadge, activityLabel } from "@/components/app/loan-bits";
+import { LoanStatusBadge, activityLabel } from "@/components/app/loan-bits";
 import { LoanJourney } from "@/components/app/loan-journey";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { StickyActionBar } from "@/components/app/sticky-action-bar";
@@ -17,14 +17,15 @@ import { TrustedBadge } from "@/components/app/trusted-badge";
 import { InlineSvg } from "@/components/brand/inline-svg";
 import { stateIcons } from "@/components/brand/svg-assets";
 import { ToolPhoto } from "@/components/brand/tool-photo";
-import { journeyHints, loanStatusCopy, type StatusTone } from "@/components/screens/mine/loan-copy";
+import { dueCardBody, journeyHints, loanCountdown, loanStatusCopy, type StatusTone } from "@/components/screens/mine/loan-copy";
+import { COUNTDOWN_TONE } from "@/components/screens/mine/row-bits";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, type ActivityItem, type Id, type LoanDetail } from "@/lib/convex-api";
 import { useAppQuery } from "@/lib/convex-hooks";
 import { isInvalidId, isNotFound } from "@/lib/errors";
 import { daysBetween, formatDay, formatRange, loanDays, plural, todayUtc } from "@/lib/format";
-import { daysOverdue, loanDisplayStatus } from "@/lib/labels";
+import { loanDisplayStatus } from "@/lib/labels";
 import { personName } from "@/lib/people";
 import { cn } from "@/lib/utils";
 
@@ -62,12 +63,12 @@ function people(loan: LoanDetail) {
   const lender = personName(loan.counterpart, "lender");
   const borrower = personName(loan.counterpart, "borrower");
   if (loan.myRole === "owner") {
-    return { lender: "You", borrower, line: `You’re lending it to ${borrower}`, avatars: ["you", loan.counterpart.firstName] };
+    return { lender: "You", borrower, verb: "Lending to", name: borrower, avatars: ["you", loan.counterpart.firstName] };
   }
   if (loan.myRole === "borrower") {
-    return { lender, borrower: "You", line: `You’re borrowing it from ${lender}`, avatars: [loan.counterpart.firstName, "you"] };
+    return { lender, borrower: "You", verb: "Borrowing from", name: lender, avatars: [loan.counterpart.firstName, "you"] };
   }
-  return { lender, borrower: "the borrower", line: `Lent by ${personName(loan.counterpart, "lender")}`, avatars: [loan.counterpart.firstName] };
+  return { lender, borrower: "the borrower", verb: "Lent by", name: lender, avatars: [loan.counterpart.firstName] };
 }
 
 /** Lender and borrower overlap like the two logo rings. */
@@ -107,7 +108,7 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
           priority
           labelStock
         />
-        <div className="min-w-0 space-y-2">
+        <div className="min-w-0 space-y-3">
           <h1 className="font-display text-[1.75rem] leading-[2.125rem] font-[650] tracking-[-0.02em] break-words text-balance">
             {loan.tool.removed ? (
               loan.tool.name
@@ -117,13 +118,14 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
               </Link>
             )}
           </h1>
-          <div className="flex flex-wrap items-center gap-2">
-            <LoanStatusBadge loan={loan} />
-            <LoanDates loan={loan} withWeekday className="text-sm text-muted-foreground" />
-          </div>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-sm">
+          <LoanStatusBadge loan={loan} />
+          <DateBlock startDate={loan.startDate} endDate={loan.endDate} />
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-base">
             <PeopleMark avatars={who.avatars} />
-            <span>{who.line}</span>
+            <span>
+              <span className="text-muted-foreground">{who.verb} </span>
+              <span className="font-semibold">{who.name}</span>
+            </span>
             {loan.counterpart.trustedLender ? <TrustedBadge /> : null}
           </p>
           {loan.tool.removed ? <p className="text-sm text-muted-foreground">This listing has since been removed.</p> : null}
@@ -132,11 +134,11 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
 
       <StatusPanel loan={loan} status={status} />
 
+      <DueCard loan={loan} status={status} />
+
       {status !== "declined" && status !== "cancelled" ? (
         <LoanJourney loan={loan} size="full" hints={journeyHints(loan.myRole, loan.counterpart)} />
       ) : null}
-
-      <DueCard loan={loan} status={status} />
 
       {loan.note ? (
         <section aria-labelledby="note-heading" className="space-y-2">
@@ -210,66 +212,89 @@ function StatusPanel({ loan, status }: { loan: LoanDetail; status: Status }) {
   );
 }
 
-function when(today: string, iso: string) {
-  const n = daysBetween(today, iso);
-  return n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${plural(n, "day")}`;
+/** The loan's dates as a From → To pair with the length, so they read apart from the status. */
+function DateBlock({ startDate, endDate }: { startDate: string; endDate: string }) {
+  const days = loanDays(startDate, endDate);
+  const cell = "flex flex-col gap-0.5 px-3 py-2";
+  const label = "text-xs font-medium text-muted-foreground";
+  const value = "text-sm font-semibold whitespace-nowrap tabular-nums";
+  return (
+    <dl className="flex w-fit max-w-full flex-wrap items-stretch rounded-2xl bg-card shadow-xs ring-1 ring-border">
+      {startDate === endDate ? (
+        <div className={cell}>
+          <dt className={label}>On</dt>
+          <dd className={value}>{formatDay(startDate, true)}</dd>
+        </div>
+      ) : (
+        <>
+          <div className={cell}>
+            <dt className={label}>From</dt>
+            <dd className={value}>{formatDay(startDate, true)}</dd>
+          </div>
+          <ArrowRight aria-hidden="true" className="size-4 self-center text-muted-foreground" />
+          <div className={cell}>
+            <dt className={label}>To</dt>
+            <dd className={value}>{formatDay(endDate, true)}</dd>
+          </div>
+        </>
+      )}
+      <div className={cn(cell, "justify-center border-l border-border")}>
+        <dt className="sr-only">Length</dt>
+        <dd className="text-sm font-medium whitespace-nowrap tabular-nums">{plural(days, "day")}</dd>
+      </div>
+    </dl>
+  );
 }
 
+const DUE_PANEL = {
+  normal: "bg-card",
+  soon: "bg-status-requested text-status-requested-foreground",
+  today: "bg-status-requested text-status-requested-foreground",
+  overdue: "bg-status-overdue text-status-overdue-foreground",
+} as const;
+
 function DueCard({ loan, status }: { loan: LoanDetail; status: Status }) {
-  if (status !== "approved" && status !== "on_loan" && status !== "overdue") return null;
+  const countdown = loanCountdown(loan, status);
+  if (!countdown) return null;
   const today = todayUtc();
   const total = loanDays(loan.startDate, loan.endDate);
   const day = Math.min(total, Math.max(1, daysBetween(loan.startDate, today) + 1));
-  const lender = personName(loan.counterpart, "lender");
-  const Borrower = personName(loan.counterpart, "borrower", { capitalize: true });
-  const owner = loan.myRole === "owner";
-  const borrower = loan.myRole === "borrower";
-
-  let headline: string;
-  let next: string | null = null;
-  if (status === "approved") {
-    const pickUp = when(today, loan.startDate);
-    headline = `Pickup ${pickUp} · ${formatDay(loan.startDate, true)}`;
-    if (borrower) next = `Pop round to ${lender} to pick it up. It’s yours until ${formatDay(loan.endDate, true)}.`;
-    if (owner) next = `${personName(loan.counterpart, "borrower", { capitalize: true })} will pop round to pick it up. You can still cancel the booking before then.`;
-  } else if (status === "overdue") {
-    headline = `Overdue by ${plural(daysOverdue(loan.endDate, today), "day")}`;
-    if (borrower) next = `It was due back on ${formatDay(loan.endDate, true)}. Please drop it back to ${lender} when you can.`;
-    if (owner) next = `${Borrower} gets a daily reminder until it’s back. Mark it returned once you have it.`;
-  } else {
-    headline = `Due back ${when(today, loan.endDate)} · ${formatDay(loan.endDate, true)}`;
-    if (borrower) next = `Bring it back to ${lender}. They’ll mark it returned.`;
-    if (owner) next = `When ${personName(loan.counterpart, "borrower")} brings it back, mark it returned.`;
-  }
+  const body = dueCardBody(loan, status, loan.myRole);
+  const returning = loan.myRole === "owner" && countdown.kind === "due";
+  const { Icon, className: chip } = COUNTDOWN_TONE[countdown.tone];
+  const quiet = countdown.tone === "normal" ? "text-muted-foreground" : undefined;
 
   return (
     <section
-      aria-label="Due date"
-      className={cn(
-        "space-y-3 rounded-2xl p-5 shadow-sm",
-        status === "overdue" ? "bg-status-overdue text-status-overdue-foreground" : "bg-card",
-      )}
+      aria-label={countdown.kind === "start" ? "Start date" : "Due date"}
+      className={cn("space-y-4 rounded-2xl p-5 shadow-sm sm:p-6", DUE_PANEL[countdown.tone])}
     >
-      <div className="flex items-center gap-3">
-        <StatusChip
-          Icon={status === "approved" ? CalendarCheck : status === "overdue" ? AlarmClock : ArrowRightLeft}
-          className={
-            status === "overdue"
-              ? "bg-status-overdue-foreground text-status-overdue"
-              : "bg-status-on-loan text-status-on-loan-foreground"
-          }
-        />
-        <p className="text-lg font-semibold tabular-nums">{headline}</p>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="flex items-baseline gap-2">
+            {countdown.days === 0 ? (
+              <span className="font-display text-5xl leading-none font-[650] tracking-[-0.02em]">Today</span>
+            ) : (
+              <>
+                <span className="font-display text-6xl leading-none font-[650] tracking-[-0.03em] tabular-nums">{countdown.days}</span>
+                <span className="text-lg font-semibold">{countdown.unit}</span>
+              </>
+            )}
+          </p>
+          <p className={cn("mt-2 text-base font-medium tabular-nums", quiet)}>{countdown.dateLine}</p>
+        </div>
+        <StatusChip Icon={Icon} className={chip} />
       </div>
-      {status !== "approved" ? (
+      {countdown.kind === "due" ? (
         <div className="space-y-1.5">
           <Progress value={(day / total) * 100} aria-label={`Day ${day} of ${total}`} />
-          <p className={cn("text-xs tabular-nums", status !== "overdue" && "text-muted-foreground")}>
+          <p className={cn("text-xs tabular-nums", quiet)}>
             Day {day} of {total}
           </p>
         </div>
       ) : null}
-      {next ? <p className="text-sm text-pretty">{next}</p> : null}
+      {body ? <p className="text-sm text-pretty">{body}</p> : null}
+      {returning ? <MarkReturnedButton loan={loan} className="w-full sm:w-auto" /> : null}
     </section>
   );
 }
@@ -277,7 +302,6 @@ function DueCard({ loan, status }: { loan: LoanDetail; status: Status }) {
 function Actions({ loan, status }: { loan: LoanDetail; status: Status }) {
   const owner = loan.myRole === "owner";
   const deciding = owner && loan.status === "requested";
-  const returning = owner && (status === "on_loan" || status === "overdue");
   const primary = (where: "inline" | "bar") => {
     const grow = where === "bar" ? "flex-1" : undefined;
     if (deciding) {
@@ -287,9 +311,6 @@ function Actions({ loan, status }: { loan: LoanDetail; status: Status }) {
           <DeclineButton loan={loan} className={grow} />
         </>
       );
-    }
-    if (returning) {
-      return <MarkReturnedButton loan={loan} variant={status === "overdue" || where === "bar" ? "default" : "outline"} className={grow} />;
     }
     return null;
   };
@@ -301,7 +322,7 @@ function Actions({ loan, status }: { loan: LoanDetail; status: Status }) {
       <CancelRequestButton loan={loan} variant="outline" className="w-full sm:w-auto" />
     ) : null;
 
-  if (!deciding && !returning && !secondary) return null;
+  if (!deciding && !secondary) return null;
   return (
     <div className="space-y-3">
       {deciding && loan.conflict ? (
@@ -309,7 +330,7 @@ function Actions({ loan, status }: { loan: LoanDetail; status: Status }) {
           You can’t approve this yet: these dates clash with an approved booking, or the tool is still out on an overdue loan.
         </p>
       ) : null}
-      {deciding || returning ? (
+      {deciding ? (
         <>
           <div className="hidden gap-2 md:flex">{primary("inline")}</div>
           <StickyActionBar className={deciding && loan.conflict ? "[&>div]:flex-wrap" : undefined}>

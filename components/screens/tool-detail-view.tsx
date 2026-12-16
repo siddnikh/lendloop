@@ -144,7 +144,7 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
                     <li key={`${r.startDate}-${r.endDate}`}>
                       {tool.isMine ? (
                         <Link
-                          href="/incoming?status=out"
+                          href="/incoming#out"
                           className={cn(
                             pill,
                             "relative transition-[background-color] duration-150 after:absolute after:-inset-1 hover:bg-accent",

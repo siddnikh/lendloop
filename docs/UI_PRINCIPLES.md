@@ -38,6 +38,12 @@ These sit on top of the existing feedback rules: every action responds instantly
 | 13 | The loan timeline's future steps looked dead | Rule 9 | Upcoming steps glow softly and say what happens next |
 | 14 | Signing out left a broken page | Rule 12 | Sign-out goes to the sign-in page |
 | 15 | The landing page could be more distinctive | — | A new landing page in the "sticker" direction from the open-source Hallmark design skill, rebuilt with LendLoop's own yellow theme and fonts |
+| 16 | On Lending, "Due back on Sun, 27 Dec, in 11 days" was a plain grey line, so I had to read every row to see what was close | Rule 9 | Each live loan has a countdown chip ("11 days left", "21 days to go") whose icon, words and colour shift as the date nears: normal, due soon, due today, overdue. The date sits beside it. Done |
+| 17 | On a loan's page, the days left were buried in a sentence | Rule 9 | The due-date card leads with a big number ("11 days left", "30 days to go") with the date under it, and keeps the progress bar. Done |
+| 18 | I had to open the sewing machine's loan to mark it returned | Rule 4 | Every on-loan and overdue row on Lending has Mark as returned as its main button, on phones too. On the loan page it's the yellow button inside the due-date card instead of an outline button further down. Done |
+| 19 | The borrower's approved card said "Pop round to Arjun", but the app has no addresses or messaging | Rule 1 | Next steps are plain and only point at what exists: "Arjun has said yes. Collect it from Arjun on Fri, 15 Jan and bring it back by Tue, 19 Jan. Use your request note to agree a time." Done |
+| 20 | The loan page's dates were one grey line under the status | Rule 9 | A small From → To date block with the length, and a clearer "Borrowing from Arjun" line. Done |
+| 21 | Tabs on Lending and Borrowing hid what was in the other tabs | Rule 10 | Both pages are one scrolling list of sections with counts ("Needs your reply · 1", "Out with neighbours · 4"). Empty sections shrink to one line and History stays folded behind "Show 3 past loans". Done |
 
 ## Two choices worth calling out
 
