@@ -1,60 +1,29 @@
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="design/assets/logo/primary/logo-on-dark.svg"><img src="design/assets/logo/primary/logo.svg" alt="LendLoop" height="52"></picture>
+  &nbsp;&nbsp;&nbsp;<b>×</b>&nbsp;&nbsp;&nbsp;
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/fluence-logo-dark.png"><img src="docs/assets/fluence-logo-light.png" alt="Fluence" height="52"></picture>
+</p>
+
 <h1 align="center">LendLoop</h1>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="design/assets/logo/primary/logo-on-dark.svg"><img src="design/assets/logo/primary/logo.svg" alt="LendLoop" height="56"></picture></p>
+<p align="center"><b>A take-home submission for Fluence International's Full-Stack Developer role</b><br>
+by Siddharth Nikhil</p>
 
-<p align="center"><b>Borrow what you need. Lend what you don't.</b><br>
-A neighbourhood lending app for tools, appliances, party gear and more, built as the take-home for Fluence International's Full-Stack Developer role.</p>
+<p align="center"><i>Borrow what you need. Lend what you don't.</i><br>
+A neighbourhood lending app for tools, appliances and party gear, with n8n handling notifications and reminders.</p>
+
+<p align="center">
+  <a href="https://lendloop-nu.vercel.app"><b>Open the live app</b></a> ·
+  <a href="#documentation"><b>Read the docs</b></a> ·
+  <a href="#try-it-live"><b>Demo accounts</b></a>
+</p>
 
 ## Walkthrough video
 
 <!-- VIDEO: replace this comment with the walkthrough link or embed -->
 *A short video of me walking through the product and the code goes here.*
 
-## Try it live
-
-**https://lendloop-nu.vercel.app**
-
-Three reviewer accounts are ready, in a neighbourhood that already has listings, requests and loans in every state. The password for all three is shared in the submission email.
-
-| Account | Username | Best for |
-|---|---|---|
-| Alex, a regular neighbour | `tester_user` | Lending, borrowing and "Notify me" |
-| Jordan, an admin | `tester_admin` | The admin dashboard: what needs attention, integration health and stats |
-| Riya, brand new | `tester_new` | The welcome, the guided tour and the first steps checklist (reset every night) |
-
-A short "things to try" list for each account is in [`docs/DEMO.md`](./docs/DEMO.md). You can also sign up with any email you can read.
-
-**How the demo is hosted.** The website is on Vercel, the backend is a Convex cloud deployment, and sign-in is Clerk in development mode. n8n runs in Docker on my Mac mini. The only public way in is a tunnel to a small gate that checks every request's signature before it reaches n8n. A health check on the Mac mini runs every 5 minutes, restarts anything that has stopped and messages me on Telegram when something breaks or recovers. In a real production setup the demo would also run on its own deployment, so reviewer accounts never share a database with real users. Here, for a take-home, they share one.
-
-## Contents
-
-1. [Tech stack](#tech-stack)
-2. [Screenshots](#screenshots)
-3. [Roles and what each person can do](#roles-and-what-each-person-can-do)
-4. [How the interface was designed](#how-the-interface-was-designed)
-5. [Architecture](#architecture)
-6. [Security and data minimisation](#security-and-data-minimisation)
-7. [Local setup](#local-setup)
-8. [Environment variables](#environment-variables)
-9. [If this went to production](#if-this-went-to-production)
-10. [Where to find things](#where-to-find-things)
-11. [All documentation](#all-documentation)
-
-## Tech stack
-
-| Layer | What I used |
-|---|---|
-| Web app | Next.js 16 (App Router), TypeScript, React, hosted on Vercel |
-| UI | shadcn/ui on Tailwind v4, one marigold theme, light and dark |
-| Auth | Clerk (username or email and password, JWT passed to Convex) |
-| Backend and database | Convex: queries, mutations, HTTP endpoints, cron jobs, file storage for photos |
-| Automation | n8n in Docker (three workflows) posting to Discord, signed with HMAC both ways |
-| Quality | vitest and convex-test (419 tests), typecheck, lint, a secret check for workflows, GitHub Actions CI with gitleaks and osv-scanner |
-| Tooling | bun |
-
 ## Screenshots
-
-**The app**
 
 <p align="center">
 <img src="docs/screenshots/browse-phone.png" width="23%" alt="Browse on a phone">
@@ -75,27 +44,99 @@ A short "things to try" list for each account is in [`docs/DEMO.md`](./docs/DEMO
 <img src="docs/screenshots/onboarding-tour-desktop.png" width="49%" alt="The guided tour a brand-new neighbour sees on their first visit">
 </p>
 
-**The admin dashboard.** What needs attention comes first, then integration health and stats.
+**The admin dashboard.** What needs attention comes first, then how the automation is running, then the numbers.
 
 <img src="docs/screenshots/admin-desktop.png" alt="Admin dashboard with items needing attention, integration health and stats">
 
-**The n8n workflows** (exported, with no secrets, in [`n8n/workflows/`](./n8n/workflows))
+### The n8n workflows
 
-*Request notification.* A webhook receives a signed loan event, verifies the signature, answers 202, asks Convex whether it was already posted, posts to Discord and writes the result back to Convex.
+All three are exported, with no secrets, in [`n8n/workflows/`](./n8n/workflows).
+
+**1. Request notification.** Receives a signed loan event, checks the signature, replies straight away, asks Convex whether it was already posted, posts to Discord and reports back to Convex.
 
 <img src="docs/screenshots/n8n-request-notification.png" alt="n8n request notification workflow">
 
-*Daily overdue reminders.* Every morning it fetches overdue loans from a signed Convex endpoint, sends one reminder each, and records each send back in Convex.
+**2. Daily overdue reminders.** Every morning it fetches overdue loans from a signed Convex endpoint, sends one reminder each, and records each send in Convex.
 
 <img src="docs/screenshots/n8n-overdue-reminders.png" alt="n8n overdue reminders workflow">
 
-*Error handler.* If either workflow fails, it alerts an ops channel and records the failure in Convex, where admins see it.
+**3. Error handler.** If either workflow fails, it alerts an ops channel and records the failure in Convex, where admins see it.
 
 <img src="docs/screenshots/n8n-error-handler.png" alt="n8n error handler workflow">
 
-**The Discord channel.** Real alerts from testing, each carrying only a first name and a sign-in link. The earlier ones link to a local run.
+**What arrives in Discord.** Each alert carries only a first name and a sign-in link: never the tool, the dates or who is late.
 
 <img src="docs/screenshots/discord-channel.png" width="70%" alt="Discord channel with LendLoop notifications and reminders">
+
+## Try it live
+
+**https://lendloop-nu.vercel.app**
+
+Make your own account with any email you can read, or use the three ready-made reviewer accounts: a regular neighbour, an admin and a brand-new user. The usernames and password are in the submission email and in [`docs/DEMO.md`](./docs/DEMO.md). The neighbourhood is already full of listings, requests and loans in every state.
+
+**Things to try**
+
+*As Riya, the brand-new neighbour (`tester_new`)*
+- [ ] A welcome lands in the bell, and a short tour walks you through the real screens.
+- [ ] The **First steps** checklist on Browse ticks itself off as you list something, ask to borrow and tap Notify me.
+
+*As Alex, a regular neighbour (`tester_user`)*
+- [ ] **Lending:** approve one request and decline another with a short reason.
+- [ ] **Mark the pressure washer returned.** It's out with Arjun right now.
+- [ ] **Find the overdue tent.** Bo was due to bring it back a few days ago.
+- [ ] **Borrowing:** see a request in every state, from waiting to returned.
+- [ ] **Search "driller".** It also finds the impact driver and the screwdriver set.
+- [ ] **Notify me:** Alex is watching Jordan's projector. Mark it returned as Jordan, then come back as Alex to see the alert.
+
+*As Jordan, the admin (`tester_admin`)*
+- [ ] **The admin dashboard:** overdue loans and unanswered requests come first, then Health and Stats.
+- [ ] Remove a listing, or mark a lender as Trusted.
+- [ ] Take the tour from the account menu: admins get three extra steps.
+
+Several reviewers share these accounts, so something may already be done. Riya's account resets to brand new every night.
+
+**How the demo is hosted**
+
+<p align="center">
+<img src="docs/assets/logos/vercel.svg" height="22" alt="Vercel"> Vercel &nbsp;→&nbsp;
+<img src="docs/assets/logos/convex.svg" height="22" alt="Convex"> Convex &nbsp;+&nbsp;
+<img src="docs/assets/logos/clerk.svg" height="22" alt="Clerk"> Clerk &nbsp;→&nbsp;
+🔐 signature gate &nbsp;→&nbsp;
+<img src="docs/assets/logos/n8n.svg" height="22" alt="n8n"> n8n in <img src="docs/assets/logos/docker.svg" height="22" alt="Docker"> Docker &nbsp;→&nbsp;
+<img src="docs/assets/logos/discord.svg" height="22" alt="Discord"> Discord
+</p>
+<p align="center">
+<img src="docs/assets/logos/apple.svg" height="18" alt="Mac mini"> health check every 5 minutes &nbsp;→&nbsp;
+<img src="docs/assets/logos/telegram.svg" height="18" alt="Telegram"> alerts me on Telegram
+</p>
+
+The website runs on Vercel, the backend on Convex, and sign-in on Clerk (in development mode). n8n runs in Docker on my Mac mini. The only way in from the internet is a tunnel to a small gate that checks every request's signature before n8n sees it. A health check restarts anything that stops and messages me on Telegram. In real production the demo would have its own deployment and database; for a take-home, they share one.
+
+## Contents
+
+1. [Tech stack](#tech-stack)
+2. [Roles and what each person can do](#roles-and-what-each-person-can-do)
+3. [How the interface was designed](#how-the-interface-was-designed)
+4. [Architecture](#architecture)
+5. [How it would go to production](#how-it-would-go-to-production)
+6. [Documentation](#documentation)
+7. [Environment variables](#environment-variables)
+8. [Local setup](#local-setup)
+9. [Security and data minimisation](#security-and-data-minimisation)
+
+## Tech stack
+
+| | What | Used for |
+|:-:|---|---|
+| <img src="docs/assets/logos/nextdotjs.svg" height="24"> | **Next.js 16** (App Router) | The web app, on Vercel |
+| <img src="docs/assets/logos/react.svg" height="24"> <img src="docs/assets/logos/typescript.svg" height="24"> | **React + TypeScript** | Everything, front to back |
+| <img src="docs/assets/logos/shadcnui.svg" height="24"> <img src="docs/assets/logos/tailwindcss.svg" height="24"> | **shadcn/ui + Tailwind v4** | Components and one marigold theme, light and dark |
+| <img src="docs/assets/logos/clerk.svg" height="24"> | **Clerk** | Sign-in, with a token Convex checks on every call |
+| <img src="docs/assets/logos/convex.svg" height="24"> | **Convex** | Database, server functions, HTTP endpoints, cron jobs, photo storage |
+| <img src="docs/assets/logos/n8n.svg" height="24"> <img src="docs/assets/logos/docker.svg" height="24"> | **n8n in Docker** | Three workflows: notifications, daily reminders, errors |
+| <img src="docs/assets/logos/discord.svg" height="24"> | **Discord** | Where notifications and reminders land |
+| <img src="docs/assets/logos/vitest.svg" height="24"> <img src="docs/assets/logos/githubactions.svg" height="24"> | **Vitest + GitHub Actions** | 426 tests, plus typecheck, lint, secret and dependency scans on every push |
+| <img src="docs/assets/logos/bun.svg" height="24"> | **bun** | Package manager and scripts |
 
 ## Roles and what each person can do
 
@@ -129,73 +170,90 @@ The full list of what I noticed, the rules I took from it and what changed is in
 flowchart LR
   Browser["Browser"] -->|"pages"| Next["Next.js on Vercel"]
   Browser <-->|"sign-in"| Clerk["Clerk"]
-  Browser <-->|"Convex client (WebSocket), Clerk JWT"| Convex["Convex"]
-  Convex -->|"outbox, signed POST"| Tunnel["Tunnel"]
-  Tunnel --> Gate["Webhook gate (checks signature)"]
+  Browser <-->|"live data, Clerk token"| Convex["Convex"]
+  Convex -->|"signed event, from the outbox"| Gate["Signature gate"]
   Gate --> N8N["n8n in Docker"]
-  N8N -->|"signed: notification-check, automation-events"| Convex
-  Sched["Daily 09:00 schedule"] --> N8N
-  N8N -->|"signed: overdue-loans, reminder-status"| Convex
+  N8N -->|"signed: already sent? and the result"| Convex
+  Sched["Daily 09:00"] --> N8N
+  N8N -->|"signed: overdue loans and reminders sent"| Convex
   N8N --> Discord["Discord"]
   N8N -.->|"on failure"| Err["Error workflow"]
   Err --> Discord
-  Err -->|"signed: workflow_error"| Convex
+  Err -->|"signed: workflow error"| Convex
 ```
 
-Vercel serves the pages, and the browser then talks to Convex directly over a WebSocket with a Clerk token. Convex holds all the rules: roles, the loan state machine and every check. When a loan changes, the mutation writes the loan, an audit row and an outbox row in one transaction. A scheduled action signs that outbox row and sends it to n8n, retrying until n8n accepts it. n8n verifies the signature, asks Convex whether the event was already posted, posts to Discord and writes the result back, where it shows on the loan's timeline. The daily reminder run works the other way round: n8n fetches overdue loans from a signed Convex endpoint and records each reminder it sends.
+In plain words:
 
-Deeper detail: the state machine, outbox and data model are in [`docs/BACKEND.md`](./docs/BACKEND.md), and the functions the frontend calls are in [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md).
+1. **Convex holds every rule:** roles, the loan's states and every check. The browser talks to it directly with the user's Clerk token.
+2. **When a loan changes,** one transaction saves the loan, an audit entry and an "outbox" message for n8n, so nothing is lost if n8n is down.
+3. **The outbox message is signed and sent to n8n,** retrying until n8n accepts it.
+4. **n8n checks the signature, posts to Discord and reports back,** so the result shows on the loan's timeline.
+5. **Every morning n8n asks Convex for overdue loans,** sends one reminder each and records each send.
 
-## Security and data minimisation
+More detail: [`docs/BACKEND.md`](./docs/BACKEND.md) (states, outbox, data model) and [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md) (the functions the app calls).
 
-Following one request from start to finish:
+## How it would go to production
 
-1. **Sign-in.** Clerk issues a token, and Convex verifies it on every call. A user's role comes from the database, never from the browser.
-2. **Every function checks who you are.** Public Convex functions go through auth builders, and a lint rule fails CI if one skips them. A user who isn't part of a loan gets "not found", so loan IDs can't be probed.
-3. **Signed in both directions.** Convex signs each webhook to n8n with HMAC-SHA256, and n8n signs its calls back with a separate secret. Each signature covers the timestamp, method, path and body, inside a 5-minute window. The receiving side verifies before it reads the body: the gate and n8n on one side, Convex on the other. A bad signature gets a bare 401.
-4. **Secrets stay out of the repo.** Secrets live only in Convex environment variables and n8n credentials. `bun run check:n8n` fails the build if an exported workflow contains a webhook URL, a secret-like value or saved test data, and CI runs gitleaks over the whole git history.
-5. **Nothing is posted twice.** Every write-back carries an idempotency key (for example `notify:<eventId>` or `reminder:<loanId>:<date>`), so a retry updates the same record instead of adding one. Before posting, n8n asks Convex whether the event was already sent.
-6. **Failures are never silent.** If n8n is down, nothing is lost: delivery retries with backoff (up to 6 attempts over about 3 hours), then lands in a dead-letter list that an admin can retry. n8n nodes retry 3 times, and an error workflow alerts an ops channel and records the failure in Convex. Convex also flags any event n8n never confirmed and any day the reminder run didn't happen.
-7. **Browser hardening.** The app sends a strict Content-Security-Policy, HSTS and anti-framing headers.
+The brief asked for Vercel, Convex, Clerk and n8n. For production I'd **stick with AWS as the stack**, so LendLoop runs on the same platform and controls as Fluence's other products:
 
-**What data leaves the app.** As little as each step needs:
-
-| Where it goes | What it carries |
+| Today | In production on AWS |
 |---|---|
-| Public page | Tool name and category only, for tools not currently on loan |
-| Convex to n8n (loan events) | Event id and type, time, loan id, the recipient's first name and role, and a sign-in link |
-| n8n from Convex (overdue loans) | Loan id, a reminder key, the borrower's first name and a link, at most 100 at a time |
-| Discord | A first name, a generic sentence and the link. Mentions like `@everyone` are neutralised and links don't unfurl |
+| Clerk | **Cognito**, with `user` and `admin` as groups, MFA and passkeys |
+| Next.js on Vercel | **ECS Fargate** behind **CloudFront** and **WAF** |
+| Convex functions and database | **API Gateway + Lambda**, and **RDS** encrypted with **KMS** |
+| Photos in Convex | Private **S3** behind **CloudFront** |
+| n8n on a Mac mini | **EventBridge Scheduler + SQS** for reminders and notifications (n8n is more than this needs) |
+| Audit table | The app's audit trail plus **CloudTrail** |
+| Discord and Telegram alerts | **CloudWatch**, **Sentry** and **Datadog** |
+| Secrets in env vars | **Secrets Manager**, rotated with two keys active at once |
 
-Emails, user IDs, phone numbers, notes, tool descriptions, decline reasons and dates never go to n8n or Discord. Emails aren't stored at all: they're read from the token only to work out who is an admin. Old delivery records are deleted after 30 to 180 days.
+For the people using it: personal notifications by email or push instead of a shared channel, block and report, export and delete your data, optional location shown only as a rough distance, and payments for lenders who want to charge.
 
-The readable version, with links to the code and tests behind each claim, is [`docs/PRIVACY_AND_SECURITY.md`](./docs/PRIVACY_AND_SECURITY.md). The reference detail (headers, error codes, retry schedule) is in [`docs/SECURITY.md`](./docs/SECURITY.md), and the backend design is in [`docs/BACKEND.md`](./docs/BACKEND.md).
+The reasoning behind each change is in [`docs/PRODUCTION_BRIEF.md`](./docs/PRODUCTION_BRIEF.md).
 
-## Local setup
+## Documentation
 
-You need bun, Docker, and free accounts for Clerk, Convex and Discord (for a webhook URL). Every step below is spelled out in [`docs/SETUP.md`](./docs/SETUP.md).
+**The docs are written for you, the reviewer.** Each one answers one question in plain language and links to the code and tests behind it. If you only read two, read the privacy and security doc and the production brief.
 
-1. **Install.** `bun install`
-2. **Clerk.** Create an application with password sign-in. Add a JWT template named `convex` with the claims listed in [`docs/SETUP.md`](./docs/SETUP.md#local-setup) (it carries the email, name and photo Convex needs; without it, admin checks quietly fail).
-3. **Convex.** Run `bunx convex login`, then `bunx convex dev` and leave it running. It writes `NEXT_PUBLIC_CONVEX_URL` to `.env.local`. Then set the six Convex variables from the table below with `bunx convex env set NAME value`. Generate each HMAC secret with `openssl rand -hex 32`.
-4. **The app.** Add the two Clerk keys to `.env.local` (see [`.env.example`](./.env.example)), then `bun run dev` and open http://localhost:3000. Signing in with a verified address listed in `ADMIN_EMAILS` makes you an admin.
-5. **n8n.** Start it with the included docker-compose file:
-   ```sh
-   cd n8n && cp .env.example .env   # fill N8N_ENCRYPTION_KEY and N8N_RUNNERS_AUTH_TOKEN with openssl rand -hex 32
-   docker compose up -d
-   docker compose exec n8n n8n import:workflow --separate --input=/workflows
-   ```
-6. **Wire up the workflows** in the editor at http://127.0.0.1:5678. Create the four credentials (two HMAC secrets with the same values as Convex, two Discord webhooks), set `convexSiteUrl` in each workflow's Config node to your `https://<deployment>.convex.site`, set the error workflow, and publish all three. The exact names are in [`n8n/README.md`](./n8n/README.md#credentials-create-by-hand-exact-names).
-7. **Expose only the webhook.** Convex in the cloud has to reach n8n, but n8n itself should never be public. Copy the Convex-to-n8n secret into `n8n/.env.gate`, run `bun run gate`, put a tunnel (cloudflared, ngrok or localhost.run) in front of it, and set `N8N_REQUEST_WEBHOOK_URL` to `<tunnel>/webhook/lendloop/request-events`. Commands: [`n8n/README.md`](./n8n/README.md#public-webhook-through-the-gate).
-8. **Try it.** Sign in as two users, list a tool as one and request it as the other. The request appears in Discord and on the loan's timeline. Optionally, `TESTER_PASSWORD=... bun scripts/seed-demo.ts` creates the demo neighbourhood and reviewer accounts.
+| Start here | The question it answers | Read time |
+|---|---|---|
+| 📋 [**DEMO**](./docs/DEMO.md) | What can I try, and with which account? | 3 min |
+| 🔒 [**PRIVACY_AND_SECURITY**](./docs/PRIVACY_AND_SECURITY.md) | How does LendLoop protect people's data and stay secure, including against AI-assisted attackers? | 10 min |
+| 🚀 [**PRODUCTION_BRIEF**](./docs/PRODUCTION_BRIEF.md) | What would I change to run this for real, and why? | 8 min |
+| 🎨 [**UI_PRINCIPLES**](./docs/UI_PRINCIPLES.md) | What did I notice while testing as real users, and what changed? | 6 min |
 
-Checks: `bun run test`, `bun run typecheck`, `bun run lint`, `bun run check:n8n` and `bun run build`. CI runs all five on every push.
+| Going deeper | The question it answers |
+|---|---|
+| [**BACKEND**](./docs/BACKEND.md) | How do loans move between states, and how does the outbox deliver to n8n? |
+| [**SECURITY**](./docs/SECURITY.md) | Exactly how are roles, signatures, headers and errors handled? |
+| [**API_CONTRACT**](./docs/API_CONTRACT.md) | Which functions does the app call, and what do they return? |
+| [**SETUP**](./docs/SETUP.md) | How do I run every piece locally, step by step? |
+| [**n8n README**](./n8n/README.md) | How are the workflows, credentials and the signature gate set up? |
+| [**PRODUCTION**](./docs/PRODUCTION.md) | The full technical production list |
+| [**DESIGN**](./design/DESIGN.md) | The design system: tokens, components and contrast checks |
+| [**SPEC**](./SPEC.md) | The original brief, and my decisions where it left room |
+
+**Where things live in the code**
+
+| If you want to see… | Open |
+|---|---|
+| Auth and roles | [`convex/lib/functions.ts`](./convex/lib/functions.ts), [`convex/lib/auth.ts`](./convex/lib/auth.ts) |
+| The loan's states and rules | [`convex/loans.ts`](./convex/loans.ts) |
+| Signing and delivering events | [`convex/outbox.ts`](./convex/outbox.ts), [`convex/lib/hmac.ts`](./convex/lib/hmac.ts) |
+| Endpoints n8n calls | [`convex/http.ts`](./convex/http.ts), [`convex/n8nEndpoints.ts`](./convex/n8nEndpoints.ts) |
+| The workflows and the gate | [`n8n/workflows/`](./n8n/workflows), [`n8n/scripts/webhook-gate-handler.ts`](./n8n/scripts/webhook-gate-handler.ts) |
+| The check that keeps secrets out of workflows | [`n8n/scripts/check-no-secrets.ts`](./n8n/scripts/check-no-secrets.ts) |
+| Notifications and Notify me | [`convex/notifications.ts`](./convex/notifications.ts), [`convex/watches.ts`](./convex/watches.ts) |
+| Admin dashboard and stats | [`convex/admin.ts`](./convex/admin.ts), [`components/screens/admin/`](./components/screens/admin) |
+| Onboarding tour and search | [`components/onboarding/`](./components/onboarding), [`lib/search.ts`](./lib/search.ts) |
+| Scheduled jobs | [`convex/crons.ts`](./convex/crons.ts) |
+| Tests and CI | [`tests/`](./tests), [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) |
 
 ## Environment variables
 
-Names only; no values are committed. [`.env.example`](./.env.example) and [`n8n/.env.example`](./n8n/.env.example) are the source of truth, and [`docs/SETUP.md`](./docs/SETUP.md#environment-variables) explains each one.
+Only names are listed; no values are committed. [`.env.example`](./.env.example) and [`n8n/.env.example`](./n8n/.env.example) are the source of truth, and [`docs/SETUP.md`](./docs/SETUP.md#environment-variables) explains each one.
 
-| Where | Names |
+| Where it lives | Names |
 |---|---|
 | `.env.local` and Vercel | `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` |
 | Vercel build only | `CONVEX_DEPLOY_KEY` |
@@ -204,89 +262,46 @@ Names only; no values are committed. [`.env.example`](./.env.example) and [`n8n/
 | `n8n/.env.gate` | `GATE_HMAC_SECRET` |
 | n8n credentials (not env) | The two HMAC secrets again, and the Discord webhook URLs |
 
-## If this went to production
+## Local setup
 
-**For the people using it**
+You need bun, Docker, and free accounts for Clerk, Convex and Discord. Each step is spelled out in [`docs/SETUP.md`](./docs/SETUP.md).
 
-- Personal notifications by email or push, with on/off switches and quiet hours, instead of one shared Discord channel.
-- Block and report for users and listings, with a review queue for admins.
-- A verified email before borrowing, passkeys, and bot protection at sign-up.
-- Delete my account and data in the app, plus a privacy policy and terms.
+1. **Install:** `bun install`
+2. **Clerk:** create an app with password sign-in, and a JWT template named `convex` with the claims in [`docs/SETUP.md`](./docs/SETUP.md#local-setup).
+3. **Convex:** `bunx convex login`, then `bunx convex dev` (leave it running). Set the Convex variables above with `bunx convex env set NAME value`; make each HMAC secret with `openssl rand -hex 32`.
+4. **The app:** add the Clerk keys to `.env.local`, run `bun run dev` and open http://localhost:3000. A verified email listed in `ADMIN_EMAILS` makes you an admin.
+5. **n8n**, with the included docker-compose file:
+   ```sh
+   cd n8n && cp .env.example .env   # fill N8N_ENCRYPTION_KEY and N8N_RUNNERS_AUTH_TOKEN with openssl rand -hex 32
+   docker compose up -d
+   docker compose exec n8n n8n import:workflow --separate --input=/workflows
+   ```
+6. **Wire up the workflows** at http://127.0.0.1:5678: create the four credentials, set `convexSiteUrl` in each Config node, set the error workflow and publish all three. Exact names: [`n8n/README.md`](./n8n/README.md#credentials-create-by-hand-exact-names).
+7. **Expose only the webhook:** put the Convex-to-n8n secret in `n8n/.env.gate`, run `bun run gate`, put a tunnel in front of it, and set `N8N_REQUEST_WEBHOOK_URL` to `<tunnel>/webhook/lendloop/request-events`. Details: [`n8n/README.md`](./n8n/README.md#public-webhook-through-the-gate).
+8. **Try it:** sign in as two users, list a tool as one and request it as the other. It shows up in Discord and on the loan's timeline. `TESTER_PASSWORD=... bun scripts/seed-demo.ts` fills in the demo neighbourhood.
 
-**Under the hood: staying on AWS**
+Checks: `bun run test`, `typecheck`, `lint`, `check:n8n` and `build`. CI runs all five on every push.
 
-For production I'd stick with AWS as the stack, so LendLoop runs on the same platform as Fluence's other products: **Cognito** for sign-in and roles, **API Gateway + Lambda** or **ECS Fargate** for the app, **RDS** with **KMS** encryption, **CloudTrail** for audit, **Bedrock with Guardrails** for any AI features, and **Sentry + Datadog** for errors and monitoring. The mapping is in [How this maps to Fluence's stack](./docs/PRODUCTION_BRIEF.md#how-this-maps-to-fluences-stack).
+## Security and data minimisation
 
+Following one request from start to finish:
 
-- Separate dev, staging and production, each with its own Convex deployment and a Clerk production instance.
-- Notifications moved off n8n onto a queue (Redis to start), and the daily reminder onto a plain cron job. If n8n stays, it runs on a stable host (on AWS: **ECS Fargate** with **RDS Postgres**, behind an **ALB with WAF** that exposes only the one webhook path).
-- On AWS: email through **SES**, **SQS** if the queue lives on AWS, HMAC keys in **Secrets Manager** with two active keys for rotation, and logs and alarms in **CloudWatch** plus Sentry. Photos in private **S3** behind **CloudFront**.
+1. **Sign-in.** Clerk issues a token and Convex checks it on every call. A person's role comes from the database, never from the browser.
+2. **Every function checks who you are.** Server functions go through shared auth helpers, and a lint rule fails CI if one skips them. Someone who isn't part of a loan gets "not found", so loan IDs can't be guessed.
+3. **Signed in both directions.** Convex signs every event it sends to n8n, and n8n signs everything it sends back, with a different secret each way. The receiver checks the signature before reading anything, and a bad one gets a bare "unauthorised".
+4. **Secrets stay out of the repo.** They live only in environment variables and n8n credentials. A check fails the build if an exported workflow contains one, and CI scans the whole git history.
+5. **Nothing is posted twice.** Every write-back has an idempotency key, so a retry updates the same record. n8n asks Convex "already sent?" before posting.
+6. **Failures are never silent.** Delivery retries for about 3 hours, then lands in a list an admin can retry. n8n's error workflow alerts an ops channel, and Convex flags anything n8n never confirmed and any day the reminders didn't run.
+7. **Browser hardening.** Strict Content-Security-Policy, HSTS and anti-framing headers.
 
-The short version of what I'd change and why is in [`docs/PRODUCTION_BRIEF.md`](./docs/PRODUCTION_BRIEF.md). The full technical list is in [`docs/PRODUCTION.md`](./docs/PRODUCTION.md).
+**What data leaves the app**
 
-## Where to find things
-
-```
-app/            Next.js routes: the public landing page, sign-in, and the signed-in app under (app)/
-components/     UI: screens/ (one per page), tools/ (browse, quick view, calendar), onboarding/, ui/ (shadcn)
-convex/         The backend: schema, every query and mutation, HTTP endpoints for n8n, outbox, crons, seed
-convex/lib/     Shared server code: auth builders, HMAC, sanitising, dates, error codes
-lib/            Frontend helpers: search, formatting, blocked dates, avatars
-n8n/            docker-compose, the three exported workflows, the webhook gate and the secret check
-tests/          convex/ for backend tests (convex-test), node/ for workflows, gate, headers and UI helpers
-scripts/        seed-demo.ts, which creates the demo neighbourhood and reviewer accounts
-design/         The design system, tokens and the scripts that generate the logo and illustrations
-docs/           Everything written for reviewers, plus screenshots
-public/         Stock photos (with credits) and icons
-.github/        CI, secret scan, dependency scan and Dependabot
-```
-
-**If you want to see…**
-
-| What | Open |
+| Where it goes | What it carries |
 |---|---|
-| Auth and roles | [`convex/lib/functions.ts`](./convex/lib/functions.ts), [`convex/lib/auth.ts`](./convex/lib/auth.ts), [`convex/users.ts`](./convex/users.ts), [`eslint.config.mjs`](./eslint.config.mjs), [`proxy.ts`](./proxy.ts) |
-| The loan state machine | [`convex/loans.ts`](./convex/loans.ts) |
-| Outbox and HMAC signing | [`convex/outbox.ts`](./convex/outbox.ts), [`convex/lib/hmac.ts`](./convex/lib/hmac.ts) |
-| Endpoints n8n calls | [`convex/http.ts`](./convex/http.ts), [`convex/n8nEndpoints.ts`](./convex/n8nEndpoints.ts) |
-| The n8n workflows | [`n8n/workflows/`](./n8n/workflows), [`n8n/docker-compose.yml`](./n8n/docker-compose.yml) |
-| The webhook gate | [`n8n/scripts/webhook-gate-handler.ts`](./n8n/scripts/webhook-gate-handler.ts) |
-| Workflow secret check | [`n8n/scripts/check-no-secrets.ts`](./n8n/scripts/check-no-secrets.ts) |
-| In-app notifications and "Notify me" | [`convex/notifications.ts`](./convex/notifications.ts), [`convex/watches.ts`](./convex/watches.ts), [`components/app/notifications-bell.tsx`](./components/app/notifications-bell.tsx) |
-| Onboarding tour and checklist | [`components/onboarding/`](./components/onboarding) |
-| Search | [`lib/search.ts`](./lib/search.ts) |
-| Admin dashboard and stats | [`convex/admin.ts`](./convex/admin.ts), [`components/screens/admin/`](./components/screens/admin) |
-| Scheduled jobs | [`convex/crons.ts`](./convex/crons.ts), [`convex/maintenance.ts`](./convex/maintenance.ts) |
-| Demo seed | [`scripts/seed-demo.ts`](./scripts/seed-demo.ts), [`convex/seed.ts`](./convex/seed.ts), [`convex/lib/seedWorld.ts`](./convex/lib/seedWorld.ts) |
-| Tests | [`tests/convex/`](./tests/convex), [`tests/node/`](./tests/node) |
-| CI | [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) |
-| Design tokens | [`design/tokens.css`](./design/tokens.css), [`app/globals.css`](./app/globals.css) |
-| Security headers | [`next.config.ts`](./next.config.ts) |
+| Public page | Tool name and category only |
+| Convex → n8n | Event id and type, loan id, the recipient's first name and role, a sign-in link |
+| Discord | A first name, a generic sentence and the link |
 
-**What the brief asked for, and where it is**
+Emails, phone numbers, user IDs, notes, descriptions and dates never reach n8n or Discord. Emails aren't stored at all. Old delivery records are deleted after 30 to 180 days.
 
-| Deliverable | Where |
-|---|---|
-| App source | This repository |
-| Exported n8n workflows | [`n8n/workflows/`](./n8n/workflows) |
-| Local setup, including n8n | [Local setup](#local-setup) and [`n8n/docker-compose.yml`](./n8n/docker-compose.yml) |
-| Environment variables | [Environment variables](#environment-variables) |
-| Architecture | [Architecture](#architecture) |
-| Security and data minimisation | [Security and data minimisation](#security-and-data-minimisation) |
-| Production note | [If this went to production](#if-this-went-to-production) |
-
-## All documentation
-
-An index grouped by topic is in [`docs/README.md`](./docs/README.md).
-
-- [`docs/DEMO.md`](./docs/DEMO.md): reviewer logins and what to try.
-- [`docs/UI_PRINCIPLES.md`](./docs/UI_PRINCIPLES.md): what I noticed while testing, and what changed.
-- [`design/DESIGN.md`](./design/DESIGN.md): the design system.
-- [`docs/SETUP.md`](./docs/SETUP.md): the full local setup, every environment variable and the test suites.
-- [`docs/BACKEND.md`](./docs/BACKEND.md): backend design, state machine, outbox and the end-to-end checks.
-- [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md): the Convex functions and types the frontend uses.
-- [`docs/SECURITY.md`](./docs/SECURITY.md): roles, integration security and data exposure, in reference detail.
-- [`docs/PRIVACY_AND_SECURITY.md`](./docs/PRIVACY_AND_SECURITY.md): the readable privacy and security story, with links to code and tests.
-- [`docs/PRODUCTION_BRIEF.md`](./docs/PRODUCTION_BRIEF.md) and [`docs/PRODUCTION.md`](./docs/PRODUCTION.md): what I'd change for production.
-- [`n8n/README.md`](./n8n/README.md): n8n setup, credentials and the webhook gate.
-- [`SPEC.md`](./SPEC.md): the original brief, and my decisions where it left room.
+The full story, with links to the code and tests behind every claim, is in [`docs/PRIVACY_AND_SECURITY.md`](./docs/PRIVACY_AND_SECURITY.md).
