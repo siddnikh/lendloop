@@ -1,6 +1,6 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../../convex/_generated/api";
-import { createTool, expectAppError, setupTest, signIn, teardownTest } from "./setup";
+import { createTool, drainScheduled, expectAppError, setupTest, signIn, teardownTest } from "./setup";
 
 afterEach(teardownTest);
 
@@ -169,4 +169,52 @@ test("activity.forLoan hides non-public kinds and detail from parties", async ()
     }
     expect(JSON.stringify(items)).not.toContain("secret detail");
   }
+});
+
+test("overview is admin-only", async () => {
+  const { b } = await world();
+  await expectAppError(b.client.query(api.admin.overview, {}), "FORBIDDEN");
+});
+
+test("overview counts what needs attention: overdue, stale requests, removed-but-out and 24h deliveries", async () => {
+  const { t, a, b, c, admin, toolId } = await world();
+  const rakeId = await createTool(a.client, { name: "Rake", category: "garden" });
+  const overdueLoan = await b.client.mutation(api.loans.request, {
+    toolId,
+    startDate: "2026-12-15",
+    endDate: "2026-12-16",
+  });
+  await a.client.mutation(api.loans.approve, { loanId: overdueLoan });
+  await c.client.mutation(api.loans.request, { toolId: rakeId, startDate: "2026-12-20", endDate: "2026-12-21" });
+  await drainScheduled(t);
+
+  vi.setSystemTime(new Date("2026-12-18T10:00:00.000Z"));
+  await b.client.mutation(api.loans.request, { toolId: rakeId, startDate: "2026-12-27", endDate: "2026-12-28" });
+  await drainScheduled(t);
+  const oldest = (await t.run((ctx) => ctx.db.query("webhookOutbox").first()))!;
+  await t.run((ctx) => ctx.db.patch(oldest._id, { status: "dead", updatedAt: Date.now() }));
+  await admin.client.mutation(api.admin.removeTool, { toolId, note: "Reason: Unsafe" });
+
+  const o = await admin.client.query(api.admin.overview, {});
+  expect(o.today).toBe("2026-12-18");
+  expect(o.overdue).toMatchObject({ count: 1, more: false });
+  expect(o.overdue.preview[0]).toMatchObject({
+    id: overdueLoan,
+    toolName: "Cordless drill",
+    borrower: { firstName: "Bob" },
+    owner: { firstName: "Alice" },
+    daysOverdue: 2,
+  });
+  expect(o.onLoanNow.count).toBe(1);
+  expect(o.bookedAhead).toBe(0);
+  expect(o.pendingRequests.count).toBe(2);
+  expect(o.staleRequests.count).toBe(1);
+  expect(o.staleRequests.preview[0].borrower.firstName).toBe("Carol");
+  expect(o.removedListings).toMatchObject({ count: 1, stillOut: 1 });
+  expect(o.removedListings.preview[0]).toMatchObject({
+    id: toolId,
+    removalReason: "admin_removed",
+    loanStillOutId: overdueLoan,
+  });
+  expect(o.deliveries24h).toEqual({ sent: 1, failed: 1 });
 });

@@ -2,8 +2,9 @@ import { paginationOptsValidator, type PaginationResult } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { writeAudit } from "./lib/audit";
+import { daysBetween } from "./lib/dates";
 import { appError } from "./lib/errors";
 import { adminMutation, adminQuery } from "./lib/functions";
 import { cleanSingleLine, requireLength } from "./lib/sanitize";
@@ -283,5 +284,127 @@ export const auditFor = adminQuery({
       details: r.details ?? null,
       at: r.at,
     }));
+  },
+});
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+const STALE_REQUEST_MS = 2 * DAY_MS;
+const RECENT_REMOVAL_MS = 7 * DAY_MS;
+const OVERVIEW_CAP = 100;
+const OVERVIEW_PREVIEW = 3;
+
+async function loanPreview(ctx: QueryCtx, loan: Doc<"loans">, today: string) {
+  const [tool, owner, borrower] = await Promise.all([
+    ctx.db.get(loan.toolId),
+    ctx.db.get(loan.ownerId),
+    ctx.db.get(loan.borrowerId),
+  ]);
+  return {
+    id: loan._id,
+    toolName: tool?.name ?? "Removed tool",
+    owner: toPublicPerson(owner),
+    borrower: toPublicPerson(borrower),
+    startDate: loan.startDate,
+    endDate: loan.endDate,
+    requestedAt: loan.requestedAt,
+    daysOverdue: Math.max(0, daysBetween(loan.endDate, today)),
+  };
+}
+
+// Counts are capped at OVERVIEW_CAP; `more` tells the UI to show "100+" rather than a false total.
+// The rolling windows read Date.now(), which Convex fixes per run, so they move forward whenever
+// these tables change or the clock document ticks at midnight, not continuously.
+export const overview = adminQuery({
+  args: {},
+  handler: async (ctx) => {
+    const today = await currentDay(ctx);
+    const now = Date.now();
+
+    const overdue = await ctx.db
+      .query("loans")
+      .withIndex("by_status_endDate", (q) => q.eq("status", "approved").lt("endDate", today))
+      .take(OVERVIEW_CAP + 1);
+    const current = await ctx.db
+      .query("loans")
+      .withIndex("by_status_endDate", (q) => q.eq("status", "approved").gte("endDate", today))
+      .take(OVERVIEW_CAP + 1);
+    const requested = await ctx.db
+      .query("loans")
+      .withIndex("by_status_endDate", (q) => q.eq("status", "requested"))
+      .take(OVERVIEW_CAP * 5);
+    const staleCutoff = now - STALE_REQUEST_MS;
+    const stale = requested
+      .filter((l) => l.requestedAt <= staleCutoff)
+      .sort((a, b) => a.requestedAt - b.requestedAt);
+
+    const removalCutoff = now - RECENT_REMOVAL_MS;
+    const removedTools = (
+      await ctx.db
+        .query("tools")
+        .withIndex("by_status_category", (q) => q.eq("listingStatus", "removed"))
+        .take(OVERVIEW_CAP * 5)
+    )
+      .filter((t) => (t.removedAt ?? 0) >= removalCutoff)
+      .sort((a, b) => (b.removedAt ?? 0) - (a.removedAt ?? 0));
+    const removed = await Promise.all(
+      removedTools.slice(0, OVERVIEW_CAP).map(async (tool) => {
+        const stillOut = await ctx.db
+          .query("loans")
+          .withIndex("by_tool", (q) => q.eq("toolId", tool._id).eq("status", "approved"))
+          .take(1);
+        const loan = stillOut[0];
+        return {
+          id: tool._id,
+          name: tool.name,
+          owner: toPublicPerson(await ctx.db.get(tool.ownerId)),
+          removalReason: tool.removalReason ?? null,
+          removalNote: tool.removalNote ?? null,
+          removedAt: tool.removedAt ?? tool.updatedAt,
+          // Only a loan that has started means the tool is physically with a borrower.
+          loanStillOutId: loan && loan.startDate <= today ? loan._id : null,
+        };
+      }),
+    );
+
+    const dayCutoff = now - DAY_MS;
+    // A row is delivered within minutes of its nextAttemptAt, so an hour's margin covers it.
+    const delivered = await ctx.db
+      .query("webhookOutbox")
+      .withIndex("by_status_next", (q) => q.eq("status", "delivered").gt("nextAttemptAt", dayCutoff - HOUR_MS))
+      .take(1000);
+    const dead = await ctx.db
+      .query("webhookOutbox")
+      .withIndex("by_status_next", (q) => q.eq("status", "dead"))
+      .take(1000);
+
+    return {
+      today,
+      overdue: {
+        count: Math.min(overdue.length, OVERVIEW_CAP),
+        more: overdue.length > OVERVIEW_CAP,
+        preview: await Promise.all(overdue.slice(0, OVERVIEW_PREVIEW).map((l) => loanPreview(ctx, l, today))),
+      },
+      onLoanNow: {
+        count: Math.min(overdue.length + current.filter((l) => l.startDate <= today).length, OVERVIEW_CAP),
+        more: overdue.length > OVERVIEW_CAP || current.length > OVERVIEW_CAP,
+      },
+      bookedAhead: Math.min(current.filter((l) => l.startDate > today).length, OVERVIEW_CAP),
+      pendingRequests: { count: requested.length, more: requested.length >= OVERVIEW_CAP * 5 },
+      staleAfterDays: STALE_REQUEST_MS / DAY_MS,
+      staleRequests: {
+        count: stale.length,
+        preview: await Promise.all(stale.slice(0, OVERVIEW_PREVIEW).map((l) => loanPreview(ctx, l, today))),
+      },
+      removedListings: {
+        count: removed.length,
+        stillOut: removed.filter((r) => r.loanStillOutId !== null).length,
+        preview: removed.slice(0, OVERVIEW_PREVIEW * 2),
+      },
+      deliveries24h: {
+        sent: delivered.filter((r) => (r.deliveredAt ?? r.updatedAt) >= dayCutoff).length,
+        failed: dead.filter((r) => r.updatedAt >= dayCutoff).length,
+      },
+    };
   },
 });
