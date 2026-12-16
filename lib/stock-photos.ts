@@ -1,45 +1,68 @@
 import type { Category } from "@/lib/convex-api";
 
-const DIR = "/images/stock";
+const stock = (slug: string) => `/images/stock/${slug}.jpg`;
 
-const BY_CATEGORY: Record<Category, string> = {
-  power_tools: `${DIR}/cordless-drill.jpg`,
-  hand_tools: `${DIR}/hand-tools.jpg`,
-  garden: `${DIR}/garden.jpg`,
-  kitchen: `${DIR}/kitchen.jpg`,
-  camping: `${DIR}/tent.jpg`,
-  cleaning: `${DIR}/cleaning.jpg`,
-  other: `${DIR}/toolbox.jpg`,
+export const CATEGORY_STOCK: Record<Category, string> = {
+  power_tools: stock("cordless-drill"),
+  hand_tools: stock("hand-tools"),
+  garden: stock("garden"),
+  kitchen: stock("kitchen"),
+  camping: stock("tent"),
+  cleaning: stock("cleaning"),
+  other: stock("toolbox"),
 };
 
-// Order matters: more specific phrases come before the single words they contain
-// ("pressure washer" before anything that could match "washer", "circular saw" before "saw").
-const BY_KEYWORD: [RegExp, string][] = [
-  [/\bpressure[\s-]?washers?\b|\bjet[\s-]?wash/, "pressure-washer.jpg"],
-  [/\bcarpet\b|\bvacuums?\b|\bhoover\b|\bsteam[\s-]?cleaners?\b/, "carpet-cleaner.jpg"],
-  [/\bhedge\b|\btrimmers?\b|\bstrimmers?\b/, "hedge-trimmer.jpg"],
-  [/\b(lawn[\s-]?)?mowers?\b/, "lawn-mower.jpg"],
-  [/\bwheelbarrows?\b|\bbarrows?\b/, "wheelbarrow.jpg"],
-  [/\b(circular|mitre|miter|jig|table|chain|band)?[\s-]?saws?\b/, "circular-saw.jpg"],
-  [/\bsanders?\b/, "sander.jpg"],
-  [/\bdrills?\b|\bdrivers?\b/, "cordless-drill.jpg"],
-  [/\b(step[\s-]?)?ladders?\b/, "step-ladder.jpg"],
-  [/\b(camping[\s-]?)?stoves?\b|\bburners?\b/, "camping-stove.jpg"],
-  [/\bmixers?\b|\bwhisk\b/, "stand-mixer.jpg"],
-  [/\btents?\b/, "tent.jpg"],
-  [/\btool[\s-]?box(es)?\b|\btool[\s-]?kits?\b/, "toolbox.jpg"],
-  [/\bhammers?\b|\bwrench(es)?\b|\bscrewdrivers?\b|\bspanners?\b|\bpliers\b|\bsockets?\b/, "hand-tools.jpg"],
+export type NameMatch = { category: Category; photo: string };
+
+// First match wins, so multi-word and more specific names sit above the single words they
+// contain ("hand saw" before "saw", "cement mixer" before "mixer"). Patterns match word
+// starts, so "driller" and "drills" still find "drill".
+const RULES: { pattern: RegExp; category: Category; photo: string }[] = [
+  { pattern: /\b(hand ?saw|hacksaw|screwdriver|allen key)/, category: "hand_tools", photo: stock("hand-tools") },
+  { pattern: /\b(cement mixer|concrete mixer)/, category: "other", photo: stock("toolbox") },
+  { pattern: /\b(pressure washer|power washer|jet ?wash)/, category: "cleaning", photo: stock("pressure-washer") },
+  { pattern: /\b(carpet cleaner|carpet washer|steam cleaner|upholstery|vacuum|hoover|wet ?vac|shop ?vac)/, category: "cleaning", photo: stock("carpet-cleaner") },
+  { pattern: /\b(mop|bucket|squeegee|window cleaner|cleaning)/, category: "cleaning", photo: stock("cleaning") },
+  { pattern: /\b(drill|impact driver|hammer drill|sds)/, category: "power_tools", photo: stock("cordless-drill") },
+  { pattern: /\b(circular saw|mitre saw|miter saw|jig ?saw|table saw|chain ?saw|reciprocating saw|saw)/, category: "power_tools", photo: stock("circular-saw") },
+  { pattern: /\b(sander|sanding|polisher)/, category: "power_tools", photo: stock("sander") },
+  { pattern: /\b(grinder|router|nail gun|heat gun|multi ?tool|planer|glue gun|soldering)/, category: "power_tools", photo: stock("cordless-drill") },
+  { pattern: /\b(step ?ladder|ladder|step stool)/, category: "other", photo: stock("step-ladder") },
+  { pattern: /\b(lawn ?mower|mower|lawnmower)/, category: "garden", photo: stock("lawn-mower") },
+  { pattern: /\b(hedge|trimmer|strimmer|edger)/, category: "garden", photo: stock("hedge-trimmer") },
+  { pattern: /\b(wheelbarrow|barrow)/, category: "garden", photo: stock("wheelbarrow") },
+  { pattern: /\b(rake|spade|shovel|hoe|shears|pruner|secateur|loppers|leaf blower|blower|fork|trowel|hose|garden)/, category: "garden", photo: stock("garden") },
+  { pattern: /\b(camping stove|camp stove|gas stove|stove|burner|cooler|cool ?box)/, category: "camping", photo: stock("camping-stove") },
+  { pattern: /\b(tent|sleeping bag|sleeping mat|camping|lantern|hammock|backpack|rucksack|gazebo)/, category: "camping", photo: stock("tent") },
+  { pattern: /\b(stand mixer|mixer|kitchenaid|blender|food processor|juicer)/, category: "kitchen", photo: stock("stand-mixer") },
+  { pattern: /\b(pasta|bread maker|slow cooker|pressure cooker|instant pot|waffle|air fryer|dehydrator|pan|pot|kitchen|baking|cake)/, category: "kitchen", photo: stock("kitchen") },
+  { pattern: /\b(hammer|wrench|spanner|pliers|socket|clamp|chisel|spirit level|level|tape measure|crowbar|mallet|stud finder)/, category: "hand_tools", photo: stock("hand-tools") },
+  { pattern: /\b(toolbox|tool box|tool ?kit|tool set)/, category: "hand_tools", photo: stock("toolbox") },
+];
+
+export function matchToolName(name: string): NameMatch | null {
+  const text = name.toLowerCase().trim();
+  if (text.length < 3) return null;
+  const rule = RULES.find((r) => r.pattern.test(text));
+  return rule ? { category: rule.category, photo: rule.photo } : null;
+}
+
+export const QUICK_PICKS: { name: string; photo: string }[] = [
+  { name: "Cordless drill", photo: stock("cordless-drill") },
+  { name: "Step ladder", photo: stock("step-ladder") },
+  { name: "Lawn mower", photo: stock("lawn-mower") },
+  { name: "Pressure washer", photo: stock("pressure-washer") },
+  { name: "Hedge trimmer", photo: stock("hedge-trimmer") },
+  { name: "Wheelbarrow", photo: stock("wheelbarrow") },
+  { name: "Tent", photo: stock("tent") },
+  { name: "Stand mixer", photo: stock("stand-mixer") },
 ];
 
 export function stockPhotoFor(category: Category): string {
-  return BY_CATEGORY[category] ?? BY_CATEGORY.other;
+  return CATEGORY_STOCK[category] ?? CATEGORY_STOCK.other;
 }
 
 /** The stock photo that best matches a tool's name, or null when no keyword matches. */
 export function stockPhotoForName(name: string): string | null {
-  const text = name.toLowerCase();
-  for (const [pattern, file] of BY_KEYWORD) {
-    if (pattern.test(text)) return `${DIR}/${file}`;
-  }
-  return null;
+  return matchToolName(name)?.photo ?? null;
 }

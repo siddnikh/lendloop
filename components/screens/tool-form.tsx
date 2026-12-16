@@ -1,6 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
+import { useMutation } from "convex/react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -10,14 +11,16 @@ import { DeleteToolDialog } from "@/components/app/delete-tool-dialog";
 import { PageHeader } from "@/components/app/page-header";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
-import { ToolCardPreview } from "@/components/app/tool-card";
-import { CategoryArt } from "@/components/brand/category-art";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { useMe } from "@/components/app/session";
+import { CategoryPicker, categoryRadioId } from "@/components/tool-form/category-picker";
+import { ConditionPicker, conditionRadioId } from "@/components/tool-form/condition-picker";
+import { DescriptionField } from "@/components/tool-form/description-field";
+import { NAME_MIN, NameField, type Suggestion } from "@/components/tool-form/name-field";
+import { preparePhoto, UploadError, uploadPhoto } from "@/components/tool-form/photo";
+import { PhotoField, type PhotoState, type PhotoStatus } from "@/components/tool-form/photo-field";
+import { PreviewAside, PreviewCollapsible, type PreviewData } from "@/components/tool-form/preview-panel";
+import { CATEGORY_STOCK, matchToolName } from "@/lib/stock-photos";
 import { api, type Category, type Condition, type Id, type ToolDetail } from "@/lib/convex-api";
 import { useAppMutation, useAppQuery } from "@/lib/convex-hooks";
 import { errorInfo, isInvalidId, isNotFound } from "@/lib/errors";
@@ -26,12 +29,10 @@ import { CATEGORIES, CONDITIONS, isCategory } from "@/lib/labels";
 import { personName } from "@/lib/people";
 import { cn } from "@/lib/utils";
 
-const NAME_MIN = 2;
-const NAME_MAX = 60;
-const DESCRIPTION_MAX = 500;
-
 type Values = { name: string; category: Category | null; condition: Condition | null; description: string };
 type Errors = Partial<Record<"name" | "category" | "condition", string>>;
+// "auto" means the category was picked from the tool's name and may still follow it.
+type CategorySource = "user" | "auto" | null;
 
 function validate(values: Values): Errors {
   const errors: Errors = {};
@@ -104,21 +105,37 @@ function NotYours() {
 function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: Values; tool?: ToolDetail }) {
   const router = useRouter();
   const me = useMe();
+  const initialPhoto: PhotoState = tool?.photoUrl ? { kind: "existing", url: tool.photoUrl } : { kind: "none" };
   const [values, setValues] = useState<Values>(initial);
+  const [categorySource, setCategorySource] = useState<CategorySource>(initial.category ? "user" : null);
+  const [photo, setPhoto] = useState<PhotoState>(initialPhoto);
+  const [photoStatus, setPhotoStatus] = useState<PhotoStatus>({ stage: "idle" });
+  const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const saved = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
+  const pickToken = useRef(0);
+  const objectUrls = useRef(new Set<string>());
   const mine = useAppQuery(api.tools.listMine, mode === "create" ? {} : "skip");
+  const generateUploadUrl = useMutation(api.tools.generatePhotoUploadUrl);
 
+  useEffect(() => {
+    const urls = objectUrls.current;
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
+
+  const photoChanged = photo.kind === "new" || (photo.kind === "none" && initialPhoto.kind === "existing");
   const dirty =
     values.name !== initial.name ||
     values.category !== initial.category ||
     values.condition !== initial.condition ||
-    values.description !== initial.description;
+    values.description !== initial.description ||
+    photoChanged;
 
   useEffect(() => {
     if (!dirty) return;
@@ -132,7 +149,14 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
 
   const onError = (error: unknown) => {
     const info = errorInfo(error, "");
-    if (info.code === "INVALID_INPUT" || info.code === "LIMIT") setServerError(info.message);
+    if (info.code === "UNKNOWN" || info.code === "UNAUTHENTICATED") return;
+    if (/photo/i.test(info.message)) {
+      // The server refused the uploaded file, so a retry has to upload it again.
+      setPhoto((p) => (p.kind === "new" ? { ...p, storageId: undefined } : p));
+      setPhotoStatus({ stage: "error", message: info.message, canRetry: true });
+      return;
+    }
+    setServerError(info.message);
   };
   const create = useAppMutation(api.tools.create, {
     success: null,
@@ -146,21 +170,124 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
     inlineErrors: true,
     onError,
   });
-  const pending = create.pending || update.pending;
+  const preparingPhoto = photoStatus.stage === "preparing";
+  const pending = uploading || preparingPhoto || create.pending || update.pending;
+
+  const clearError = (key: keyof Errors) => {
+    if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
+    setServerError(null);
+  };
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => {
     setValues((v) => ({ ...v, [key]: value }));
-    if (errors[key as keyof Errors]) setErrors((e) => ({ ...e, [key]: undefined }));
-    setServerError(null);
+    if (key !== "description") clearError(key as keyof Errors);
+  };
+
+  const setName = (name: string) => {
+    const match = matchToolName(name);
+    setValues((v) => {
+      if (categorySource === "user") return { ...v, name };
+      if (match) return { ...v, name, category: match.category };
+      return { ...v, name, category: categorySource === "auto" ? null : v.category };
+    });
+    if (categorySource !== "user") {
+      if (match) {
+        setCategorySource("auto");
+        clearError("category");
+      } else if (categorySource === "auto") setCategorySource(null);
+    }
+    clearError("name");
+  };
+
+  const chooseCategory = (category: Category) => {
+    setCategorySource("user");
+    set("category", category);
+  };
+
+  const forget = (url: string) => {
+    URL.revokeObjectURL(url);
+    objectUrls.current.delete(url);
+  };
+
+  const pickPhoto = async (file: File) => {
+    const token = ++pickToken.current;
+    setPhotoStatus({ stage: "preparing" });
+    const result = await preparePhoto(file);
+    if (token !== pickToken.current) return;
+    if (!result.ok) {
+      setPhotoStatus({ stage: "error", message: result.message, canRetry: false });
+      return;
+    }
+    const previewUrl = URL.createObjectURL(result.blob);
+    objectUrls.current.add(previewUrl);
+    if (photo.kind === "new") forget(photo.previewUrl);
+    setPhoto({ kind: "new", blob: result.blob, previewUrl });
+    setPhotoStatus({ stage: "idle" });
+  };
+
+  const removePhoto = () => {
+    pickToken.current++;
+    if (photo.kind === "new") forget(photo.previewUrl);
+    setPhoto({ kind: "none" });
+    setPhotoStatus({ stage: "idle" });
+  };
+
+  const restorePhoto = () => {
+    setPhoto(initialPhoto);
+    setPhotoStatus({ stage: "idle" });
+  };
+
+  const uploadNewPhoto = async (current: Extract<PhotoState, { kind: "new" }>) => {
+    if (current.storageId) return current.storageId;
+    setUploading(true);
+    setPhotoStatus({ stage: "uploading", progress: 0 });
+    try {
+      const url = await generateUploadUrl({});
+      const storageId = await uploadPhoto(url, current.blob, (progress) =>
+        setPhotoStatus({ stage: "uploading", progress }),
+      );
+      setPhoto((p) => (p.kind === "new" && p.previewUrl === current.previewUrl ? { ...p, storageId } : p));
+      setPhotoStatus({ stage: "uploaded" });
+      return storageId;
+    } catch (error) {
+      let message: string;
+      if (error instanceof UploadError) message = error.message;
+      else {
+        const info = errorInfo(error, "Couldn’t start your photo upload. Check your connection and try again.");
+        if (info.code === "UNKNOWN") console.error(error);
+        message = info.message;
+      }
+      setPhotoStatus({
+        stage: "error",
+        message: `${message} Everything else you typed is still here.`,
+        canRetry: true,
+      });
+      return null;
+    } finally {
+      setUploading(false);
+    }
   };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (pending) return;
     const found = validate(values);
     setErrors(found);
     if (found.name) return nameRef.current?.focus();
-    if (found.category) return document.getElementById(`category-${CATEGORIES[0].value}`)?.focus();
-    if (found.condition) return document.getElementById("tool-condition")?.focus();
+    if (found.category) return document.getElementById(categoryRadioId(CATEGORIES[0].value))?.focus();
+    if (found.condition) return document.getElementById(conditionRadioId(CONDITIONS[0].value))?.focus();
+    setServerError(null);
+
+    // undefined keeps the current photo, null removes it.
+    let photoStorageId: Id<"_storage"> | null | undefined;
+    if (photo.kind === "new") {
+      const uploaded = await uploadNewPhoto(photo);
+      if (!uploaded) return;
+      photoStorageId = uploaded;
+    } else if (photo.kind === "none" && initialPhoto.kind === "existing") {
+      photoStorageId = null;
+    }
+
     const payload = {
       name: values.name.trim(),
       category: values.category!,
@@ -169,7 +296,7 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
     };
     if (mode === "create") {
       const first = mine.status === "success" && mine.data.length === 0;
-      const id = await create.run(payload);
+      const id = await create.run(photoStorageId ? { ...payload, photoStorageId } : payload);
       if (id) {
         saved.current = true;
         if (first) {
@@ -186,7 +313,11 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
     const changes = Object.fromEntries(
       Object.entries(payload).filter(([key, value]) => value !== initial[key as keyof Values]),
     );
-    const result = await update.run({ toolId: tool.id, ...changes });
+    const result = await update.run({
+      toolId: tool.id,
+      ...changes,
+      ...(photoStorageId === undefined ? {} : { photoStorageId }),
+    });
     if (result !== undefined) {
       saved.current = true;
       router.push(`/tools/${tool.id}`);
@@ -198,139 +329,97 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
     else router.back();
   };
 
-  const title = mode === "create" ? "List a Tool" : `Edit ${initial.name}`;
-  const preview = {
-    name: values.name.trim() || "Your tool’s name",
+  const match = matchToolName(values.name);
+  const suggestion: Suggestion = !match
+    ? { kind: "none" }
+    : values.category === match.category
+      ? categorySource === "auto"
+        ? { kind: "applied", category: match.category }
+        : { kind: "none" }
+      : match.category === "other"
+        ? { kind: "none" }
+        : { kind: "offer", category: match.category };
+
+  const stockPhoto = match?.photo ?? (values.category ? CATEGORY_STOCK[values.category] : null);
+  const preview: PreviewData = {
+    name: values.name.trim(),
     category: values.category,
     condition: values.condition,
-    availability: "available" as const,
+    photo:
+      photo.kind === "new"
+        ? { src: photo.previewUrl, source: "yours" }
+        : photo.kind === "existing"
+          ? { src: photo.url, source: "yours" }
+          : { src: stockPhoto, source: stockPhoto ? "stock" : "none" },
     owner: {
       firstName: me ? personName(me, "neighbour", { capitalize: true }) : "You",
       trustedLender: me?.trustedLender ?? false,
     },
-    isMine: false,
   };
+
+  const title = mode === "create" ? "List a Tool" : `Edit ${initial.name}`;
+  const pendingLabel = preparingPhoto
+    ? "Getting your photo ready…"
+    : uploading
+      ? "Uploading photo…"
+      : mode === "create" ? "Listing your tool…" : "Saving…";
 
   return (
     <div className="space-y-8">
       <PageHeader
         title={title}
-        description={mode === "create" ? "Takes about a minute. No address, phone or photos needed." : undefined}
+        description={
+          mode === "create" ? "Takes about a minute. No address or phone number needed." : undefined
+        }
       />
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,42rem)_1fr]">
-        <form noValidate onSubmit={submit} className="space-y-6">
-          <div className="space-y-2">
-            <Label htmlFor="tool-name">Name</Label>
-            <Input
-              ref={nameRef}
-              id="tool-name"
-              name="name"
-              autoComplete="off"
-              maxLength={NAME_MAX}
-              value={values.name}
-              onChange={(e) => set("name", e.target.value)}
-              placeholder="e.g. Bosch cordless drill…"
-              aria-invalid={Boolean(errors.name) || undefined}
-              aria-describedby="tool-name-help"
-              className="h-11 text-base md:text-sm"
-            />
-            <p id="tool-name-help" className={cn("text-sm", errors.name ? "text-destructive" : "text-muted-foreground")}>
-              {errors.name ?? `${NAME_MIN}–${NAME_MAX} characters.`}
-            </p>
-          </div>
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,40rem)_minmax(18rem,1fr)] xl:gap-16">
+        <form ref={formRef} noValidate onSubmit={submit} className="min-w-0 space-y-8">
+          <NameField
+            inputRef={nameRef}
+            value={values.name}
+            error={errors.name}
+            suggestion={suggestion}
+            showQuickPicks={mode === "create" && !values.name.trim()}
+            onChange={setName}
+            onAcceptSuggestion={chooseCategory}
+          />
 
-          <fieldset className="space-y-2" aria-describedby="tool-category-help">
-            <legend className="text-sm font-medium">Category</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {CATEGORIES.map((c) => {
-                const checked = values.category === c.value;
-                return (
-                  <label
-                    key={c.value}
-                    className={cn(
-                      "flex h-14 cursor-pointer items-center gap-2.5 rounded-2xl p-1.5 pr-3 text-sm leading-tight font-medium transition-[background-color,box-shadow,scale] duration-150 active:scale-[0.96] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                      c.value === "other" && "max-sm:col-span-2",
-                      checked ? "bg-primary text-primary-foreground shadow-xs" : "bg-card shadow-xs hover:bg-accent",
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      id={`category-${c.value}`}
-                      name="category"
-                      value={c.value}
-                      checked={checked}
-                      onChange={() => set("category", c.value)}
-                      className="sr-only"
-                    />
-                    <CategoryArt
-                      category={c.value}
-                      size="thumb"
-                      className={cn("size-11 rounded-[10px]", checked && "bg-card dark:bg-card")}
-                    />
-                    {c.label}
-                  </label>
-                );
-              })}
-            </div>
-            {errors.category ? (
-              <p id="tool-category-help" className="text-sm text-destructive">
-                {errors.category}
-              </p>
-            ) : null}
-          </fieldset>
+          <CategoryPicker
+            value={values.category}
+            suggested={suggestion.kind === "offer" ? suggestion.category : null}
+            error={errors.category}
+            onChange={chooseCategory}
+          />
 
-          <div className="space-y-2">
-            <Label htmlFor="tool-condition">Condition</Label>
-            <Select value={values.condition} onValueChange={(value) => set("condition", value as Condition)}>
-              <SelectTrigger
-                id="tool-condition"
-                aria-invalid={Boolean(errors.condition) || undefined}
-                aria-describedby="tool-condition-help"
-                size="lg"
-                className="w-full text-base sm:w-64 md:text-sm"
-              >
-                <SelectValue placeholder="Pick a condition">
-                  {(value: Condition | null) => CONDITIONS.find((c) => c.value === value)?.label ?? "Pick a condition"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {CONDITIONS.map((c) => (
-                  <SelectItem key={c.value} value={c.value}>
-                    {c.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p
-              id="tool-condition-help"
-              className={cn("text-sm", errors.condition ? "text-destructive" : "text-muted-foreground")}
-            >
-              {errors.condition ?? "Be honest. It saves awkward returns."}
-            </p>
-          </div>
+          <ConditionPicker
+            value={values.condition}
+            error={errors.condition}
+            onChange={(condition) => set("condition", condition)}
+          />
 
-          <div className="space-y-2">
-            <Label htmlFor="tool-description">Description (optional)</Label>
-            <Textarea
-              id="tool-description"
-              name="description"
-              autoComplete="off"
-              maxLength={DESCRIPTION_MAX}
-              value={values.description}
-              onChange={(e) => set("description", e.target.value)}
-              placeholder="What’s included, any quirks, pickup notes…"
-              className="min-h-32 text-base md:text-sm"
-            />
-            <p className="text-right text-xs text-muted-foreground tabular-nums">
-              {values.description.length}/{DESCRIPTION_MAX}
-            </p>
-          </div>
+          <PhotoField
+            photo={photo}
+            status={photoStatus}
+            mode={mode}
+            hadPhoto={initialPhoto.kind === "existing"}
+            busy={pending}
+            onPick={(file) => void pickPhoto(file)}
+            onRemove={removePhoto}
+            onRestore={restorePhoto}
+            onRetry={() => formRef.current?.requestSubmit()}
+          />
+
+          <DescriptionField value={values.description} onChange={(description) => set("description", description)} />
 
           {serverError ? (
-            <p role="alert" className="rounded-md bg-status-overdue px-3 py-2 text-sm text-status-overdue-foreground">
+            <p role="alert" className="rounded-2xl bg-status-overdue px-3 py-2.5 text-sm text-status-overdue-foreground">
               {serverError}
             </p>
           ) : null}
+
+          <div className="lg:hidden">
+            <PreviewCollapsible data={preview} showHowItWorks={mode === "create"} />
+          </div>
 
           <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 -mx-4 flex gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
             <ActionButton
@@ -339,7 +428,7 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
               size="lg"
               className="flex-1 md:flex-none"
               pending={pending}
-              pendingLabel={mode === "create" ? "Listing your tool…" : "Saving…"}
+              pendingLabel={pendingLabel}
             >
               {mode === "create" ? "List a Tool" : "Save Changes"}
             </ActionButton>
@@ -349,7 +438,7 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
           </div>
 
           {mode === "edit" && tool ? (
-            <section aria-labelledby="danger-heading" className="space-y-3 rounded-xl bg-card p-5 shadow-sm">
+            <section aria-labelledby="danger-heading" className="space-y-3 rounded-2xl bg-card p-5 shadow-sm">
               <h2 id="danger-heading" className="text-base font-semibold">
                 Danger Zone
               </h2>
@@ -380,10 +469,9 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
           ) : null}
         </form>
 
-        <aside aria-label="Preview" className="hidden lg:block">
-          <div className="sticky top-24 space-y-3">
-            <p className="text-sm font-medium text-muted-foreground">What Neighbours Will See</p>
-            <ToolCardPreview tool={preview} />
+        <aside className="hidden lg:block">
+          <div className="sticky top-24">
+            <PreviewAside data={preview} showHowItWorks={mode === "create"} />
           </div>
         </aside>
       </div>
@@ -412,15 +500,23 @@ export function ToolFormSkeleton() {
   return (
     <div className="space-y-8" aria-busy="true" aria-label="Loading form">
       <Skeleton className="h-9 w-48" />
-      <div className="max-w-2xl space-y-6">
-        <Skeleton className="h-11 w-full" />
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {Array.from({ length: 7 }, (_, i) => (
-            <Skeleton key={i} className={cn("h-14 rounded-2xl", i === 6 && "max-sm:col-span-2")} />
-          ))}
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,40rem)_minmax(18rem,1fr)] xl:gap-16">
+        <div className="space-y-8">
+          <Skeleton className="h-11 w-full rounded-[14px]" />
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {Array.from({ length: 7 }, (_, i) => (
+              <Skeleton key={i} className={cn("h-[7.5rem] rounded-2xl sm:h-[8.5rem]", i === 6 && "max-sm:col-span-2")} />
+            ))}
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-[4.75rem] rounded-2xl" />
+            ))}
+          </div>
+          <Skeleton className="h-44 w-full rounded-2xl" />
+          <Skeleton className="h-32 w-full rounded-[14px]" />
         </div>
-        <Skeleton className="h-11 w-64" />
-        <Skeleton className="h-32 w-full" />
+        <Skeleton className="hidden h-96 rounded-[28px] lg:block" />
       </div>
     </div>
   );

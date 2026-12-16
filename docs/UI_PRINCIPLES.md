@@ -1,6 +1,6 @@
 # UI principles and the decisions behind them
 
-LendLoop's first version was tested hands-on by its founder in December 2026. Every note from that session is below, with what we learned and what we changed. The learnings became standing rules: any new screen or component in this repo has to follow them.
+I built LendLoop as a take-home project for Fluence International. Once the first version was working, I tested it hands-on, playing each role (lender, borrower and admin), and wrote down every moment where the interface left me confused or stuck. Each note is below, with what I learned and what changed. The learnings became standing rules: any new screen or component in this repo has to follow them.
 
 ## The rules
 
