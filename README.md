@@ -7,7 +7,7 @@
 <h1 align="center">LendLoop</h1>
 
 <p align="center"><b>A take-home submission for Fluence International's Full-Stack Developer role</b><br>
-by Siddharth Nikhil</p>
+by Siddharth Nikhil · built in about 2 days (106 commits, 15 to 17 December 2026)</p>
 
 <p align="center"><i>Borrow what you need. Lend what you don't.</i><br>
 A neighbourhood lending app for tools, appliances and party gear, with n8n handling notifications and reminders.</p>
