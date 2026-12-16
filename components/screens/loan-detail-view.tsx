@@ -1,5 +1,6 @@
 "use client";
 
+import { AlarmClock, ArrowRightLeft, CalendarCheck, CircleX, Clock, Inbox, type LucideIcon, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ApproveButton, CancelBookingButton, CancelRequestButton, DeclineButton, MarkReturnedButton } from "@/components/app/loan-actions";
@@ -9,12 +10,14 @@ import { LoanJourney } from "@/components/app/loan-journey";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { StickyActionBar } from "@/components/app/sticky-action-bar";
 import { RelativeTime } from "@/components/app/relative-time";
+import { RequestSentNotice } from "@/components/app/request-sent-notice";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { TrustedBadge } from "@/components/app/trusted-badge";
 import { InlineSvg } from "@/components/brand/inline-svg";
 import { stateIcons } from "@/components/brand/svg-assets";
 import { CategoryArt } from "@/components/brand/category-art";
+import { journeyHints, loanStatusCopy, type StatusTone } from "@/components/screens/mine/loan-copy";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, type ActivityItem, type Id, type LoanDetail } from "@/lib/convex-api";
@@ -119,7 +122,11 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
         </div>
       </header>
 
-      {status !== "declined" && status !== "cancelled" ? <LoanJourney loan={loan} size="full" /> : null}
+      <StatusPanel loan={loan} status={status} />
+
+      {status !== "declined" && status !== "cancelled" ? (
+        <LoanJourney loan={loan} size="full" hints={journeyHints(loan.myRole, loan.counterpart)} />
+      ) : null}
 
       <DueCard loan={loan} status={status} />
 
@@ -147,6 +154,51 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
         <Timeline loan={loan} />
       </Retryable>
     </div>
+  );
+}
+
+const TONE: Record<Exclude<StatusTone, "success">, { panel: string; chip: string }> = {
+  requested: {
+    panel: "bg-status-requested text-status-requested-foreground",
+    chip: "bg-status-requested-foreground text-status-requested",
+  },
+  returned: {
+    panel: "bg-status-available text-status-available-foreground",
+    chip: "bg-status-available-foreground text-status-available",
+  },
+  ended: { panel: "bg-muted text-foreground", chip: "bg-status-declined-foreground text-status-declined" },
+};
+
+function StatusChip({ Icon, className }: { Icon: LucideIcon; className: string }) {
+  return (
+    <span aria-hidden="true" className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", className)}>
+      <Icon className="size-5" strokeWidth={2.25} />
+    </span>
+  );
+}
+
+function StatusPanel({ loan, status }: { loan: LoanDetail; status: Status }) {
+  const copy = loanStatusCopy(loan, status, loan.myRole);
+  if (!copy) return null;
+  if (copy.tone === "success") return <RequestSentNotice counterpart={loan.counterpart} />;
+  const Icon = copy.tone === "returned" ? Undo2 : copy.tone === "ended" ? CircleX : loan.myRole === "owner" ? Inbox : Clock;
+  const tone = TONE[copy.tone];
+  return (
+    <section aria-label="Status" className={cn("flex items-start gap-3 rounded-2xl p-4 shadow-xs sm:p-5", tone.panel)}>
+      <StatusChip Icon={Icon} className={tone.chip} />
+      <div className="min-w-0 space-y-0.5 pt-0.5">
+        <p className="text-base leading-6 font-semibold text-balance">{copy.title}</p>
+        <p className="text-sm text-pretty">{copy.body}</p>
+        {status === "declined" && loan.myRole === "borrower" && !loan.tool.removed ? (
+          <Link
+            href={`/tools?category=${loan.tool.category}`}
+            className="-my-1 inline-flex py-1 text-sm font-medium underline underline-offset-4"
+          >
+            Browse similar tools
+          </Link>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
@@ -190,7 +242,17 @@ function DueCard({ loan, status }: { loan: LoanDetail; status: Status }) {
         status === "overdue" ? "bg-status-overdue text-status-overdue-foreground" : "bg-card",
       )}
     >
-      <p className="text-lg font-semibold tabular-nums">{headline}</p>
+      <div className="flex items-center gap-3">
+        <StatusChip
+          Icon={status === "approved" ? CalendarCheck : status === "overdue" ? AlarmClock : ArrowRightLeft}
+          className={
+            status === "overdue"
+              ? "bg-status-overdue-foreground text-status-overdue"
+              : "bg-status-on-loan text-status-on-loan-foreground"
+          }
+        />
+        <p className="text-lg font-semibold tabular-nums">{headline}</p>
+      </div>
       {status !== "approved" ? (
         <div className="space-y-1.5">
           <Progress value={(day / total) * 100} aria-label={`Day ${day} of ${total}`} />

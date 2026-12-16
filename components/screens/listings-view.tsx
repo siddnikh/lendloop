@@ -9,6 +9,7 @@ import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { AvailabilityBadge } from "@/components/app/tool-card";
 import { CategoryArt } from "@/components/brand/category-art";
+import { EmptyGuide } from "@/components/screens/mine/empty-guide";
 import { listingStats } from "@/components/screens/mine/loan-copy";
 import { ROW_CARD, RowLink } from "@/components/screens/mine/row-bits";
 import { Button } from "@/components/ui/button";
@@ -166,12 +167,20 @@ function ListingsContent() {
     <>
       <PageHeader title="My Listings" description={tools.length > 0 ? <StatStickers tools={tools} /> : undefined} />
       {tools.length === 0 ? (
-        <EmptyState
-          illustration="empty-listings"
-          title="You haven’t listed anything yet"
-          body="Most loops start with a drill, a ladder or a tent."
-          action={<LinkButton href="/tools/new">List a Tool</LinkButton>}
-        />
+        <>
+          <EmptyState
+            illustration="empty-listings"
+            title="You haven’t listed anything yet"
+            body="Most loops start with a drill, a ladder or a tent. Listing takes about a minute."
+            action={<LinkButton href="/tools/new">List a Tool</LinkButton>}
+            secondaryAction={
+              <LinkButton href="/tools" variant="outline">
+                Browse Tools
+              </LinkButton>
+            }
+          />
+          <EmptyGuide kind="great-listing" />
+        </>
       ) : (
         <ul className={LIST_GRID}>
           {tools.map((tool) => (

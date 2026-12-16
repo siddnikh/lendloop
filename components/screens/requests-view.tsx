@@ -1,17 +1,20 @@
 "use client";
 
+import { CircleCheck } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { CancelRequestButton } from "@/components/app/loan-actions";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { UrlTabs, useUrlTab } from "@/components/app/url-tabs";
 import { LoanRow } from "@/components/screens/loan-row";
-import { borrowerNextStep, lentOutOrder } from "@/components/screens/mine/loan-copy";
+import { EmptyGuide } from "@/components/screens/mine/empty-guide";
+import { borrowerNextStep, isFreshRequest, lentOutOrder } from "@/components/screens/mine/loan-copy";
 import { LoanListSkeleton, RowLastActivity } from "@/components/screens/mine/row-bits";
 import { EXITING_ROW_CLASS, useExitingRows } from "@/components/screens/mine/use-exiting-rows";
 import { api, type LoanView } from "@/lib/convex-api";
 import { useAppQuery } from "@/lib/convex-hooks";
 import { isActiveLoan, loanDisplayStatus } from "@/lib/labels";
+import { personName } from "@/lib/people";
 
 const TABS = ["active", "past"] as const;
 type Tab = (typeof TABS)[number];
@@ -31,7 +34,15 @@ export function RequestsSkeleton() {
 
 function RequestRow({ loan, exiting }: { loan: LoanView; exiting?: boolean }) {
   const display = loanDisplayStatus(loan);
-  const next = borrowerNextStep(loan, display);
+  const justSent = display === "requested" && isFreshRequest(loan.requestedAt);
+  const next = justSent ? (
+    <span className="inline-flex items-center gap-1.5 font-medium text-success">
+      <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
+      Request sent to {personName(loan.counterpart, "lender")} · they’ll get a ping
+    </span>
+  ) : (
+    borrowerNextStep(loan, display)
+  );
   const cancellable = display === "requested" || display === "approved";
 
   const actions =
@@ -110,9 +121,10 @@ function RequestsContent() {
         <EmptyState
           illustration="empty-requests"
           title="No requests yet"
-          body="When you ask to borrow something, you’ll track it here."
+          body="Find something a neighbour has listed and ask to borrow it. You’ll track every request here."
           action={<LinkButton href="/tools">Browse Tools</LinkButton>}
         />
+        <EmptyGuide kind="how-borrowing-works" />
       </>
     );
   }
@@ -131,13 +143,16 @@ function RequestsContent() {
       />
       {rows.length === 0 ? (
         tab === "active" ? (
-          <EmptyState
-            size="compact"
-            illustration="empty-requests"
-            title="Nothing on the go"
-            body="Find something to borrow. Requests you send show up here until the tool is back home."
-            action={<LinkButton href="/tools">Browse Tools</LinkButton>}
-          />
+          <>
+            <EmptyState
+              size="compact"
+              illustration="empty-requests"
+              title="Nothing on the go"
+              body="Find something to borrow. Requests you send show up here until the tool is back home."
+              action={<LinkButton href="/tools">Browse Tools</LinkButton>}
+            />
+            <EmptyGuide kind="how-borrowing-works" />
+          </>
         ) : (
           <EmptyState
             size="compact"
