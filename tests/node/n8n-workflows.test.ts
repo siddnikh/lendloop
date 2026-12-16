@@ -73,11 +73,38 @@ describe("request notification workflow", () => {
     expect(out.json.canonical).toBe(`v1.${out.json.ts}.POST./n8n/notification-check.${out.json.bodyString}`);
   });
 
-  test("the channel message carries a first name and a link only", () => {
-    const value = JSON.stringify(node(notification, "Compose message").parameters);
-    expect(value).not.toMatch(/tool\.name|dates\.|start|end\b/);
-    expect(value).toContain("recipient.firstName");
-    expect(value).toContain("e.link");
+  const composeFor = (type: string) => {
+    const event = {
+      type,
+      recipient: { role: "owner", firstName: "Zoë" },
+      tool: { name: "Hedge trimmer" },
+      dates: { start: "2026-12-16", end: "2026-12-17" },
+      link: "https://lendloop.test/x",
+    };
+    const $ = (name: string) =>
+      name === "Verify" ? { first: () => ({ json: { event } }) } : undefined;
+    const [content] = assignments(node(notification, "Compose message"));
+    return String(evalExpression(content.value, { $ }));
+  };
+
+  test.each(["loan.requested", "loan.approved", "loan.declined", "loan.cancelled", "loan.returned"])(
+    "a %s message carries a first name and a link only",
+    (type) => {
+      const message = composeFor(type);
+      expect(message).toContain("Zoë");
+      expect(message).toContain("https://lendloop.test/x");
+      expect(message).not.toMatch(/Hedge trimmer|2026-12-1[67]/);
+    },
+  );
+
+  test("a tool.available message names the tool but no dates", () => {
+    expect(composeFor("tool.available")).toBe(
+      "Good news, Zoë: the Hedge trimmer is free again. Pick your dates on LendLoop: https://lendloop.test/x",
+    );
+  });
+
+  test("Verify accepts a tool.available event", () => {
+    expect(String(node(notification, "Verify").parameters.jsCode)).toContain("'tool.available'");
   });
 });
 
@@ -183,6 +210,19 @@ describe("signature canonicalisation matches Convex byte for byte", () => {
     const out = await n8nVerifies(JSON.stringify(payload), (b) => b.toString("utf8"));
     expect(out.valid).toBe(true);
     expect(out.event.tool.name).toBe(payload.tool.name);
+  });
+
+  test("a tool.available payload signed by Convex verifies in n8n", async () => {
+    const available = {
+      ...payload,
+      type: "tool.available",
+      recipient: { role: "watcher", firstName: "Zoë" },
+      dates: { start: "2026-12-15", end: "2026-12-15" },
+      link: "https://lendloop.test/tools/tool1",
+    };
+    const out = await n8nVerifies(JSON.stringify(available), (b) => b.toString("utf8"));
+    expect(out.valid).toBe(true);
+    expect(out.event.type).toBe("tool.available");
   });
 
   test("decoding the body any other way would fail the check", async () => {

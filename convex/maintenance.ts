@@ -121,11 +121,17 @@ export const retention = internalMutation({
       await ctx.db.delete(row._id);
       events++;
     }
+    // Grants only matter for the hourly upload cap.
+    const grants = await ctx.db
+      .query("photoUploadGrants")
+      .withIndex("by_createdAt", (q) => q.lt("createdAt", now - DAY_MS))
+      .take(RETENTION_BATCH);
+    for (const g of grants) await ctx.db.delete(g._id);
     // Continue only after deleting a full batch: rescheduling on a full read would loop
     // forever once a batch holds rows that are fetched but too recent to delete.
-    if ([delivered, dead, events].some((n) => n === RETENTION_BATCH)) {
+    if ([delivered, dead, events, grants.length].some((n) => n === RETENTION_BATCH)) {
       await ctx.scheduler.runAfter(0, internal.maintenance.retention, {});
     }
-    return { deleted: delivered + dead + events };
+    return { deleted: delivered + dead + events + grants.length };
   },
 });

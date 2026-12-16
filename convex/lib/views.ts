@@ -5,14 +5,32 @@ import type {
   categoryValidator,
   conditionValidator,
   loanStatusValidator,
+  notificationKindValidator,
 } from "../schema";
-import { blocksApproval, heldRange, todayUtc } from "./dates";
+import { addDays, blocksApproval, heldRange, isExpiredRequest, todayUtc } from "./dates";
 
 export type Category = Infer<typeof categoryValidator>;
 export type Condition = Infer<typeof conditionValidator>;
 export type LoanStatus = Infer<typeof loanStatusValidator>;
 export type Role = "admin" | "user";
 export type Availability = "available" | "on_loan" | "booked";
+export type AvailabilityStatus = "available" | "on_loan" | "booked_soon";
+export type NotificationKind = Infer<typeof notificationKindValidator>;
+
+// `backOn` is the first free day after the current loan and any loans booked back to back
+// with it; it is left out while the tool is overdue, because nobody knows when it returns.
+// `bookedFrom` is the start of the next approved booking when the tool is free today.
+export type AvailabilityDetail = {
+  status: AvailabilityStatus;
+  backOn?: string;
+  bookedFrom?: string;
+};
+
+export type BlockedRange = {
+  start: string;
+  end: string;
+  reason: "booked" | "overdue" | "your_request";
+};
 
 export type Me = {
   id: Id<"users">;
@@ -32,8 +50,11 @@ export type ToolCard = {
   condition: Condition;
   description: string;
   availability: Availability;
+  availabilityDetail: AvailabilityDetail;
+  photoUrl: string | null;
   owner: PublicPerson;
   isMine: boolean;
+  watching: boolean;
 };
 
 export type MyToolCard = ToolCard & { pendingRequestCount: number };
@@ -52,7 +73,13 @@ export type LoanView = {
   endDate: string;
   isOverdue: boolean;
   myRole: "owner" | "borrower" | "admin";
-  tool: { id: Id<"tools">; name: string; category: Category; removed: boolean };
+  tool: {
+    id: Id<"tools">;
+    name: string;
+    category: Category;
+    removed: boolean;
+    photoUrl: string | null;
+  };
   counterpart: PublicPerson;
   requestedAt: number;
   decidedAt?: number;
@@ -70,7 +97,19 @@ export type AdminLoanView = LoanView & { owner: PublicPerson; borrower: PublicPe
 export type ToolDetail = ToolCard & {
   removed: boolean;
   bookedRanges: DateRange[];
+  blockedRanges: BlockedRange[];
   myOpenRequest: LoanView | null;
+};
+
+export type NotificationView = {
+  id: Id<"notifications">;
+  kind: NotificationKind;
+  toolId: Id<"tools">;
+  title: string;
+  body: string;
+  link: string;
+  createdAt: number;
+  readAt: number | null;
 };
 
 export const PUBLIC_ACTIVITY_KINDS = new Set<ActivityItem["kind"]>([
@@ -109,20 +148,88 @@ export function isLoanOverdue(loan: Doc<"loans">, today: string): boolean {
   return loan.status === "approved" && loan.endDate < today;
 }
 
-export async function upcomingApprovedRanges(
-  ctx: QueryCtx,
-  toolId: Id<"tools">,
-  today: string,
-): Promise<DateRange[]> {
-  const approved = await ctx.db
+export async function approvedLoans(ctx: QueryCtx, toolId: Id<"tools">) {
+  return ctx.db
     .query("loans")
     .withIndex("by_tool", (q) => q.eq("toolId", toolId).eq("status", "approved"))
     .collect();
+}
+
+function heldRanges(approved: Doc<"loans">[], today: string): DateRange[] {
   // Every approved loan matters: future ones block dates, past-due ones keep the tool out
   // through today.
   return approved
     .map((l) => heldRange(l, today))
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
+}
+
+export async function upcomingApprovedRanges(
+  ctx: QueryCtx,
+  toolId: Id<"tools">,
+  today: string,
+): Promise<DateRange[]> {
+  return heldRanges(await approvedLoans(ctx, toolId), today);
+}
+
+export function availabilityDetailFrom(
+  approved: Doc<"loans">[],
+  today: string,
+): AvailabilityDetail {
+  const ranges = heldRanges(approved, today);
+  if (ranges.some((r) => r.startDate <= today)) {
+    if (approved.some((l) => l.endDate < today)) return { status: "on_loan" };
+    let free = today;
+    for (const r of ranges) {
+      if (r.startDate <= free && r.endDate >= free) free = addDays(r.endDate, 1);
+    }
+    return { status: "on_loan", backOn: free };
+  }
+  const next = ranges.find((r) => r.startDate > today);
+  return next ? { status: "booked_soon", bookedFrom: next.startDate } : { status: "available" };
+}
+
+// Matches what loans.request refuses: approved loans block their dates, an overdue one blocks
+// only through today (requests from tomorrow on are accepted), and the viewer's own open
+// request is shown so they can see why the same tool can't be requested twice.
+export function blockedRangesFrom(
+  approved: Doc<"loans">[],
+  myLoans: Doc<"loans">[],
+  today: string,
+): BlockedRange[] {
+  const out: BlockedRange[] = [];
+  for (const loan of approved) {
+    const held = heldRange(loan, today);
+    if (held.endDate < today) continue;
+    out.push({
+      start: held.startDate < today ? today : held.startDate,
+      end: held.endDate,
+      reason: loan.endDate < today ? "overdue" : "booked",
+    });
+  }
+  for (const loan of myLoans) {
+    if (loan.status !== "requested" || isExpiredRequest(loan, today)) continue;
+    out.push({ start: loan.startDate, end: loan.endDate, reason: "your_request" });
+  }
+  return out.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
+}
+
+export async function toolPhotoUrl(
+  ctx: QueryCtx,
+  tool: Doc<"tools"> | null,
+): Promise<string | null> {
+  return tool?.photoStorageId ? await ctx.storage.getUrl(tool.photoStorageId) : null;
+}
+
+export async function isWatching(
+  ctx: QueryCtx,
+  toolId: Id<"tools">,
+  viewerId: Id<"users">,
+): Promise<boolean> {
+  const watch = await ctx.db
+    .query("toolWatches")
+    .withIndex("by_user_tool", (q) => q.eq("userId", viewerId).eq("toolId", toolId))
+    .unique();
+  return !!watch && watch.notifiedAt === undefined;
 }
 
 export function availabilityFrom(ranges: DateRange[], today: string): Availability {
@@ -139,16 +246,20 @@ export async function toToolCard(
   today: string,
 ): Promise<ToolCard> {
   const owner = await ctx.db.get(tool.ownerId);
-  const ranges = await upcomingApprovedRanges(ctx, tool._id, today);
+  const approved = await approvedLoans(ctx, tool._id);
+  const isMine = tool.ownerId === viewerId;
   return {
     id: tool._id,
     name: tool.name,
     category: tool.category,
     condition: tool.condition,
     description: tool.description,
-    availability: availabilityFrom(ranges, today),
+    availability: availabilityFrom(heldRanges(approved, today), today),
+    availabilityDetail: availabilityDetailFrom(approved, today),
+    photoUrl: await toolPhotoUrl(ctx, tool),
     owner: toPublicPerson(owner),
-    isMine: tool.ownerId === viewerId,
+    isMine,
+    watching: isMine ? false : await isWatching(ctx, tool._id, viewerId),
   };
 }
 
@@ -209,6 +320,7 @@ export async function toLoanView(
       name: tool?.name ?? "Removed tool",
       category: tool?.category ?? "other",
       removed: !tool || tool.listingStatus === "removed",
+      photoUrl: await toolPhotoUrl(ctx, tool),
     },
     counterpart: toPublicPerson(counterpart),
     requestedAt: loan.requestedAt,

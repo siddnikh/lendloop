@@ -20,14 +20,17 @@ import type * as lib_dates from "../lib/dates.js";
 import type * as lib_errors from "../lib/errors.js";
 import type * as lib_functions from "../lib/functions.js";
 import type * as lib_hmac from "../lib/hmac.js";
+import type * as lib_photos from "../lib/photos.js";
 import type * as lib_sanitize from "../lib/sanitize.js";
 import type * as lib_views from "../lib/views.js";
 import type * as loans from "../loans.js";
 import type * as maintenance from "../maintenance.js";
 import type * as n8nEndpoints from "../n8nEndpoints.js";
+import type * as notifications from "../notifications.js";
 import type * as outbox from "../outbox.js";
 import type * as tools from "../tools.js";
 import type * as users from "../users.js";
+import type * as watches from "../watches.js";
 
 import type {
   ApiFromModules,
@@ -48,14 +51,17 @@ declare const fullApi: ApiFromModules<{
   "lib/errors": typeof lib_errors;
   "lib/functions": typeof lib_functions;
   "lib/hmac": typeof lib_hmac;
+  "lib/photos": typeof lib_photos;
   "lib/sanitize": typeof lib_sanitize;
   "lib/views": typeof lib_views;
   loans: typeof loans;
   maintenance: typeof maintenance;
   n8nEndpoints: typeof n8nEndpoints;
+  notifications: typeof notifications;
   outbox: typeof outbox;
   tools: typeof tools;
   users: typeof users;
+  watches: typeof watches;
 }>;
 
 /**
