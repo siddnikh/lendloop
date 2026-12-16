@@ -61,7 +61,7 @@ export function HealthSection({
     <section aria-labelledby="health-heading" className="space-y-4">
       <AdminSectionHeader
         id="health-heading"
-        title="Health at a Glance"
+        title="Health at a glance"
         purpose="How LendLoop is running right now. Nothing to do here unless a tile turns orange."
       />
       <dl className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">

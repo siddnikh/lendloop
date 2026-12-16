@@ -21,7 +21,7 @@ export const removeTool = adminMutation({
   args: { toolId: v.id("tools"), note: v.optional(v.string()) },
   handler: async (ctx, { toolId, note }): Promise<null> => {
     const tool = await ctx.db.get(toolId);
-    if (!tool) throw appError("NOT_FOUND", "That listing doesn't exist.");
+    if (!tool) throw appError("NOT_FOUND", "That listing doesn’t exist.");
     if (tool.listingStatus === "removed") return null;
     const removalNote =
       note === undefined ? undefined : requireLength(cleanSingleLine(note), "Note", 0, 200);
@@ -107,7 +107,7 @@ export const setTrustedLender = adminMutation({
   args: { userId: v.id("users"), trusted: v.boolean() },
   handler: async (ctx, { userId, trusted }): Promise<null> => {
     const user = await ctx.db.get(userId);
-    if (!user) throw appError("NOT_FOUND", "That user doesn't exist.");
+    if (!user) throw appError("NOT_FOUND", "That user doesn’t exist.");
     await ctx.db.patch(userId, {
       trustedLender: trusted,
       trustedLenderSetBy: ctx.user._id,
@@ -241,10 +241,10 @@ export const retryOutbox = adminMutation({
   args: { outboxId: v.id("webhookOutbox") },
   handler: async (ctx, { outboxId }): Promise<null> => {
     const row = await ctx.db.get(outboxId);
-    if (!row) throw appError("NOT_FOUND", "That delivery doesn't exist.");
+    if (!row) throw appError("NOT_FOUND", "That delivery doesn’t exist.");
     if (row.status === "delivered") {
       const flag = await unconfirmedEvent(ctx, row.eventId);
-      if (!flag) throw appError("CONFLICT", "That notification was delivered and can't be resent.");
+      if (!flag) throw appError("CONFLICT", "That notification was delivered and can’t be resent.");
       await ctx.db.delete(flag._id);
     } else if (row.status !== "dead") {
       throw appError("CONFLICT", "Only failed deliveries can be retried.");

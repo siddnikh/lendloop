@@ -13,7 +13,7 @@ export function availabilitySentence(detail: Detail): string {
   if (detail.status === "on_loan") {
     return detail.backOn
       ? `Out with a neighbour until ${formatDay(addDaysIso(detail.backOn, -1))}. You can ask for dates from ${formatDay(detail.backOn)}.`
-      : "Out with a neighbour and the return date isn’t set yet. Turn on an alert and we’ll tell you when it’s back.";
+      : "Out with a neighbour right now. Tap Notify me and we’ll tell you when it’s back.";
   }
   if (detail.status === "booked_soon" && detail.bookedFrom) {
     return `Free now. Booked from ${formatDay(detail.bookedFrom)}, so pick dates before then or after that booking.`;

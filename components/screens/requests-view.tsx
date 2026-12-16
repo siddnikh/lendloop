@@ -26,7 +26,7 @@ function ListSkeleton() {
 export function RequestsSkeleton() {
   return (
     <div className="space-y-6">
-      <PageHeader title="My Requests" />
+      <PageHeader title="Borrowing" />
       <ListSkeleton />
     </div>
   );
@@ -51,7 +51,7 @@ function RequestRow({ loan, exiting }: { loan: LoanView; exiting?: boolean }) {
         {cancellable ? <CancelRequestButton loan={loan} variant="outline" className="w-full sm:w-auto" /> : null}
         {display === "declined" && !loan.tool.removed ? (
           <LinkButton href={`/tools?category=${loan.tool.category}`} variant="outline" className="w-full sm:w-auto">
-            Browse Similar
+            Browse similar
           </LinkButton>
         ) : null}
       </>
@@ -100,7 +100,7 @@ function RequestsContent() {
   if (result.status === "pending") {
     return (
       <>
-        <PageHeader title="My Requests" />
+        <PageHeader title="Borrowing" />
         <ListSkeleton />
       </>
     );
@@ -108,7 +108,7 @@ function RequestsContent() {
   if (result.status === "error") {
     return (
       <>
-        <PageHeader title="My Requests" />
+        <PageHeader title="Borrowing" />
         <ErrorState title="Couldn’t load your requests" />
       </>
     );
@@ -117,12 +117,12 @@ function RequestsContent() {
   if (result.data.length === 0) {
     return (
       <>
-        <PageHeader title="My Requests" />
+        <PageHeader title="Borrowing" />
         <EmptyState
           illustration="empty-requests"
-          title="No requests yet"
-          body="Find something a neighbour has listed and ask to borrow it. You’ll track every request here."
-          action={<LinkButton href="/tools">Browse Tools</LinkButton>}
+          title="Nothing borrowed yet"
+          body="Find something a neighbour has listed and ask to borrow it. Your requests and loans show up here."
+          action={<LinkButton href="/tools">Browse tools</LinkButton>}
         />
         <EmptyGuide kind="how-borrowing-works" />
       </>
@@ -131,7 +131,7 @@ function RequestsContent() {
 
   return (
     <>
-      <PageHeader title="My Requests" />
+      <PageHeader title="Borrowing" />
       <UrlTabs
         label="Request status"
         value={tab}
@@ -149,7 +149,7 @@ function RequestsContent() {
               illustration="empty-requests"
               title="Nothing on the go"
               body="Find something to borrow. Requests you send show up here until the tool is back home."
-              action={<LinkButton href="/tools">Browse Tools</LinkButton>}
+              action={<LinkButton href="/tools">Browse tools</LinkButton>}
             />
             <EmptyGuide kind="how-borrowing-works" />
           </>
@@ -161,7 +161,7 @@ function RequestsContent() {
             body="Finished, declined and cancelled requests end up here."
             action={
               <LinkButton href="/requests" variant="outline">
-                View Active Requests
+                View active
               </LinkButton>
             }
           />

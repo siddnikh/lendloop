@@ -31,9 +31,9 @@ type NavKey = "browse" | "listings" | "requests" | "incoming" | "admin" | "new";
 
 const DESKTOP_NAV: { key: NavKey; href: string; label: string }[] = [
   { key: "browse", href: "/tools", label: "Browse" },
-  { key: "listings", href: "/listings", label: "My Listings" },
-  { key: "requests", href: "/requests", label: "My Requests" },
-  { key: "incoming", href: "/incoming", label: "Incoming Requests" },
+  { key: "listings", href: "/listings", label: "My tools" },
+  { key: "requests", href: "/requests", label: "Borrowing" },
+  { key: "incoming", href: "/incoming", label: "Lending" },
 ];
 
 function activeKey(pathname: string | null): NavKey | null {
@@ -163,7 +163,7 @@ function ListToolButton({ current }: { current: boolean }) {
         )}
       >
         <Plus aria-hidden="true" />
-        List a Tool
+        List a tool
       </Link>
     </span>
   );
@@ -230,10 +230,10 @@ function ActiveMobileTabBar({ live }: { live: boolean }) {
 
 const TABS: { key: NavKey; href: string; label: string; Icon: typeof LayoutGrid }[] = [
   { key: "browse", href: "/tools", label: "Browse", Icon: LayoutGrid },
-  { key: "requests", href: "/requests", label: "Requests", Icon: ArrowLeftRight },
+  { key: "requests", href: "/requests", label: "Borrowing", Icon: ArrowLeftRight },
   { key: "new", href: "/tools/new", label: "List", Icon: Plus },
-  { key: "incoming", href: "/incoming", label: "Incoming", Icon: Inbox },
-  { key: "listings", href: "/listings", label: "Listings", Icon: Package },
+  { key: "incoming", href: "/incoming", label: "Lending", Icon: Inbox },
+  { key: "listings", href: "/listings", label: "My tools", Icon: Package },
 ];
 
 function MobileTabBar({ pathname, live }: { pathname: string | null; live: boolean }) {
@@ -324,7 +324,7 @@ function AccountMenu() {
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={() => clerk.openUserProfile()}>
             <UserRoundCog aria-hidden="true" />
-            Manage Account
+            Manage account
           </DropdownMenuItem>
           {me?.role === "admin" ? (
             <DropdownMenuItem render={<Link href="/admin" />}>
@@ -348,7 +348,7 @@ function AccountMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={signOut}>
           <LogOut aria-hidden="true" />
-          Sign Out
+          Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

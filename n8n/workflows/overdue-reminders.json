@@ -218,7 +218,7 @@
       "parameters": {
         "authentication": "webhook",
         "operation": "sendLegacy",
-        "content": "=Hi {{ $json.borrowerFirstName }}, one of your LendLoop loans needs your attention. Sign in to see it: {{ $json.link }}",
+        "content": "=Hi {{ $json.borrowerFirstName }}, there’s news on one of your LendLoop loans. Have a look: {{ $json.link }}",
         "options": {
           "flags": [
             "SUPPRESS_EMBEDS"

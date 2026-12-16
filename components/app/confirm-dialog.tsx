@@ -23,7 +23,7 @@ export function ConfirmDialog({
   pending,
   destructive = false,
   confirmDisabled = false,
-  cancelLabel = "Keep It",
+  cancelLabel = "Keep it",
   onConfirm,
 }: {
   open: boolean;

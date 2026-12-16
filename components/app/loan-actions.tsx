@@ -8,16 +8,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, type LoanView } from "@/lib/convex-api";
 import { celebrate } from "@/lib/celebrate";
 import { useAppMutation } from "@/lib/convex-hooks";
+import { personName } from "@/lib/people";
 
-type LoanRef = Pick<LoanView, "id" | "counterpart" | "tool">;
+type LoanRef = Pick<LoanView, "id" | "counterpart" | "tool" | "status">;
 type ButtonProps = Omit<ActionButtonProps, "onClick" | "children" | "pending">;
 
 const DECLINE_REASON_MAX = 200;
 
 export function ApproveButton({ loan, ...props }: { loan: LoanRef & Pick<LoanView, "conflict"> } & ButtonProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const name = personName(loan.counterpart, "borrower");
   const { run, pending } = useAppMutation(api.loans.approve, {
-    success: `Approved. ${loan.counterpart.firstName} has been notified.`,
+    success: `Approved. We’ve let ${name} know.`,
     failure: "Couldn’t approve the request.",
   });
   return (
@@ -44,11 +46,11 @@ export function ApproveButton({ loan, ...props }: { loan: LoanRef & Pick<LoanVie
 export function DeclineButton({ loan, ...props }: { loan: LoanRef } & ButtonProps) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const name = personName(loan.counterpart, "borrower");
   const { run, pending } = useAppMutation(api.loans.decline, {
-    success: `Declined. ${loan.counterpart.firstName} has been notified.`,
+    success: `Declined. We’ve let ${name} know.`,
     failure: "Couldn’t decline the request.",
   });
-  const name = loan.counterpart.firstName;
   return (
     <>
       <ActionButton variant="outline" {...props} onClick={() => setOpen(true)}>
@@ -58,10 +60,10 @@ export function DeclineButton({ loan, ...props }: { loan: LoanRef } & ButtonProp
         open={open}
         onOpenChange={setOpen}
         title={`Decline ${name}’s request?`}
-        description={`${name} asked to borrow ${loan.tool.name}. They’ll be notified that you can’t lend it this time.`}
+        description={`We’ll let ${name} know you can’t lend the ${loan.tool.name} this time. A reason is optional.`}
         confirmLabel="Decline"
         pendingLabel="Declining…"
-        cancelLabel="Keep Request"
+        cancelLabel="Keep request"
         destructive
         pending={pending}
         onConfirm={async () => {
@@ -74,7 +76,7 @@ export function DeclineButton({ loan, ...props }: { loan: LoanRef } & ButtonProp
         }}
       >
         <div className="space-y-2">
-          <Label htmlFor={`decline-reason-${loan.id}`}>Reason (optional)</Label>
+          <Label htmlFor={`decline-reason-${loan.id}`}>Note for {name} (optional)</Label>
           <Textarea
             id={`decline-reason-${loan.id}`}
             name="reason"
@@ -86,7 +88,7 @@ export function DeclineButton({ loan, ...props }: { loan: LoanRef } & ButtonProp
             className="min-h-20 text-base sm:text-sm"
           />
           <p className="flex justify-between text-xs text-muted-foreground">
-            <span>{name} will see this.</span>
+            <span>{personName(loan.counterpart, "borrower", { capitalize: true })} will see this.</span>
             <span className="tabular-nums">
               {reason.length}/{DECLINE_REASON_MAX}
             </span>
@@ -99,23 +101,26 @@ export function DeclineButton({ loan, ...props }: { loan: LoanRef } & ButtonProp
 
 export function CancelRequestButton({ loan, ...props }: { loan: LoanRef } & ButtonProps) {
   const [open, setOpen] = useState(false);
+  const name = personName(loan.counterpart, "lender");
+  const booked = loan.status === "approved";
+  const noun = booked ? "booking" : "request";
   const { run, pending } = useAppMutation(api.loans.cancel, {
-    success: "Request cancelled",
-    failure: "Couldn’t cancel the request.",
+    success: booked ? `Booking cancelled. We’ve let ${name} know.` : "Request cancelled",
+    failure: `Couldn’t cancel the ${noun}.`,
   });
   return (
     <>
       <ActionButton variant="outline" size="sm" {...props} onClick={() => setOpen(true)}>
-        Cancel Request
+        Cancel {noun}
       </ActionButton>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title={`Cancel your request for ${loan.tool.name}?`}
-        description={`${loan.counterpart.firstName} will be told you no longer need it.`}
-        confirmLabel="Cancel Request"
+        title={`Cancel your ${noun} for ${loan.tool.name}?`}
+        description={`We’ll let ${name} know you don’t need it any more.`}
+        confirmLabel={`Cancel ${noun}`}
         pendingLabel="Cancelling…"
-        cancelLabel="Keep Request"
+        cancelLabel={`Keep ${noun}`}
         destructive
         pending={pending}
         onConfirm={async () => {
@@ -129,24 +134,24 @@ export function CancelRequestButton({ loan, ...props }: { loan: LoanRef } & Butt
 
 export function CancelBookingButton({ loan, ...props }: { loan: LoanRef } & ButtonProps) {
   const [open, setOpen] = useState(false);
-  const name = loan.counterpart.firstName;
+  const name = personName(loan.counterpart, "borrower");
   const { run, pending } = useAppMutation(api.loans.cancel, {
-    success: `Booking cancelled. ${name} has been notified.`,
+    success: `Booking cancelled. We’ve let ${name} know.`,
     failure: "Couldn’t cancel the booking.",
   });
   return (
     <>
       <ActionButton variant="ghost" {...props} onClick={() => setOpen(true)}>
-        Cancel Booking
+        Cancel booking
       </ActionButton>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
         title={`Cancel ${name}’s booking?`}
-        description={`${name} will be told you can’t lend ${loan.tool.name} for these dates after all. It can’t be undone.`}
-        confirmLabel="Cancel Booking"
+        description={`We’ll let ${name} know you can’t lend the ${loan.tool.name} on these dates after all. This can’t be undone.`}
+        confirmLabel="Cancel booking"
         pendingLabel="Cancelling…"
-        cancelLabel="Keep Booking"
+        cancelLabel="Keep booking"
         destructive
         pending={pending}
         onConfirm={async () => {
@@ -168,16 +173,16 @@ export function MarkReturnedButton({ loan, ...props }: { loan: LoanRef } & Butto
   return (
     <>
       <ActionButton {...props} ref={triggerRef} onClick={() => setOpen(true)}>
-        Mark Returned
+        Mark as returned
       </ActionButton>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
         title={`Is ${loan.tool.name} back with you?`}
-        description={`This closes the loan and sends ${loan.counterpart.firstName} a receipt. It can’t be undone.`}
-        confirmLabel="Mark Returned"
+        description={`This closes the loan and lets ${personName(loan.counterpart, "borrower")} know. It can’t be undone.`}
+        confirmLabel="Yes, it’s back"
         pendingLabel="Saving…"
-        cancelLabel="Not Yet"
+        cancelLabel="Not yet"
         pending={pending}
         onConfirm={async () => {
           const rect = triggerRef.current?.getBoundingClientRect();

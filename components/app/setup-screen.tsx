@@ -7,7 +7,7 @@ export function SetupScreen() {
       <Logo height={32} />
       <div className="space-y-3">
         <h1 className="font-display text-3xl font-[650] tracking-[-0.02em] text-balance">
-          Finish Setting Up LendLoop
+          Finish setting up LendLoop
         </h1>
         <p className="text-muted-foreground text-pretty">
           The app needs its Clerk and Convex keys before anyone can sign in. Add the missing values to{" "}
@@ -16,7 +16,7 @@ export function SetupScreen() {
         </p>
       </div>
       <div className="rounded-2xl bg-card p-5 shadow-sm">
-        <h2 className="text-sm font-semibold">Missing Environment Variables</h2>
+        <h2 className="text-sm font-semibold">Missing environment variables</h2>
         <ul className="mt-3 space-y-2">
           {missingEnv.map((name) => (
             <li key={name}>

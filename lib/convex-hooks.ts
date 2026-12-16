@@ -50,13 +50,13 @@ export function useAppMutation<Mutation extends FunctionReference<"mutation">>(
         if (info.code === "UNAUTHENTICATED") {
           toast.error("Your session ended. Sign in again to pick up where you left off.", {
             duration: Infinity,
-            action: { label: "Sign In", onClick: () => clerk.openSignIn({ forceRedirectUrl: window.location.href }) },
+            action: { label: "Sign in", onClick: () => clerk.openSignIn({ forceRedirectUrl: window.location.href }) },
           });
         } else if (info.code === "UNKNOWN") {
           console.error(error);
           toast.error(info.message, {
             duration: Infinity,
-            action: { label: "Try Again", onClick: () => void runRef.current(args) },
+            action: { label: "Try again", onClick: () => void runRef.current(args) },
           });
         } else if (!inlineErrors) {
           toast.error(info.message, { duration: Infinity });

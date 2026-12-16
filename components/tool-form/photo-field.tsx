@@ -94,7 +94,7 @@ export function PhotoField({
             <div className="flex flex-wrap gap-2">
               <ActionButton type="button" variant="outline" size="sm" onClick={choose} disabled={locked}>
                 <RefreshCw aria-hidden="true" />
-                Replace Photo
+                Replace photo
               </ActionButton>
               <ActionButton type="button" variant="ghost" size="sm" onClick={onRemove} disabled={locked}>
                 <Trash2 aria-hidden="true" />
@@ -209,7 +209,7 @@ function PhotoStatusLine({
         action={
           status.canRetry ? (
             <ActionButton type="button" size="sm" variant="outline" onClick={onRetry} disabled={busy} className="bg-card">
-              Try Again
+              Try again
             </ActionButton>
           ) : null
         }

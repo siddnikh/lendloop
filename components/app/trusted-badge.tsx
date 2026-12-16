@@ -14,7 +14,7 @@ export function TrustedBadge({ className, compact = false }: { className?: strin
         )}
       >
         <InlineSvg strokeIcon asset={stateIcons["trusted-lender"]} className="size-3.5" />
-        {compact ? <span className="sr-only">Trusted Lender</span> : "Trusted Lender"}
+        {compact ? <span className="sr-only">Trusted lender</span> : "Trusted lender"}
       </TooltipTrigger>
       <TooltipContent>Verified by a LendLoop admin</TooltipContent>
     </Tooltip>

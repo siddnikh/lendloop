@@ -118,12 +118,12 @@ function QuickViewBody({ card, intent, desktop }: { card: ToolCard; intent: Quic
 
       <section aria-labelledby="qv-about" className="space-y-2">
         <h3 id="qv-about" className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          About This Tool
+          About this tool
         </h3>
         {tool.description ? (
           <p className="whitespace-pre-line break-words text-pretty">{tool.description}</p>
         ) : (
-          <p className="text-muted-foreground">No description yet. Ask in your request message.</p>
+          <p className="text-muted-foreground">No description yet. Ask the lender in your request message.</p>
         )}
       </section>
 
@@ -131,7 +131,7 @@ function QuickViewBody({ card, intent, desktop }: { card: ToolCard; intent: Quic
         href={`/tools/${tool.id}`}
         className="-my-2.5 inline-flex items-center gap-1 py-2.5 text-sm font-medium text-link underline-offset-4 hover:underline"
       >
-        See Full Page
+        Open full page
         <ArrowUpRight aria-hidden="true" className="size-4" />
       </Link>
     </div>
@@ -146,9 +146,9 @@ function QuickViewBody({ card, intent, desktop }: { card: ToolCard; intent: Quic
       ) : detail.status === "error" ? (
         <div className="space-y-3 py-6 text-center">
           <p className="font-medium">Couldn’t load the booking calendar</p>
-          <p className="text-sm text-muted-foreground">You can still request from the tool’s full page.</p>
+          <p className="text-sm text-muted-foreground">You can still ask to borrow from the tool’s full page.</p>
           <LinkButton href={`/tools/${tool.id}`} variant="outline">
-            Open Full Page
+            Open full page
           </LinkButton>
         </div>
       ) : (
@@ -196,13 +196,13 @@ function SheetJumpBar({ tool, actionRef }: { tool: ToolCard; actionRef: RefObjec
           <NotifyButton tool={tool} size="lg" className="flex-1" />
           <ActionButton type="button" size="lg" variant="outline" className="flex-1" onClick={jump}>
             <CalendarDays aria-hidden="true" />
-            Later Dates
+            Pick later dates
           </ActionButton>
         </>
       ) : (
         <ActionButton type="button" size="lg" className="flex-1" onClick={jump}>
           <CalendarDays aria-hidden="true" />
-          Pick Dates to Borrow
+          Pick dates
         </ActionButton>
       )}
     </div>
@@ -213,18 +213,18 @@ function OwnerQuickPanel({ toolId }: { toolId: ToolCard["id"] }) {
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">This Is Your Listing</h2>
+        <h2 className="text-lg font-semibold">This is your listing</h2>
         <p className="text-sm text-muted-foreground text-pretty">
-          Neighbours see it here and can ask to borrow it. You approve each request in Incoming Requests.
+          Neighbours see it here and can ask to borrow it. You answer each request in Lending.
         </p>
       </div>
       <div className="flex flex-col gap-2">
         <LinkButton href={`/tools/${toolId}/edit`} variant="outline">
           <Pencil aria-hidden="true" />
-          Edit Tool
+          Edit tool
         </LinkButton>
         <LinkButton href="/incoming" variant="ghost">
-          See Requests for Your Tools
+          See requests for your tools
         </LinkButton>
       </div>
     </div>
@@ -241,7 +241,7 @@ function BorrowPanelSkeleton() {
       <Skeleton className="h-[22rem] w-full rounded-2xl" />
       <Skeleton className="h-20 w-full rounded-[14px]" />
       <ActionButton size="lg" className="w-full" disabled>
-        Request to Borrow
+        Ask to borrow
       </ActionButton>
     </div>
   );

@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 export function LoanStatusBadge({ loan, className }: { loan: Pick<LoanView, "status" | "startDate" | "endDate" | "isOverdue">; className?: string }) {
   const status = loanDisplayStatus(loan);
   let label: string | undefined;
-  if (status === "approved") label = `Approved · Starts ${formatDay(loan.startDate)}`;
+  if (status === "approved") label = `Approved · starts ${formatDay(loan.startDate)}`;
   if (status === "overdue") label = `Overdue · ${plural(daysOverdue(loan.endDate), "day")}`;
   return <StatusBadge status={status} label={label} className={className} />;
 }

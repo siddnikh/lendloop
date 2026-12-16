@@ -497,7 +497,7 @@
               "id": "5693b318-9447-42c6-8baf-8f135385c0dd",
               "name": "content",
               "type": "string",
-              "value": "={{ (() => { const e = $('Verify').first().json.event; if (e.type === 'tool.available') return 'Good news, ' + e.recipient.firstName + ': a tool you are watching is free again. Pick your dates on LendLoop: ' + e.link; return e.type === 'loan.requested' ? 'Hi ' + e.recipient.firstName + ', you have a new borrow request on LendLoop. Sign in to review it: ' + e.link : 'Hi ' + e.recipient.firstName + ', there is an update on one of your LendLoop loans. Sign in to see it: ' + e.link; })() }}"
+              "value": "={{ (() => { const e = $('Verify').first().json.event; if (e.type === 'tool.available') return 'Good news, ' + e.recipient.firstName + ': a tool you asked about is free again. Pick your dates on LendLoop: ' + e.link; return e.type === 'loan.requested' ? 'Hi ' + e.recipient.firstName + ', a neighbour would like to borrow something from you. Have a look on LendLoop: ' + e.link : 'Hi ' + e.recipient.firstName + ', there’s news on one of your LendLoop loans. Have a look: ' + e.link; })() }}"
             }
           ]
         },

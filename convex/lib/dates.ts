@@ -18,7 +18,7 @@ export function isValidIsoDate(value: string): boolean {
 
 export function parseIsoDate(value: string, field: string): string {
   if (!isValidIsoDate(value)) {
-    throw appError("INVALID_INPUT", `${field} must be a real date in YYYY-MM-DD format.`);
+    throw appError("INVALID_INPUT", `${field} isn’t a date we recognise. Pick it from the calendar.`);
   }
   return value;
 }

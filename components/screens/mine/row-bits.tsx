@@ -29,7 +29,7 @@ export function RowLink({ href, children, className }: { href: string; children:
   );
 }
 
-/** Non-interactive Trusted Lender mark, safe inside a row link (TrustedBadge is a focusable tooltip). */
+/** Non-interactive Trusted lender mark, safe inside a row link (TrustedBadge is a focusable tooltip). */
 export function TrustedMark({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-1 text-xs font-medium text-link", className)}>

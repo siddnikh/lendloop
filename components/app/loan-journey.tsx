@@ -5,11 +5,11 @@ import { cn } from "@/lib/utils";
 
 type JourneyLoan = Pick<LoanView, "status" | "startDate" | "endDate" | "isOverdue">;
 
-const STEPS = ["Requested", "Approved", "With Borrower", "Returned"] as const;
+const STEPS = ["Requested", "Approved", "With borrower", "Returned"] as const;
 const SHORT: Record<(typeof STEPS)[number], string> = {
   Requested: "Requested",
   Approved: "Approved",
-  "With Borrower": "Borrowed",
+  "With borrower": "Borrowed",
   Returned: "Returned",
 };
 

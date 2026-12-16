@@ -126,7 +126,7 @@ All four pass: `bun run test` runs 23 files and 339 tests, and typecheck, lint a
 | `users` | Admin bootstrap (verified emails only, case-insensitive), demotion with an audit row, unauthenticated paths, no email stored |
 | `tools` | Public list returns exactly name and category and hides tools on loan; owner-only edit and delete (admins included); validation; removal cascades; availability |
 | `loans` | Non-party gets NOT_FOUND, wrong party FORBIDDEN, admin cannot act on loans; date rules; overlap and races; every illegal transition; exact outbox payload keys; mention neutralising |
-| `admin` | FORBIDDEN on every admin function for plain users; admin removal mid-loan; all loans; Trusted Lender; activity redaction |
+| `admin` | FORBIDDEN on every admin function for plain users; admin removal mid-loan; all loans; Trusted lender; activity redaction |
 | `hmac` | A signature vector computed independently with `openssl`; tampered body, method, path or secret; the 300 s window; malformed headers |
 | `http` | 401, 400, 413 and 405 paths; replay inside and outside the window; overdue payload; same-day suppression; idempotent upserts; key and kind binding; redaction |
 | `outbox` | Signed bytes equal stored payload; retries ending delivered; 401 going dead after one attempt; attempt cap; double deliver sends once; admin retry; sweeper recovery; missed-run check; retention |

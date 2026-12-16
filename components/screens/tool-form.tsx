@@ -73,7 +73,7 @@ function EditToolLoader({ toolId }: { toolId: Id<"tools"> }) {
   if (tool.status === "pending") return <ToolFormSkeleton />;
   if (tool.status === "error") {
     if (isNotFound(tool.error) || isInvalidId(tool.error)) return <NotYours />;
-    return <ErrorState title="Couldn’t load this listing" />;
+    return <ErrorState title="Couldn’t load this tool" />;
   }
   if (!tool.data.isMine || tool.data.removed) return <NotYours />;
   return (
@@ -94,9 +94,9 @@ function NotYours() {
   return (
     <EmptyState
       illustration="no-results"
-      title="You can only edit your own listings"
-      body="This listing doesn’t exist, or it belongs to someone else."
-      action={<LinkButton href="/listings">View My Listings</LinkButton>}
+      title="You can only edit your own tools"
+      body="This tool doesn’t exist, or it belongs to someone else."
+      action={<LinkButton href="/listings">Go to My tools</LinkButton>}
     />
   );
 }
@@ -300,9 +300,9 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
         saved.current = true;
         if (first) {
           celebrate("first-listing", { origin: submitRef.current });
-          toast.success(`Your first tool is in the loop. Neighbours can request your ${payload.name} now.`);
+          toast.success(`Your first tool is in the loop. Neighbours can ask to borrow your ${payload.name} now.`);
         } else {
-          toast.success(`Listed. Neighbours can now request your ${payload.name}.`);
+          toast.success(`Listed. Neighbours can ask to borrow your ${payload.name} now.`);
         }
         router.push(`/tools/${id}`);
       }
@@ -356,7 +356,7 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
     },
   };
 
-  const title = mode === "create" ? "List a Tool" : `Edit ${initial.name}`;
+  const title = mode === "create" ? "List a tool" : `Edit ${initial.name}`;
   const pendingLabel = preparingPhoto
     ? "Getting your photo ready…"
     : uploading
@@ -429,7 +429,7 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
               pending={pending}
               pendingLabel={pendingLabel}
             >
-              {mode === "create" ? "List a Tool" : "Save Changes"}
+              {mode === "create" ? "List a tool" : "Save changes"}
             </ActionButton>
             <ActionButton type="button" variant="ghost" size="lg" onClick={cancel} disabled={pending}>
               Cancel
@@ -439,11 +439,11 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
           {mode === "edit" && tool ? (
             <section aria-labelledby="danger-heading" className="space-y-3 rounded-2xl bg-card p-5 shadow-sm">
               <h2 id="danger-heading" className="text-base font-semibold">
-                Danger Zone
+                Delete this tool
               </h2>
               <p className="text-sm text-muted-foreground">
                 {tool.availability === "available"
-                  ? "Deleting removes the listing for everyone. Pending requests are cancelled and borrowers notified."
+                  ? "This removes it from Browse for everyone. Anyone waiting on a request will be told."
                   : "This tool is on loan or booked. You can delete it once the loan is over or the borrower cancels."}
               </p>
               <ActionButton
@@ -453,7 +453,7 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
                 onClick={() => setDeleting(true)}
               >
                 <Trash2 aria-hidden="true" />
-                Delete Tool
+                Delete tool
               </ActionButton>
               <DeleteToolDialog
                 tool={tool}
@@ -478,11 +478,11 @@ function ToolForm({ mode, initial, tool }: { mode: "create" | "edit"; initial: V
       <ConfirmDialog
         open={discardOpen}
         onOpenChange={setDiscardOpen}
-        title={mode === "create" ? "Discard this listing?" : `Discard changes to ${initial.name}?`}
+        title={mode === "create" ? "Discard this tool?" : `Discard changes to ${initial.name}?`}
         description="What you’ve typed so far won’t be saved."
         confirmLabel="Discard"
         pendingLabel="Discarding…"
-        cancelLabel="Keep Editing"
+        cancelLabel="Keep editing"
         destructive
         pending={false}
         onConfirm={() => {

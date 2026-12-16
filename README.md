@@ -52,7 +52,7 @@ Two reviewer accounts are ready, one regular user and one admin, in a neighbourh
 </p>
 <p align="center">
 <img src="docs/screenshots/landing-desktop.png" width="49%" alt="Public landing page">
-<img src="docs/screenshots/incoming-desktop.png" width="49%" alt="Incoming requests with the borrower's message quoted">
+<img src="docs/screenshots/incoming-desktop.png" width="49%" alt="The Lending page with the borrower's message quoted">
 </p>
 <p align="center">
 <img src="docs/screenshots/browse-desktop-dark.png" width="49%" alt="Browse in dark mode">

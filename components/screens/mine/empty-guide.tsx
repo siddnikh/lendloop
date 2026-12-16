@@ -19,7 +19,7 @@ export type GuideKind = "get-requests" | "how-borrowing-works" | "great-listing"
 
 const GUIDES: Record<GuideKind, { heading: string; numbered: boolean; items: Item[]; footer?: string }> = {
   "get-requests": {
-    heading: "How to Get More Requests",
+    heading: "How to get more requests",
     numbered: false,
     items: [
       { Icon: Camera, title: "Add a clear photo", body: "Neighbours ask for tools they can see. A quick daylight photo is enough." },
@@ -29,32 +29,32 @@ const GUIDES: Record<GuideKind, { heading: string; numbered: boolean; items: Ite
         title: "Describe its condition honestly",
         body: "Mention quirks and missing bits. Neighbours ask when they know what to expect.",
       },
-      { Icon: PackagePlus, title: "List a few more tools", body: "Every extra listing is another reason for a neighbour to ask." },
+      { Icon: PackagePlus, title: "List a few more tools", body: "Every extra tool is another reason for a neighbour to ask." },
       {
         Icon: CalendarCheck,
-        title: "Keep your listings current",
-        body: "Update details when things change and remove tools you no longer lend.",
+        title: "Keep your tools up to date",
+        body: "Update details when things change, and delete tools you no longer lend.",
       },
     ],
   },
   "how-borrowing-works": {
-    heading: "How Borrowing Works",
+    heading: "How borrowing works",
     numbered: true,
     items: [
       { Icon: Search, title: "Find a tool", body: "Browse what neighbours have listed and pick dates, up to 14 days." },
-      { Icon: Send, title: "Ask to borrow", body: "The owner gets a ping and approves or declines. You’ll see it here." },
+      { Icon: Send, title: "Ask to borrow", body: "The lender gets a ping and says yes or no. You’ll see the answer here." },
       {
         Icon: ArrowLeftRight,
         title: "Pick it up, bring it back",
-        body: "Collect it on your start date and hand it back by the end date. We’ll nudge you if it runs late.",
+        body: "Pick it up on your first day and bring it back by the last. We’ll send a friendly reminder if it runs late.",
       },
     ],
   },
   "great-listing": {
-    heading: "What Makes a Great Listing",
+    heading: "What makes a great listing",
     numbered: false,
     items: [
-      { Icon: Camera, title: "A real photo", body: "Your own photo of the actual tool builds trust in a way an example picture can’t." },
+      { Icon: Camera, title: "A real photo", body: "Your own photo of the actual tool builds trust in a way an example photo can’t." },
       { Icon: Tag, title: "A name anyone would search for", body: "“Aluminium step ladder” beats “Ladder 2”." },
       { Icon: ClipboardCheck, title: "Honest condition", body: "Say if it’s well used or has a quirk. It saves awkward hand-overs." },
       { Icon: Wrench, title: "What comes with it", body: "Bits, a charger, a case: note the extras in the description." },

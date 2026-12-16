@@ -14,7 +14,7 @@ export function SignUpCta({ className, ...props }: Omit<ActionButtonProps, "chil
       title={disabled ? "Sign-up is unavailable until Clerk keys are configured" : undefined}
       className={cn(styles.diecutButton, "font-semibold hover:bg-primary", className)}
     >
-      Sign Up
+      Join LendLoop
     </ActionButton>
   );
   if (!isConfigured) return button(true);

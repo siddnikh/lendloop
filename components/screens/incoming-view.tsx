@@ -27,7 +27,7 @@ function ListSkeleton() {
 export function IncomingSkeleton() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Incoming Requests" />
+      <PageHeader title="Lending" />
       <ListSkeleton />
     </div>
   );
@@ -52,7 +52,7 @@ function rowActions(loan: LoanView, display: ReturnType<typeof loanDisplayStatus
         <DeclineButton loan={loan} className={FULL} />
         {hasNote ? null : (
           <LinkButton href={`/loans/${loan.id}`} variant="ghost" className={FULL}>
-            View Request
+            View request
           </LinkButton>
         )}
       </>
@@ -117,11 +117,11 @@ type EmptyCopy = {
 const EMPTY: Record<Tab, EmptyCopy> = {
   pending: {
     title: "All caught up",
-    body: "New requests for your tools land here. You’ll also get a Discord notification.",
-    action: <LinkButton href="/tools/new">List a Tool</LinkButton>,
+    body: "New requests for your tools land here, and we’ll ping you on Discord too.",
+    action: <LinkButton href="/tools/new">List a tool</LinkButton>,
     secondaryAction: (
       <LinkButton href="/listings" variant="outline">
-        View My Listings
+        Go to My tools
       </LinkButton>
     ),
     tips: true,
@@ -131,7 +131,7 @@ const EMPTY: Record<Tab, EmptyCopy> = {
     body: "Approved bookings and tools that are out with a neighbour show up here.",
     action: (
       <LinkButton href="/listings" variant="outline">
-        View My Listings
+        Go to My tools
       </LinkButton>
     ),
   },
@@ -140,7 +140,7 @@ const EMPTY: Record<Tab, EmptyCopy> = {
     body: "Returned, declined and cancelled requests end up here.",
     action: (
       <LinkButton href="/incoming" variant="outline">
-        View Needs Reply
+        See new requests
       </LinkButton>
     ),
   },
@@ -164,7 +164,7 @@ function IncomingContent() {
   if (result.status === "pending") {
     return (
       <>
-        <PageHeader title="Incoming Requests" />
+        <PageHeader title="Lending" />
         <ListSkeleton />
       </>
     );
@@ -172,7 +172,7 @@ function IncomingContent() {
   if (result.status === "error") {
     return (
       <>
-        <PageHeader title="Incoming Requests" />
+        <PageHeader title="Lending" />
         <ErrorState title="Couldn’t load incoming requests" />
       </>
     );
@@ -181,15 +181,15 @@ function IncomingContent() {
   if (result.data.length === 0) {
     return (
       <>
-        <PageHeader title="Incoming Requests" />
+        <PageHeader title="Lending" />
         <EmptyState
           illustration="empty-incoming"
           title="No one’s asked yet"
-          body="Requests for your tools land here, and you’ll get a Discord notification too."
-          action={<LinkButton href="/tools/new">List a Tool</LinkButton>}
+          body="Requests for your tools land here, and we’ll ping you on Discord too."
+          action={<LinkButton href="/tools/new">List a tool</LinkButton>}
           secondaryAction={
             <LinkButton href="/listings" variant="outline">
-              View My Listings
+              Go to My tools
             </LinkButton>
           }
         />
@@ -201,14 +201,14 @@ function IncomingContent() {
   const empty = EMPTY[tab];
   return (
     <>
-      <PageHeader title="Incoming Requests" />
+      <PageHeader title="Lending" />
       <UrlTabs
         label="Request status"
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "pending", label: "Needs Reply", count: pending.length },
-          { value: "out", label: "Lent Out", count: out.length },
+          { value: "pending", label: "Needs reply", count: pending.length },
+          { value: "out", label: "Lent out", count: out.length },
           { value: "history", label: "History", count: history.length },
         ]}
       />

@@ -16,10 +16,10 @@ export const watch = userMutation({
   handler: async (ctx, { toolId }): Promise<null> => {
     const tool = await ctx.db.get(toolId);
     if (!tool || tool.listingStatus !== "active") {
-      throw appError("NOT_FOUND", "That tool isn't available any more.");
+      throw appError("NOT_FOUND", "That tool isn’t listed any more.");
     }
     if (tool.ownerId === ctx.user._id) {
-      throw appError("FORBIDDEN", "You can't watch your own tool.");
+      throw appError("FORBIDDEN", "You can’t set an alert on your own tool.");
     }
     const existing = await ctx.db
       .query("toolWatches")
@@ -31,7 +31,7 @@ export const watch = userMutation({
       .withIndex("by_user_notified", (q) => q.eq("userId", ctx.user._id).eq("notifiedAt", undefined))
       .take(MAX_ACTIVE_WATCHES);
     if (active.length >= MAX_ACTIVE_WATCHES) {
-      throw appError("LIMIT", `You can watch at most ${MAX_ACTIVE_WATCHES} tools at a time.`);
+      throw appError("LIMIT", `You can have alerts on up to ${MAX_ACTIVE_WATCHES} tools. Turn one off to add another.`);
     }
     // A watch that already fired is re-armed rather than duplicated.
     if (existing) await ctx.db.patch(existing._id, { notifiedAt: undefined, createdAt: Date.now() });
@@ -77,7 +77,7 @@ async function notifyWatcher(
     kind: "tool_available",
     toolId: tool._id,
     title: `${tool.name} is free again`,
-    body: "You asked to hear when it's back. Pick your dates before someone else does.",
+    body: "You asked to hear when it’s back. It’s open for requests now.",
     link: `/tools/${tool._id}`,
     createdAt: now,
   });

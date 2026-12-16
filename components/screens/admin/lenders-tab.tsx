@@ -14,7 +14,7 @@ type Change = { lender: Lender; trusted: boolean };
 
 function TrustDialog({ change, onClose }: { change: Change | null; onClose: () => void }) {
   const { run, pending } = useAppMutation(api.admin.setTrustedLender, {
-    success: () => (change?.trusted ? `${change.lender.firstName} is now a Trusted Lender` : "Trusted Lender badge removed"),
+    success: () => (change?.trusted ? `${change.lender.firstName} is now a trusted lender` : "Trusted lender badge removed"),
     failure: "Couldn’t update the badge.",
   });
   const name = change?.lender.firstName ?? "";
@@ -22,13 +22,13 @@ function TrustDialog({ change, onClose }: { change: Change | null; onClose: () =
     <ConfirmDialog
       open={change !== null}
       onOpenChange={(open) => !open && onClose()}
-      title={change?.trusted ? `Mark ${name} as Trusted?` : `Remove ${name}’s Trusted Lender badge?`}
+      title={change?.trusted ? `Mark ${name} as a trusted lender?` : `Remove ${name}’s trusted lender badge?`}
       description={
         change?.trusted
-          ? "Borrowers will see a Trusted Lender badge on their listings."
+          ? "Borrowers will see a Trusted lender badge on their tools."
           : "The badge will no longer appear on their listings."
       }
-      confirmLabel={change?.trusted ? "Mark as Trusted" : "Remove Trusted Badge"}
+      confirmLabel={change?.trusted ? "Mark as trusted" : "Remove badge"}
       pendingLabel="Saving…"
       pending={pending}
       cancelLabel="Cancel"
@@ -66,19 +66,19 @@ export function LendersTab() {
               </div>
               <dl className="flex gap-6 text-sm tabular-nums">
                 <div>
-                  <dt className="text-xs text-muted-foreground">Tools Listed</dt>
+                  <dt className="text-xs text-muted-foreground">Tools listed</dt>
                   <dd>{lender.activeListings}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Completed Loans</dt>
+                  <dt className="text-xs text-muted-foreground">Completed loans</dt>
                   <dd>{lender.completedLoans}</dd>
                 </div>
               </dl>
               <label className="flex min-h-10 items-center gap-2 text-sm">
-                <span>Trusted Lender</span>
+                <span>Trusted lender</span>
                 <Switch
                   checked={lender.trustedLender}
-                  aria-label={`Trusted Lender: ${lender.firstName}`}
+                  aria-label={`Trusted lender: ${lender.firstName}`}
                   onCheckedChange={(checked) => setChange({ lender, trusted: checked })}
                 />
               </label>

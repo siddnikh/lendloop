@@ -3,7 +3,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** Signed-out visitors are sent through sign-in by the proxy and land on /tools afterwards. */
-export function BrowseToolsLink({ className, label = "Browse Tools" }: { className?: string; label?: string }) {
+export function BrowseToolsLink({ className, label = "Browse tools" }: { className?: string; label?: string }) {
   return (
     <Link
       href="/tools"

@@ -41,7 +41,7 @@ function OutboxList({ rows, action }: { rows: OutboxRow[]; action: (row: OutboxR
             </p>
             {row.lastError ? <p className="font-mono text-xs break-words text-muted-foreground">{row.lastError}</p> : null}
             <Link href={`/loans/${row.loanId}`} className="inline-block text-xs text-link hover:underline">
-              View Loan
+              View loan
             </Link>
           </div>
           {action(row)}
@@ -74,7 +74,7 @@ function Health({ health }: { health: IntegrationHealth }) {
         ))}
       </dl>
 
-      <Section title="Unconfirmed Notifications">
+      <Section title="Unconfirmed notifications">
         <p className="text-sm text-muted-foreground">
           n8n accepted these but never confirmed the Discord post. Resending may post twice if only the confirmation was lost.
         </p>
@@ -84,14 +84,14 @@ function Health({ health }: { health: IntegrationHealth }) {
         />
       </Section>
 
-      <Section title="Failed Deliveries" action={health.dead.length > 0 ? <RetryAllButton /> : null}>
+      <Section title="Failed deliveries" action={health.dead.length > 0 ? <RetryAllButton /> : null}>
         <OutboxList
           rows={health.dead}
           action={(row) => <RetryButton outboxId={row.id} label="Retry" pendingLabel="Retrying…" />}
         />
       </Section>
 
-      <Section title="Recent Automation Failures">
+      <Section title="Recent automation failures">
         {health.failures.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing to review</p>
         ) : (
@@ -109,7 +109,7 @@ function Health({ health }: { health: IntegrationHealth }) {
                     <>
                       {" · "}
                       <Link href={`/loans/${f.loanId}`} className="text-link hover:underline">
-                        View Loan
+                        View loan
                       </Link>
                     </>
                   ) : null}

@@ -44,7 +44,7 @@ type Item = {
 };
 
 const SEVERITY: Record<Severity, { label: string; icon: typeof AlarmClock; tile: string }> = {
-  urgent: { label: "Act Now", icon: AlarmClock, tile: "bg-status-overdue text-status-overdue-foreground" },
+  urgent: { label: "Act now", icon: AlarmClock, tile: "bg-status-overdue text-status-overdue-foreground" },
   review: { label: "Review", icon: Eye, tile: "bg-status-requested text-status-requested-foreground" },
 };
 
@@ -112,7 +112,7 @@ function OutboxPreview({ row, action }: { row: OutboxRow; action: ReactNode }) {
       meta={
         <>
           {plural(row.attempts, "attempt")} · last try <RelativeTime ms={row.updatedAt} /> ·{" "}
-          <LoanLink id={row.loanId}>View Loan</LoanLink>
+          <LoanLink id={row.loanId}>View loan</LoanLink>
         </>
       }
       aside={action}
@@ -142,7 +142,7 @@ export function buildAttentionItems({
       severity: "urgent",
       count: overdue.count,
       countLabel: overdue.more ? `${overdue.count}+` : undefined,
-      title: "Overdue Loans",
+      title: "Overdue loans",
       explanation:
         "These tools should be back with their lenders by now. Borrowers get daily reminders; step in if one isn’t responding.",
       rows: overdue.preview.map((loan) => (
@@ -156,7 +156,7 @@ export function buildAttentionItems({
       more: overdue.count - overdue.preview.length,
       action: (
         <OpenRecords target={{ tab: "loans", status: "overdue" }} onOpen={onOpen}>
-          See All Overdue
+          See all overdue
         </OpenRecords>
       ),
     });
@@ -168,7 +168,7 @@ export function buildAttentionItems({
       key: "dead",
       severity: "urgent",
       count: dead,
-      title: "Notifications Never Sent",
+      title: "Notifications never sent",
       explanation:
         "n8n didn’t accept these after every retry, so the neighbours involved weren’t told. Retry once n8n is reachable again.",
       rows: health.dead.slice(0, 3).map((row) => <OutboxPreview key={row.id} row={row} action={actions.retry(row)} />),
@@ -185,7 +185,7 @@ export function buildAttentionItems({
       count: 1,
       countLabel: "!",
       srCount: "",
-      title: "Overdue Reminders May Have Stopped",
+      title: "Overdue reminders may have stopped",
       explanation: (
         <>
           The n8n reminder workflow should check in every day. It last checked in{" "}
@@ -195,7 +195,7 @@ export function buildAttentionItems({
       ),
       action: (
         <OpenRecords target={{ tab: "integration" }} onOpen={onOpen}>
-          Open Notification Log
+          Open notification log
         </OpenRecords>
       ),
     });
@@ -206,7 +206,7 @@ export function buildAttentionItems({
       key: "unconfirmed",
       severity: "review",
       count: health.outbox.unconfirmed,
-      title: "Unconfirmed Discord Posts",
+      title: "Unconfirmed Discord posts",
       explanation:
         "n8n accepted these but never confirmed the Discord post. Resend only if the neighbours say they didn’t get it, since it may post twice.",
       rows: health.unconfirmed.slice(0, 3).map((row) => (
@@ -215,7 +215,7 @@ export function buildAttentionItems({
       more: health.outbox.unconfirmed - Math.min(health.unconfirmed.length, 3),
       action: (
         <OpenRecords target={{ tab: "integration" }} onOpen={onOpen}>
-          Open Notification Log
+          Open notification log
         </OpenRecords>
       ),
     });
@@ -229,11 +229,11 @@ export function buildAttentionItems({
       key: "workflow-errors",
       severity: "review",
       count: recentErrors.length,
-      title: "Automation Errors, Last 24 Hours",
+      title: "Automation errors in the last 24 hours",
       explanation: "n8n reported problems running a workflow. The notification log has the details for each one.",
       action: (
         <OpenRecords target={{ tab: "integration" }} onOpen={onOpen}>
-          Open Notification Log
+          Open notification log
         </OpenRecords>
       ),
     });
@@ -244,7 +244,7 @@ export function buildAttentionItems({
       key: "stale",
       severity: "review",
       count: staleRequests.count,
-      title: `Requests Waiting Over ${plural(overview.staleAfterDays, "Day")}`,
+      title: `Requests waiting over ${plural(overview.staleAfterDays, "day")}`,
       explanation:
         "The lender hasn’t answered yet. Unanswered requests expire on their start date, so a nudge to the lender may help.",
       rows: staleRequests.preview.map((loan) => (
@@ -263,7 +263,7 @@ export function buildAttentionItems({
       more: staleRequests.count - staleRequests.preview.length,
       action: (
         <OpenRecords target={{ tab: "loans", status: "requested" }} onOpen={onOpen}>
-          See Pending Requests
+          See pending requests
         </OpenRecords>
       ),
     });
@@ -275,7 +275,7 @@ export function buildAttentionItems({
       key: "removed-out",
       severity: "review",
       count: removedListings.stillOut,
-      title: "Removed Listings Still Lent Out",
+      title: "Removed listings still lent out",
       explanation:
         "These listings were taken down this week, but a borrower still has the tool. The loan stays open until it’s returned.",
       rows: stillOut.map((r) => (
@@ -285,10 +285,10 @@ export function buildAttentionItems({
           meta={
             <>
               {r.owner.firstName}’s listing · removed <RelativeTime ms={r.removedAt} /> ·{" "}
-              <LoanLink id={r.loanStillOutId!}>View Loan</LoanLink>
+              <LoanLink id={r.loanStillOutId!}>View loan</LoanLink>
             </>
           }
-          aside={<StatusBadge status="on_loan" label="Still Out" />}
+          aside={<StatusBadge status="on_loan" label="Still out" />}
         />
       )),
       action: null,
@@ -397,10 +397,10 @@ export function AttentionSection({
     <section aria-labelledby="attention-heading" className="space-y-4 rounded-4xl bg-secondary p-4 sm:p-6">
       <AdminSectionHeader
         id="attention-heading"
-        title="Needs Your Attention"
+        title="Needs your attention"
         count={
           items.length === 0 ? (
-            <StatusBadge status="available" label="All Clear" />
+            <StatusBadge status="available" label="All clear" />
           ) : (
             <CountPill className="bg-card">
               {plural(items.length, "item")}

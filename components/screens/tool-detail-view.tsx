@@ -50,7 +50,7 @@ function ToolNotFound() {
       illustration="no-results"
       title="We couldn’t find that tool"
       body="It may have been removed, or the link might be mistyped."
-      action={<LinkButton href="/tools">Browse Tools</LinkButton>}
+      action={<LinkButton href="/tools">Browse tools</LinkButton>}
     />
   );
 }
@@ -63,8 +63,8 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
         <EmptyState
           illustration="no-results"
           title="This tool is no longer listed"
-          body={`${tool.name} was removed by its owner or a moderator. Any loans you had on it are still in My Requests.`}
-          action={<LinkButton href="/tools">Browse Tools</LinkButton>}
+          body={`${tool.name} was removed by its lender or a moderator. Any loans you had on it are still in Borrowing.`}
+          action={<LinkButton href="/tools">Browse tools</LinkButton>}
         />
       </div>
     );
@@ -106,7 +106,7 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
 
           <section aria-labelledby="about-heading" className="space-y-2">
             <h2 id="about-heading" className="text-base font-semibold">
-              About This Tool
+              About this tool
             </h2>
             {tool.description ? (
               <p className="max-w-[65ch] whitespace-pre-line break-words text-pretty">{tool.description}</p>
@@ -132,7 +132,7 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
 
           <section aria-labelledby="bookings-heading" className="space-y-2">
             <h2 id="bookings-heading" className="text-base font-semibold">
-              Upcoming Bookings
+              Upcoming bookings
             </h2>
             {tool.bookedRanges.length > 0 ? (
               <ul className="flex flex-wrap gap-2">
@@ -149,7 +149,7 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
                             pill,
                             "relative transition-[background-color] duration-150 after:absolute after:-inset-1 hover:bg-accent",
                           )}
-                          aria-label={`Booked ${label}, see who in Incoming Requests`}
+                          aria-label={`Booked ${label}, see who in Lending`}
                         >
                           <CalendarDays aria-hidden="true" className="size-3.5" />
                           {label}
@@ -189,13 +189,13 @@ function OwnerPanel({ tool }: { tool: ToolDetail }) {
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">This Is Your Listing</h2>
+        <h2 className="text-lg font-semibold">This is your listing</h2>
         <p className="text-sm text-muted-foreground">Neighbours see it in Browse and can ask to borrow it.</p>
       </div>
       <div ref={panelRef} className="flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row">
         <LinkButton href={`/tools/${tool.id}/edit`} variant="outline" className="sm:flex-1 lg:flex-none xl:flex-1">
           <Pencil aria-hidden="true" />
-          Edit Tool
+          Edit tool
         </LinkButton>
         <ActionButton
           variant="destructive"
@@ -204,7 +204,7 @@ function OwnerPanel({ tool }: { tool: ToolDetail }) {
           onClick={() => setDeleting(true)}
         >
           <Trash2 aria-hidden="true" />
-          Delete Tool
+          Delete tool
         </ActionButton>
       </div>
       {tool.availability !== "available" ? (
@@ -222,7 +222,7 @@ function OwnerPanel({ tool }: { tool: ToolDetail }) {
       <StickyActionBar visible={!panelInView}>
         <LinkButton href={`/tools/${tool.id}/edit`} variant="outline" size="lg" className="flex-1">
           <Pencil aria-hidden="true" />
-          Edit Tool
+          Edit tool
         </LinkButton>
       </StickyActionBar>
     </div>

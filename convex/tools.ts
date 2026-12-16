@@ -82,7 +82,7 @@ export const get = userQuery({
   args: { toolId: v.id("tools") },
   handler: async (ctx, { toolId }): Promise<ToolDetail> => {
     const tool = await ctx.db.get(toolId);
-    if (!tool) throw appError("NOT_FOUND", "That tool doesn't exist.");
+    if (!tool) throw appError("NOT_FOUND", "We couldn’t find that tool.");
     const removed = tool.listingStatus === "removed";
     const myLoans = await ctx.db
       .query("loans")
@@ -90,7 +90,7 @@ export const get = userQuery({
       .filter((q) => q.eq(q.field("borrowerId"), ctx.user._id))
       .collect();
     if (removed && tool.ownerId !== ctx.user._id && myLoans.length === 0) {
-      throw appError("NOT_FOUND", "That tool doesn't exist.");
+      throw appError("NOT_FOUND", "We couldn’t find that tool.");
     }
     const today = await currentDay(ctx);
     const card = await toToolCard(ctx, tool, ctx.user._id, today);
@@ -154,7 +154,7 @@ export const create = userMutation({
       .withIndex("by_owner", (q) => q.eq("ownerId", ctx.user._id).eq("listingStatus", "active"))
       .take(MAX_ACTIVE_LISTINGS);
     if (active.length >= MAX_ACTIVE_LISTINGS) {
-      throw appError("LIMIT", `You can have at most ${MAX_ACTIVE_LISTINGS} active listings.`);
+      throw appError("LIMIT", `You can list up to ${MAX_ACTIVE_LISTINGS} tools at once. Delete one to add another.`);
     }
     const now = Date.now();
     const toolId = await ctx.db.insert("tools", {
@@ -221,7 +221,7 @@ export const attachPhotoInternal = internalMutation({
   args: { toolId: v.id("tools"), storageId: v.union(v.id("_storage"), v.null()) },
   handler: async (ctx, { toolId, storageId }): Promise<null> => {
     const tool = await ctx.db.get(toolId);
-    if (!tool) throw appError("NOT_FOUND", "That tool doesn't exist.");
+    if (!tool) throw appError("NOT_FOUND", "We couldn’t find that tool.");
     await setToolPhoto(ctx, tool, storageId);
     await writeAudit(ctx, {
       actorId: null,
@@ -293,7 +293,7 @@ export const remove = userMutation({
     if (approved.length > 0) {
       throw appError(
         "CONFLICT",
-        "This tool has an upcoming booking. Cancel the booking from Incoming Requests first.",
+        "This tool has an upcoming booking. Cancel the booking from Lending first.",
       );
     }
     await ctx.db.patch(toolId, {

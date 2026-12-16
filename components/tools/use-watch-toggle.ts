@@ -45,7 +45,7 @@ export function useWatchToggle(tool: { id: Id<"tools">; name: string; watching: 
       await (turningOn ? watch : unwatch)({ toolId: tool.id });
       toast.success(
         turningOn
-          ? `We’ll ping you in the bell when the ${tool.name} is free.`
+          ? `We’ll let you know here and on Discord when the ${tool.name} is free.`
           : `Okay, no alert for the ${tool.name}.`,
       );
     } catch (error) {
@@ -55,12 +55,12 @@ export function useWatchToggle(tool: { id: Id<"tools">; name: string; watching: 
       const info = errorInfo(error, fallback);
       if (info.code === "UNAUTHENTICATED") {
         toast.error("Your session ended. Sign in again to pick up where you left off.", {
-          action: { label: "Sign In", onClick: () => clerk.openSignIn({ forceRedirectUrl: window.location.href }) },
+          action: { label: "Sign in", onClick: () => clerk.openSignIn({ forceRedirectUrl: window.location.href }) },
         });
       } else {
         if (info.code === "UNKNOWN") console.error(error);
         toast.error(info.message, {
-          action: info.code === "UNKNOWN" ? { label: "Try Again", onClick: () => void toggle() } : undefined,
+          action: info.code === "UNKNOWN" ? { label: "Try again", onClick: () => void toggle() } : undefined,
         });
       }
     } finally {

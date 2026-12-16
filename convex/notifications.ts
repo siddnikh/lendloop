@@ -50,7 +50,7 @@ export const markRead = userMutation({
   handler: async (ctx, { notificationId }): Promise<null> => {
     const row = await ctx.db.get(notificationId);
     if (!row || row.userId !== ctx.user._id) {
-      throw appError("NOT_FOUND", "That notification doesn't exist.");
+      throw appError("NOT_FOUND", "We couldn’t find that notification.");
     }
     if (row.readAt === undefined) await ctx.db.patch(notificationId, { readAt: Date.now() });
     return null;

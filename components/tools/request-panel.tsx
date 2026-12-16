@@ -42,7 +42,7 @@ function OutNotice({ tool }: { tool: ToolDetail }) {
         <BellRing aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         <span>
           {availabilitySentence(tool.availabilityDetail)}{" "}
-          {tool.watching ? "Your alert is on: we’ll ping you in the bell at the top." : ""}
+          {tool.watching ? "Your alert is on. We’ll let you know in the bell and on Discord." : ""}
         </span>
       </p>
       <NotifyButton tool={tool} long className="w-full" />
@@ -61,9 +61,9 @@ export function PendingPanel({ tool }: { tool: ToolDetail }) {
       {approved ? (
         <div className="space-y-3">
           <LoopRings state="linked" size={44} className="text-foreground" />
-          <h2 className="text-lg font-semibold text-balance">You’re Booked</h2>
+          <h2 className="text-lg font-semibold text-balance">You’re booked</h2>
           <p className="text-pretty tabular-nums">
-            {`${named ? owner : "The lender"} approved ${range}. Arrange pickup with ${named ? owner : "them"}.`}
+            {`${named ? owner : "The lender"} approved ${range}. Pop round to pick it up on the first day.`}
           </p>
         </div>
       ) : (
@@ -73,7 +73,7 @@ export function PendingPanel({ tool }: { tool: ToolDetail }) {
       )}
       <div className="flex flex-col gap-2 sm:flex-row">
         <LinkButton href={`/loans/${loan.id}`} variant="outline" className="sm:flex-1">
-          View Request
+          View request
         </LinkButton>
         <CancelRequestButton loan={loan} variant="outline" className="sm:flex-1" />
       </div>
@@ -91,7 +91,7 @@ function RequestForm({ tool, placement }: { tool: ToolDetail; placement: "page" 
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
   const { run, pending } = useAppMutation(api.loans.request, {
-    success: `Request sent. We’ll tell ${owner} now.`,
+    success: `Request sent. We’ll let ${owner} know.`,
     failure: "Couldn’t send your request.",
     inlineErrors: true,
     onError: (error) => {
@@ -137,9 +137,9 @@ function RequestForm({ tool, placement }: { tool: ToolDetail; placement: "page" 
       }}
     >
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">{out ? "Or Book Later Dates" : "Request to Borrow"}</h2>
+        <h2 className="text-lg font-semibold">{out ? "Or ask for later dates" : "Ask to borrow"}</h2>
         <p className="text-sm text-muted-foreground text-pretty">
-          Pick dates, add a note, and {owner} gets a ping to approve. Then you collect it and bring it back.
+          Pick your dates and add a note. {owner} gets a ping and says yes or no.
         </p>
       </div>
       <div className="space-y-2">
@@ -160,7 +160,7 @@ function RequestForm({ tool, placement }: { tool: ToolDetail; placement: "page" 
         />
         {inlineError || showPickError ? (
           <p id={helpId} role="alert" className="text-sm text-destructive">
-            {inlineError ?? "Pick a start and an end date first."}
+            {inlineError ?? "Pick the day you’ll collect it and the day you’ll bring it back."}
           </p>
         ) : (
           <span id={helpId} className="sr-only">
@@ -178,7 +178,7 @@ function RequestForm({ tool, placement }: { tool: ToolDetail; placement: "page" 
           value={note}
           disabled={pending}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="e.g. For a weekend shelf project. Can pick up Friday after 6…"
+          placeholder="e.g. For a weekend shelf project. I can pick it up Friday after 6…"
           className="min-h-20 text-base md:text-sm"
         />
         <p className="text-right text-xs text-muted-foreground tabular-nums">
@@ -194,13 +194,13 @@ function RequestForm({ tool, placement }: { tool: ToolDetail; placement: "page" 
         )}
       >
         <ActionButton type="submit" size="lg" className="w-full" pending={pending} pendingLabel="Sending request…">
-          Request to Borrow
+          Ask to borrow
           {range?.endDate ? (
             <span className="font-normal tabular-nums opacity-80">· {plural(loanDays(range.startDate, range.endDate), "day")}</span>
           ) : null}
         </ActionButton>
         <p className="text-center text-xs text-muted-foreground">
-          {complete ? `We’ll tell ${owner} right away. You’ll see the answer in My Requests.` : "Pick your dates first."}
+          {complete ? `We’ll tell ${owner} right away. You’ll see the answer in Borrowing.` : "Pick your dates first."}
         </p>
       </div>
       {placement === "page" ? (
@@ -220,10 +220,10 @@ function RequestForm({ tool, placement }: { tool: ToolDetail; placement: "page" 
                 type="button"
                 size="lg"
                 pending={pending}
-                pendingLabel="Sending…"
+                pendingLabel="Sending request…"
                 onClick={() => formRef.current?.requestSubmit()}
               >
-                Request to Borrow
+                Ask to borrow
               </ActionButton>
             </>
           ) : out ? (
@@ -231,13 +231,13 @@ function RequestForm({ tool, placement }: { tool: ToolDetail; placement: "page" 
               <NotifyButton tool={tool} size="lg" className="flex-1" />
               <ActionButton type="button" size="lg" variant="outline" className="flex-1" onClick={focusDates}>
                 <CalendarDays aria-hidden="true" />
-                Later Dates
+                Pick later dates
               </ActionButton>
             </>
           ) : (
             <ActionButton type="button" size="lg" className="flex-1" onClick={focusDates}>
               <CalendarDays aria-hidden="true" />
-              Pick Dates
+              Pick dates
             </ActionButton>
           )}
         </StickyActionBar>

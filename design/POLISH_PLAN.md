@@ -1,5 +1,7 @@
 # LendLoop polish plan: cute, but grown-up
 
+> **Superseded on casing:** this plan moved headings to Title Case. LendLoop now uses sentence case everywhere (see `design/DESIGN.md` §3 rule 2). The rest of the plan is kept as written.
+
 This plan turns a clean but plain app into a warm consumer product without losing speed, accessibility or the one-yellow brand. It has five parts: the direction (§1), owner prerequisites that sit outside the code tracks (§2), per-screen findings with screenshots (§3), the shared primitives contract (§4), and three tracks with disjoint file ownership (§5–§7).
 
 Screenshots live in `/private/tmp/claude-501/s/269148638430/scratchpad/audit/`. File names follow `{user}-{screen}-{d|m}-{light|dark}.png` (d = 1280px, m = 390px), `flow-*.png` for interaction states and `vp-*.png` for viewport-only mobile captures. Full-page mobile captures paint the fixed tab bar mid-page, so overlap claims below were checked against the `vp-*` shots. The Next.js dev pill ("N / 1 Insight") in the screenshots is dev-only and not a finding.

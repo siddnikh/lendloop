@@ -34,13 +34,13 @@ export function borrowerNextStep(loan: CopyLoan, display: Display, today = today
     case "on_loan":
       return `Due back to ${lender} on ${formatDay(loan.endDate, true)}, ${inDays(today, loan.endDate)}`;
     case "overdue":
-      return `Overdue by ${plural(overdueDays(loan.endDate, today), "day")}. Please return it to ${lender}.`;
+      return `Was due back ${plural(overdueDays(loan.endDate, today), "day")} ago. Please drop it back to ${lender} when you can.`;
     case "declined":
       return `${Lender} couldn’t lend it this time.`;
     case "cancelled":
       if (loan.cancelReason === "owner") return `${Lender} cancelled the booking.`;
       if (loan.cancelReason === "listing_removed") return "Cancelled because the listing was removed.";
-      if (loan.cancelReason === "expired") return `Expired. ${Lender} didn’t reply before the start date.`;
+      if (loan.cancelReason === "expired") return "This request closed because the start date passed without a reply.";
       return null;
     default:
       return null;
@@ -56,7 +56,7 @@ export function lenderNextStep(loan: CopyLoan, display: Display, today = todayUt
     case "on_loan":
       return `Due back on ${formatDay(loan.endDate, true)}, ${inDays(today, loan.endDate)}`;
     case "overdue":
-      return `Overdue by ${plural(overdueDays(loan.endDate, today), "day")}. ${Borrower} hasn’t brought it back yet.`;
+      return `${plural(overdueDays(loan.endDate, today), "day")} past the return date. We’re sending ${personName(loan.counterpart, "borrower")} a friendly reminder each day.`;
     case "cancelled":
       if (loan.cancelReason === "borrower") return `${Borrower} cancelled the request.`;
       if (loan.cancelReason === "expired") return "Expired before you replied.";
@@ -77,7 +77,7 @@ export function listingStats(tools: { availability: string; pendingRequestCount:
   };
 }
 
-/** Lent Out tab order: overdue first, then the soonest start date. */
+/** Lent out tab order: overdue first, then the soonest start date. */
 export function lentOutOrder<T extends { startDate: string }>(loans: T[], isOverdue: (loan: T) => boolean): T[] {
   return [...loans].sort((a, b) => {
     const rank = Number(!isOverdue(a)) - Number(!isOverdue(b));
@@ -94,17 +94,17 @@ export function noteOf(loan: object): string | undefined {
 
 export type LoanRole = "owner" | "borrower" | "admin";
 
-/** A short "what happens here" line for each journey step: Requested, Approved, With Borrower, Returned. */
+/** A short "what happens here" line for each journey step: Requested, Approved, With borrower, Returned. */
 export function journeyHints(role: LoanRole, counterpart: { firstName: string }): readonly [string, string, string, string] {
   if (role === "borrower") {
     const Lender = personName(counterpart, "lender", { capitalize: true });
-    return ["You ask", `${Lender} approves`, "Pick it up", "Hand it back"];
+    return ["You ask", `${Lender} approves`, "Pick it up", "Bring it back"];
   }
   if (role === "owner") {
     const Borrower = personName(counterpart, "borrower", { capitalize: true });
     return [`${Borrower} asks`, "You approve", `${Borrower} picks it up`, "You mark it returned"];
   }
-  return ["Borrower asks", "Owner approves", "Borrower picks it up", "Owner marks it returned"];
+  return ["Borrower asks", "Lender approves", "Borrower picks it up", "Lender marks it returned"];
 }
 
 // Long enough to cover sending the request and opening it from the tool page, short enough that a
@@ -121,7 +121,7 @@ export function isFreshRequest(requestedAt: number, now = Date.now()): boolean {
 export function requestSentCopy(counterpart: { firstName: string }): { title: string; body: string } {
   return {
     title: `Request sent to ${personName(counterpart, "lender")}`,
-    body: `${personName(counterpart, "lender", { capitalize: true })} gets a ping now. You’ll see the answer here and in My Requests.`,
+    body: `${personName(counterpart, "lender", { capitalize: true })} gets a ping now. You’ll see the answer here and in Borrowing.`,
   };
 }
 
@@ -161,7 +161,7 @@ export function loanStatusCopy(
           body: `Approve or decline below. ${Borrower} hears back either way.`,
         };
       }
-      return { tone: "requested", title: "Waiting for the owner to reply", body: "The owner can approve or decline." };
+      return { tone: "requested", title: "Waiting for the lender to reply", body: "The lender can approve or decline." };
     case "returned":
       return {
         tone: "returned",
@@ -171,14 +171,14 @@ export function loanStatusCopy(
             ? `Thanks for lending it to ${borrower}.`
             : role === "borrower"
               ? `Thanks for bringing it back to ${lender}.`
-              : "The owner marked it returned.",
+              : "The lender marked it returned.",
       };
     case "declined":
       return role === "owner"
         ? { tone: "ended", title: "You declined this request", body: `${Borrower} has been told.` }
         : {
             tone: "ended",
-            title: role === "borrower" ? `${Lender} couldn’t lend it this time` : "The owner declined this request",
+            title: role === "borrower" ? `${Lender} couldn’t lend it this time` : "The lender declined this request",
             body: role === "borrower" ? "Another neighbour may have something similar." : "Nothing more happens on this loan.",
           };
     case "cancelled": {

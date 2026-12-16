@@ -99,8 +99,14 @@ describe("request notification workflow", () => {
 
   test("a tool.available message names neither the tool nor dates", () => {
     expect(composeFor("tool.available")).toBe(
-      "Good news, Zoë: a tool you are watching is free again. Pick your dates on LendLoop: https://lendloop.test/x",
+      "Good news, Zoë: a tool you asked about is free again. Pick your dates on LendLoop: https://lendloop.test/x",
     );
+  });
+
+  test("the overdue reminder reads the same as any other loan update", () => {
+    const sentence = "there’s news on one of your LendLoop loans. Have a look:";
+    expect(String(node(overdue, "Send reminder").parameters.content)).toContain(sentence);
+    expect(composeFor("loan.approved")).toContain(sentence);
   });
 
   test("Verify accepts a tool.available event", () => {

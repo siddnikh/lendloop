@@ -49,8 +49,8 @@ export function SessionGate({ children, fallback }: { children: ReactNode; fallb
   if (clerkLoaded && isSignedIn && !isLoading && !isAuthenticated) {
     return (
       <ErrorState
-        title="Couldn’t connect your account"
-        body="You’re signed in, but LendLoop’s data service didn’t accept the session. If this keeps happening, the Clerk and Convex integration may not be set up yet."
+        title="We couldn’t load your account"
+        body="You’re signed in, but we couldn’t load your LendLoop account. Try again in a moment."
         onRetry={() => window.location.reload()}
       />
     );

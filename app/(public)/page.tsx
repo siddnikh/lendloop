@@ -26,9 +26,9 @@ export default function LandingPage() {
             href="#how-it-works"
             className="hidden h-10 items-center rounded-full px-4 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:text-foreground md:inline-flex"
           >
-            How It Works
+            How it works
           </a>
-          <SignInCta label="Sign In" variant="ghost" className="font-semibold" />
+          <SignInCta label="Sign in" variant="ghost" className="font-semibold" />
         </nav>
       </header>
 
@@ -42,7 +42,7 @@ export default function LandingPage() {
               Borrow what you need. Lend what you don’t.
             </h1>
             <p className="rise-in mt-5 max-w-[40ch] text-lg leading-7 text-muted-foreground text-pretty [animation-delay:100ms] sm:mt-6 sm:text-xl sm:leading-8">
-              Your neighbours already own the ladder, the drill and the tent. Ask to borrow, then bring it back.
+              Your neighbours already own the ladder, the drill and the tent. Ask to borrow it, bring it back when you’re done.
             </p>
             <div className="rise-in mt-8 flex flex-wrap items-center gap-x-5 gap-y-4 [animation-delay:200ms]">
               <SignUpCta size="lg" className="px-7" />

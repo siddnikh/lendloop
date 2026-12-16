@@ -42,7 +42,7 @@ function heldMessage(range: BlockedRange, ctx: BlockContext): DayBlock {
   if (range.reason === "overdue") {
     return {
       kind: "overdue",
-      message: "Still out with a neighbour. It frees up once the owner marks it returned. You can still ask for later dates.",
+      message: "Still out with a neighbour. It frees up once the lender marks it returned. You can still ask for later dates.",
     };
   }
   const mine = ctx.myBooking && ctx.myBooking.startDate <= range.end && ctx.myBooking.endDate >= range.start;
@@ -55,7 +55,7 @@ function heldMessage(range: BlockedRange, ctx: BlockContext): DayBlock {
   }
   return {
     kind: "booked",
-    message: `Booked by another neighbour ${span}. It frees up only if that booking is cancelled (the owner or borrower can cancel before it starts).`,
+    message: `Booked by another neighbour ${span}. Those days only open up if that booking is cancelled.`,
   };
 }
 
@@ -101,7 +101,7 @@ export function decideRange(prev: IsoRange | undefined, clicked: string, ctx: Om
   if (block && (block.kind === "too_long" || block.kind === "crosses")) {
     // The day can't end this range, but it may be a fine start for a new one.
     if (!blockFor(clicked, ctx)) {
-      return { range: { startDate: clicked }, notice: `${block.message} We started a new booking from ${formatDay(clicked)} instead.` };
+      return { range: { startDate: clicked }, notice: `${block.message} So we’ve started your dates from ${formatDay(clicked)} instead.` };
     }
     return { range: prev, notice: block.message };
   }

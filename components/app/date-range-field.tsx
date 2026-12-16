@@ -57,7 +57,7 @@ export function DateRangeField({
     value?.endDate !== undefined
       ? `${formatRange(value.startDate, value.endDate, true)} · ${plural(loanDays(value.startDate, value.endDate), "day")}`
       : value
-        ? `${formatRange(value.startDate, value.startDate, true)} · pick an end date`
+        ? `${formatRange(value.startDate, value.startDate, true)} · now pick a return day`
         : "Pick dates";
 
   const summary =
@@ -143,7 +143,7 @@ export function DateRangeField({
         <div className="px-4">{footer}</div>
         <div className="px-4 pb-4">
           <ActionButton size="lg" className="w-full" disabled={!value?.endDate} onClick={() => setOpen(false)}>
-            {value?.endDate ? "Use These Dates" : "Pick an End Date"}
+            {value?.endDate ? "Use these dates" : "Pick a return day"}
           </ActionButton>
         </div>
       </SheetContent>

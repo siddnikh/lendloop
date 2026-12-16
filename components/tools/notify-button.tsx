@@ -15,7 +15,7 @@ export function NotifyButton({
 }: {
   tool: { id: Id<"tools">; name: string; watching: boolean };
   size?: ActionButtonProps["size"];
-  /** "Notify Me When It’s Free" instead of "Notify Me". */
+  /** "Notify me when it’s free" instead of "Notify me". */
   long?: boolean;
   className?: string;
 }) {
@@ -26,15 +26,14 @@ export function NotifyButton({
       type="button"
       size={size}
       variant={on ? "secondary" : "default"}
-      aria-pressed={on}
       // The optimistic flip already shows the result, so the label never switches to a spinner.
       aria-busy={pending || undefined}
       onClick={() => void toggle()}
-      title={on ? "We’ll ping you when it’s free. Tap to turn the alert off." : undefined}
+      title={on ? "We’ll let you know when it’s free. Tap to turn this off." : undefined}
       className={cn(on && "text-foreground", className)}
     >
       {on ? <BellRing aria-hidden="true" /> : <Bell aria-hidden="true" />}
-      {on ? "We’ll Ping You" : long ? "Notify Me When It’s Free" : "Notify Me"}
+      {on ? "You’ll be notified" : long ? "Notify me when it’s free" : "Notify me"}
     </ActionButton>
   );
 }

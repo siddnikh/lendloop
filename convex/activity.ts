@@ -10,7 +10,7 @@ export const forLoan = userQuery({
     const isParty =
       !!loan && (loan.ownerId === ctx.user._id || loan.borrowerId === ctx.user._id);
     if (!loan || (!isParty && ctx.user.role !== "admin")) {
-      throw appError("NOT_FOUND", "That request doesn't exist.");
+      throw appError("NOT_FOUND", "We couldn’t find that request.");
     }
     const rows = await ctx.db
       .query("automationEvents")

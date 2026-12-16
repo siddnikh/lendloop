@@ -29,7 +29,7 @@ const LIST_LIMIT = 100;
 const EXPIRE_BATCH = 200;
 
 function conflictForStatus(status: LoanStatus) {
-  return appError("CONFLICT", `This request is already ${status}.`);
+  return appError("CONFLICT", `This request was already ${status}.`);
 }
 
 async function assertNoApprovedOverlap(
@@ -49,12 +49,12 @@ async function assertNoApprovedOverlap(
       : rangesOverlap(heldRange(a, today), range),
   );
   if (!clash) return;
-  if (clash.endDate >= today) throw appError("CONFLICT", "Those dates are already booked.");
+  if (clash.endDate >= today) throw appError("CONFLICT", "Those dates are already booked. Pick different ones.");
   throw appError(
     "CONFLICT",
     approving
-      ? "This tool hasn't come back from its last loan. Mark that loan returned before approving another."
-      : "This tool hasn't been returned from its last loan yet. Pick dates from tomorrow on; the owner can approve once it's back.",
+      ? "This tool hasn’t come back from its last loan. Mark that loan returned before approving another."
+      : "This tool is still out with a neighbour. Pick dates from tomorrow onwards, and the lender can approve once it’s back.",
   );
 }
 
@@ -72,25 +72,25 @@ export const request = userMutation({
   handler: async (ctx, args): Promise<Id<"loans">> => {
     const tool = await ctx.db.get(args.toolId);
     if (!tool || tool.listingStatus !== "active") {
-      throw appError("NOT_FOUND", "That tool isn't available any more.");
+      throw appError("NOT_FOUND", "That tool isn’t listed any more.");
     }
     if (tool.ownerId === ctx.user._id) {
-      throw appError("FORBIDDEN", "You can't borrow your own tool.");
+      throw appError("FORBIDDEN", "You can’t borrow your own tool.");
     }
     const startDate = parseIsoDate(args.startDate, "Start date");
     const endDate = parseIsoDate(args.endDate, "End date");
     const today = todayUtc();
-    if (startDate < today) throw appError("INVALID_INPUT", "The start date can't be in the past.");
+    if (startDate < today) throw appError("INVALID_INPUT", "The first day can’t be in the past.");
     if (endDate < startDate) {
-      throw appError("INVALID_INPUT", "The end date must be on or after the start date.");
+      throw appError("INVALID_INPUT", "The return day needs to be on or after the first day.");
     }
     if (daysBetween(startDate, endDate) + 1 > MAX_LOAN_DAYS) {
-      throw appError("INVALID_INPUT", `A loan can last at most ${MAX_LOAN_DAYS} days.`);
+      throw appError("INVALID_INPUT", `Loans can be up to ${MAX_LOAN_DAYS} days. Pick a shorter stretch.`);
     }
     if (startDate > addDays(today, MAX_DAYS_AHEAD)) {
       throw appError(
         "INVALID_INPUT",
-        `You can request up to ${MAX_DAYS_AHEAD} days ahead.`,
+        `You can ask for dates up to ${MAX_DAYS_AHEAD} days ahead.`,
       );
     }
     const note =
@@ -109,10 +109,10 @@ export const request = userMutation({
         .collect()
     ).filter((l) => !isExpiredRequest(l, today));
     if (open.some((l) => l.toolId === tool._id)) {
-      throw appError("CONFLICT", "You already have an open request for this tool.");
+      throw appError("CONFLICT", "You’ve already asked for this tool. You’ll find it in Borrowing.");
     }
     if (open.length >= MAX_OPEN_REQUESTS) {
-      throw appError("LIMIT", `You can have at most ${MAX_OPEN_REQUESTS} open requests.`);
+      throw appError("LIMIT", `You have ${MAX_OPEN_REQUESTS} requests waiting already. Cancel one, or wait for a reply, then ask again.`);
     }
 
     const loanId = await ctx.db.insert("loans", {
@@ -151,12 +151,12 @@ export const approve = userMutation({
     if (isExpiredRequest(loan, today)) {
       throw appError(
         "CONFLICT",
-        "This request has expired. Ask the borrower to send new dates.",
+        "This request closed because its start date has passed.",
       );
     }
     const tool = await ctx.db.get(loan.toolId);
     if (!tool || tool.listingStatus !== "active") {
-      throw appError("CONFLICT", "This listing has been removed.");
+      throw appError("CONFLICT", "This tool has been removed.");
     }
     // Re-checked inside the transaction: serializable mutations mean two racing approvals
     // for overlapping dates cannot both commit.
@@ -223,8 +223,8 @@ export const cancel = userMutation({
         throw appError(
           "CONFLICT",
           as === "owner"
-            ? "This loan has already started. Mark it returned when the tool is back."
-            : "This loan has already started. Ask the owner to mark it returned.",
+            ? "This loan has already started. Mark it returned when it’s back."
+            : "This loan has already started. Bring it back and the lender will mark it returned.",
         );
       }
       throw conflictForStatus(loan.status);
@@ -261,7 +261,7 @@ export const markReturned = userMutation({
     if (loan.startDate > todayUtc()) {
       throw appError(
         "CONFLICT",
-        "This loan hasn't started yet. Cancel the booking instead.",
+        "This loan hasn’t started yet. Cancel the booking instead.",
       );
     }
     await ctx.db.patch(loanId, {
@@ -333,7 +333,7 @@ export const get = userQuery({
     const isParty =
       !!loan && (loan.ownerId === ctx.user._id || loan.borrowerId === ctx.user._id);
     if (!loan || (!isParty && ctx.user.role !== "admin")) {
-      throw appError("NOT_FOUND", "That request doesn't exist.");
+      throw appError("NOT_FOUND", "We couldn’t find that request.");
     }
     return toLoanView(ctx, loan, ctx.user._id, {
       today: await currentDay(ctx),

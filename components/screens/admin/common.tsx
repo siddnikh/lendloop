@@ -113,7 +113,7 @@ export function RetryAllButton({ variant = "outline", size = "sm" }: { variant?:
   });
   return (
     <ActionButton size={size} variant={variant} pending={pending} pendingLabel="Retrying…" onClick={() => void run({})}>
-      Retry All Failed
+      Retry all failed
     </ActionButton>
   );
 }

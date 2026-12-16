@@ -73,7 +73,7 @@ function LoanTable({ loans }: { loans: AdminLoanView[] }) {
             <TableHead>Borrower</TableHead>
             <TableHead>Dates</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead>Last Automation</TableHead>
+            <TableHead>Last automation</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -175,7 +175,7 @@ function LoansList({ filter, onClear }: { filter: Filter; onClear: () => void })
         pendingLabel="Loading…"
         onClick={() => loadMore(pageSize)}
       >
-        Load More
+        Load more
       </ActionButton>
     </div>
   ) : null;
@@ -191,7 +191,7 @@ function LoansList({ filter, onClear }: { filter: Filter; onClear: () => void })
           action={
             filter !== "all" ? (
               <ActionButton variant="outline" onClick={onClear}>
-                Clear Filters
+                Clear filters
               </ActionButton>
             ) : undefined
           }

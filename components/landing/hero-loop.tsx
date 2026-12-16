@@ -20,7 +20,7 @@ const BACK_CARDS: (Photo & { className: string; position?: string })[] = [
     src: "/images/stock/thumb/tent.jpg",
     width: 480,
     height: 320,
-    name: "Two-Person Tent",
+    name: "Two-person tent",
     status: "on_loan",
     statusLabel: "Back Sunday",
     className: "top-[0%] right-[0%] w-[44%] rotate-[6deg]",
@@ -30,7 +30,7 @@ const BACK_CARDS: (Photo & { className: string; position?: string })[] = [
     src: "/images/stock/thumb/stand-mixer.jpg",
     width: 480,
     height: 320,
-    name: "Stand Mixer",
+    name: "Stand mixer",
     status: "available",
     className: "bottom-[0%] left-[2%] w-[40%] -rotate-[6deg]",
   },
@@ -79,7 +79,7 @@ const DRILL: Photo = {
   srcSet: "/images/stock/thumb/cordless-drill.jpg 320w, /images/stock/cordless-drill.jpg 800w",
   width: 320,
   height: 480,
-  name: "Cordless Drill",
+  name: "Cordless drill",
   status: "available",
 };
 

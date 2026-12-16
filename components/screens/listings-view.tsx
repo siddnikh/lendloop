@@ -58,7 +58,7 @@ function ListingsListSkeleton() {
 export function ListingsSkeleton() {
   return (
     <div className="space-y-6">
-      <PageHeader title="My Listings" />
+      <PageHeader title="My tools" />
       <ListingsListSkeleton />
     </div>
   );
@@ -106,11 +106,11 @@ function ListingRow({ tool }: { tool: MyToolCard }) {
           <EllipsisVertical aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem render={<Link href={`/tools/${tool.id}/edit`} />}>Edit Tool</DropdownMenuItem>
-          <DropdownMenuItem render={<Link href="/incoming" />}>View Requests</DropdownMenuItem>
+          <DropdownMenuItem render={<Link href={`/tools/${tool.id}/edit`} />}>Edit tool</DropdownMenuItem>
+          <DropdownMenuItem render={<Link href="/incoming" />}>View requests</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>
-            Delete Tool
+            Delete tool
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -149,7 +149,7 @@ function ListingsContent() {
   if (result.status === "pending") {
     return (
       <>
-        <PageHeader title="My Listings" />
+        <PageHeader title="My tools" />
         <ListingsListSkeleton />
       </>
     );
@@ -157,7 +157,7 @@ function ListingsContent() {
   if (result.status === "error") {
     return (
       <>
-        <PageHeader title="My Listings" />
+        <PageHeader title="My tools" />
         <ErrorState title="Couldn’t load your listings" />
       </>
     );
@@ -165,17 +165,17 @@ function ListingsContent() {
   const tools = result.data;
   return (
     <>
-      <PageHeader title="My Listings" description={tools.length > 0 ? <StatStickers tools={tools} /> : undefined} />
+      <PageHeader title="My tools" description={tools.length > 0 ? <StatStickers tools={tools} /> : undefined} />
       {tools.length === 0 ? (
         <>
           <EmptyState
             illustration="empty-listings"
             title="You haven’t listed anything yet"
             body="Most loops start with a drill, a ladder or a tent. Listing takes about a minute."
-            action={<LinkButton href="/tools/new">List a Tool</LinkButton>}
+            action={<LinkButton href="/tools/new">List a tool</LinkButton>}
             secondaryAction={
               <LinkButton href="/tools" variant="outline">
-                Browse Tools
+                Browse tools
               </LinkButton>
             }
           />

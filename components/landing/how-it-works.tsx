@@ -7,17 +7,17 @@ import { cn } from "@/lib/utils";
 const STEPS: { title: string; art: StepArtName; status: DisplayStatus; body: string; tilt: string }[] = [
   { title: "List", art: "list", status: "available", body: "Add a tool you’d lend. Takes a minute.", tilt: "md:-rotate-2" },
   {
-    title: "Request",
+    title: "Ask",
     art: "request",
     status: "requested",
-    body: "Pick the days you need it. The owner gets a ping.",
+    body: "Pick the days you need it. The lender gets a ping.",
     tilt: "md:rotate-1",
   },
   {
     title: "Approve",
     art: "approve",
     status: "on_loan",
-    body: "The owner says yes. Pop round and collect it.",
+    body: "The lender says yes. Pop round and pick it up.",
     tilt: "md:-rotate-1",
   },
   {
@@ -37,7 +37,7 @@ export function HowItWorks() {
           id="how-heading"
           className="font-display text-[1.75rem] leading-[2.125rem] font-bold tracking-[-0.02em] sm:text-[2.5rem] sm:leading-[2.75rem]"
         >
-          How It Works
+          How it works
         </h2>
         <p className="max-w-[36ch] text-base text-muted-foreground">Four steps, and the tool comes home.</p>
       </div>

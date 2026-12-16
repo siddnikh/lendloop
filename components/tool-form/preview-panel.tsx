@@ -21,7 +21,7 @@ export type PreviewData = {
 
 const PHOTO_NOTE: Record<PreviewData["photo"]["source"], string> = {
   yours: "Showing your photo.",
-  stock: "A stock photo until you add your own.",
+  stock: "An example photo until you add your own.",
   none: "Add a photo or pick a category to fill this in.",
 };
 
@@ -85,7 +85,7 @@ function PreviewCard({ data }: { data: PreviewData }) {
 
 const STEPS = [
   { icon: Search, text: "Neighbours find it on Browse straight away." },
-  { icon: CalendarCheck, text: "They request dates. You approve or decline." },
+  { icon: CalendarCheck, text: "They ask for dates. You say yes or no." },
   { icon: BellRing, text: "If it runs late, we send them a friendly reminder." },
 ];
 

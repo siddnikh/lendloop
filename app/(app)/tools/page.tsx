@@ -4,7 +4,7 @@ import { BROWSE_GRID, BrowseToolCardSkeleton } from "@/components/tools/browse-t
 import { BrowseView } from "@/components/screens/browse-view";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = { title: "Browse Tools" };
+export const metadata: Metadata = { title: "Browse tools" };
 
 function BrowseSkeleton() {
   return (

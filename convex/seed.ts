@@ -252,7 +252,7 @@ export const run = internalMutation({
         kind: "tool_available",
         toolId,
         title: `${toolNames.get(seed.tool)} is free again`,
-        body: "You asked to hear when it's back. Pick your dates before someone else does.",
+        body: "You asked to hear when it’s back. It’s open for requests now.",
         link: `/tools/${toolId}`,
         createdAt: at(seed.createdDaysAgo),
         readAt: seed.readDaysAgo === undefined ? undefined : at(seed.readDaysAgo),

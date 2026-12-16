@@ -61,7 +61,7 @@ export async function requireUser(ctx: QueryCtx): Promise<Doc<"users">> {
 
 export async function requireAdmin(ctx: QueryCtx): Promise<Doc<"users">> {
   const user = await requireUser(ctx);
-  if (user.role !== "admin") throw appError("FORBIDDEN", "Admins only.");
+  if (user.role !== "admin") throw appError("FORBIDDEN", "Only admins can do that.");
   return user;
 }
 
@@ -72,16 +72,16 @@ export async function requireToolOwner(
 ): Promise<Doc<"tools">> {
   const tool = await ctx.db.get(toolId);
   if (!tool || tool.listingStatus !== "active") {
-    throw appError("NOT_FOUND", "That listing no longer exists.");
+    throw appError("NOT_FOUND", "That tool isn’t listed any more.");
   }
   if (tool.ownerId !== user._id) {
-    throw appError("FORBIDDEN", "You can only change your own listings.");
+    throw appError("FORBIDDEN", "You can only change your own tools.");
   }
   return tool;
 }
 
 const FORBIDDEN_MESSAGES: Record<LoanParty, string> = {
-  owner: "Only the tool's owner can do that.",
+  owner: "Only the person lending this tool can do that.",
   borrower: "Only the borrower can do that.",
 };
 
@@ -100,7 +100,7 @@ export async function requireLoanParty(
         ? "borrower"
         : null;
   // Non-parties get NOT_FOUND, never FORBIDDEN, so loan ids can't be probed for existence.
-  if (!loan || !as) throw appError("NOT_FOUND", "That request doesn't exist.");
+  if (!loan || !as) throw appError("NOT_FOUND", "We couldn’t find that request.");
   if (!allowed.includes(as)) {
     throw appError("FORBIDDEN", FORBIDDEN_MESSAGES[allowed[0]]);
   }

@@ -47,7 +47,7 @@ function LoanLoader({ loanId }: { loanId: Id<"loans"> }) {
           illustration="no-results"
           title="We couldn’t find that loan"
           body="It may not exist, or it isn’t one of yours."
-          action={<LinkButton href="/requests">Go to My Requests</LinkButton>}
+          action={<LinkButton href="/requests">Go to Borrowing</LinkButton>}
         />
       );
     }
@@ -91,7 +91,7 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
   const status = loanDisplayStatus(loan);
   const who = people(loan);
   const backHref = loan.myRole === "owner" ? "/incoming" : loan.myRole === "admin" ? "/admin" : "/requests";
-  const backLabel = loan.myRole === "owner" ? "Incoming" : loan.myRole === "admin" ? "Admin" : "My Requests";
+  const backLabel = loan.myRole === "owner" ? "Lending" : loan.myRole === "admin" ? "Admin" : "Borrowing";
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
@@ -141,7 +141,7 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
       {loan.note ? (
         <section aria-labelledby="note-heading" className="space-y-2">
           <h2 id="note-heading" className="text-base font-semibold">
-            {loan.myRole === "borrower" ? "Your Message" : `Message From ${personName(loan.counterpart, "borrower", { capitalize: true })}`}
+            {loan.myRole === "borrower" ? "Your message" : `Message from ${personName(loan.counterpart, "borrower", { capitalize: true })}`}
           </h2>
           <blockquote className="rounded-2xl bg-muted px-4 py-3 whitespace-pre-line break-words text-pretty">“{loan.note}”</blockquote>
         </section>
@@ -150,7 +150,7 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
       {loan.status === "declined" && loan.declineReason ? (
         <section aria-labelledby="reason-heading" className="space-y-2">
           <h2 id="reason-heading" className="text-base font-semibold">
-            Reason Given
+            Reason given
           </h2>
           <blockquote className="rounded-2xl bg-muted px-4 py-3 break-words">“{loan.declineReason}”</blockquote>
         </section>
@@ -229,17 +229,17 @@ function DueCard({ loan, status }: { loan: LoanDetail; status: Status }) {
   let next: string | null = null;
   if (status === "approved") {
     const pickUp = when(today, loan.startDate);
-    headline = `Pick-up ${pickUp} · ${formatDay(loan.startDate, true)}`;
-    if (borrower) next = `Arrange the pick-up with ${lender}. It’s yours until ${formatDay(loan.endDate, true)}.`;
-    if (owner) next = `Arrange the hand-over with ${personName(loan.counterpart, "borrower")}. You can still cancel the booking before then.`;
+    headline = `Pickup ${pickUp} · ${formatDay(loan.startDate, true)}`;
+    if (borrower) next = `Pop round to ${lender} to pick it up. It’s yours until ${formatDay(loan.endDate, true)}.`;
+    if (owner) next = `${personName(loan.counterpart, "borrower", { capitalize: true })} will pop round to pick it up. You can still cancel the booking before then.`;
   } else if (status === "overdue") {
     headline = `Overdue by ${plural(daysOverdue(loan.endDate, today), "day")}`;
-    if (borrower) next = `It was due back on ${formatDay(loan.endDate, true)}. Please return it to ${lender} as soon as you can.`;
+    if (borrower) next = `It was due back on ${formatDay(loan.endDate, true)}. Please drop it back to ${lender} when you can.`;
     if (owner) next = `${Borrower} gets a daily reminder until it’s back. Mark it returned once you have it.`;
   } else {
     headline = `Due back ${when(today, loan.endDate)} · ${formatDay(loan.endDate, true)}`;
-    if (borrower) next = `Hand it back to ${lender}. They’ll mark it returned.`;
-    if (owner) next = `When ${personName(loan.counterpart, "borrower")} hands it back, mark it returned.`;
+    if (borrower) next = `Bring it back to ${lender}. They’ll mark it returned.`;
+    if (owner) next = `When ${personName(loan.counterpart, "borrower")} brings it back, mark it returned.`;
   }
 
   return (
@@ -344,7 +344,7 @@ function cancelledText(loan: LoanDetail, owner: string, borrower: string) {
     case "listing_removed":
       return "The listing was removed, so the request was cancelled";
     case "expired":
-      return "The request expired before anyone replied";
+      return "The request closed because the start date passed";
     default:
       return "The request was cancelled";
   }
@@ -467,7 +467,7 @@ function Timeline({ loan }: { loan: LoanDetail }) {
       </ol>
       {automation.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No automated activity yet. Notifications and reminders for this loan will show here.
+          Nothing sent yet. Messages and reminders about this loan will show here.
         </p>
       ) : null}
     </section>

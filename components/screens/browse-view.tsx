@@ -69,7 +69,7 @@ function BrowseHeader() {
   const count = all.status === "success" ? all.data.length : undefined;
   return (
     <PageHeader
-      title="Browse Tools"
+      title="Browse tools"
       description={count === undefined ? " " : `${plural(count, "tool")} from your neighbours`}
     />
   );
@@ -80,7 +80,7 @@ function SearchField({ initial, onCommit }: { initial: string; onCommit: (value:
   const [lastSeen, setLastSeen] = useState(initial);
   const [committed, setCommitted] = useState(initial);
 
-  // Adopt URL changes we didn't make ourselves (Clear Filters, back/forward).
+  // Adopt URL changes we didn't make ourselves (Clear filters, back/forward).
   if (initial !== lastSeen) {
     setLastSeen(initial);
     if (initial !== committed) {
@@ -111,7 +111,7 @@ function SearchField({ initial, onCommit }: { initial: string; onCommit: (value:
         autoComplete="off"
         spellCheck={false}
         enterKeyHint="search"
-        placeholder="Search tools…"
+        placeholder="Search for a drill, ladder, tent…"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         className="h-11 pl-9 text-base shadow-xs md:max-w-md md:text-sm"
@@ -178,7 +178,7 @@ function ToolResults({
     const filtered = tools.data.filter(
       (tool) => (!availableOnly || tool.availability !== "on_loan") && (!deferredQuery || matches(tool, deferredQuery)),
     );
-    // Out-on-loan tools stay listed (with Notify Me) but sort after the ones you can borrow today.
+    // Out-on-loan tools stay listed (with Notify me) but sort after the ones you can borrow today.
     return filtered.sort((a, b) => Number(a.availability === "on_loan") - Number(b.availability === "on_loan"));
   }, [tools, availableOnly, deferredQuery]);
 
@@ -205,7 +205,7 @@ function ToolResults({
         illustration="empty-tools"
         title="No tools in the loop yet"
         body="Be the first. List something you’d lend a neighbour."
-        action={<LinkButton href="/tools/new">List a Tool</LinkButton>}
+        action={<LinkButton href="/tools/new">List a tool</LinkButton>}
       />
     );
   }
@@ -231,12 +231,12 @@ function ToolResults({
             <>
               {filtersActive ? (
                 <ActionButton variant="outline" onClick={onClear}>
-                  Clear Filters
+                  Clear filters
                 </ActionButton>
               ) : null}
               {availableOnly ? (
                 <ActionButton variant={filtersActive ? "ghost" : "outline"} onClick={onIncludeOnLoan}>
-                  Include On-Loan Tools
+                  Show tools that are out
                 </ActionButton>
               ) : null}
             </>
@@ -245,7 +245,7 @@ function ToolResults({
             category || !availableOnly ? (
               <LinkButton href={category ? `/tools/new?category=${category}` : "/tools/new"} variant="ghost">
                 <Plus aria-hidden="true" />
-                List a Tool
+                List a tool
               </LinkButton>
             ) : null
           }
@@ -255,13 +255,13 @@ function ToolResults({
   }
 
   const shown = visible.slice(0, limit);
-  // Read the live row so the open quick view follows Notify Me and availability changes.
+  // Read the live row so the open quick view follows Notify me and availability changes.
   const quickTool = quick ? (tools.data.find((t) => t.id === quick.id) ?? null) : null;
   const outCount = visible.filter((t) => t.availability === "on_loan").length;
   return (
     <div className="space-y-4">
       <ResultsLine
-        text={`Showing ${plural(visible.length, noun)}${availableOnly ? " available now" : ""}${deferredQuery ? ` matching “${deferredQuery}”` : ""}${!availableOnly && outCount > 0 ? `. ${outCount} out on loan, tap Notify Me to hear when ${outCount === 1 ? "it’s" : "they’re"} free.` : ""}`}
+        text={`Showing ${plural(visible.length, noun)}${availableOnly ? " available now" : ""}${deferredQuery ? ` matching “${deferredQuery}”` : ""}${!availableOnly && outCount > 0 ? `. ${outCount} out right now. Tap Notify me to hear when ${outCount === 1 ? "it’s" : "they’re"} free.` : ""}`}
       />
       <ul className={BROWSE_GRID}>
         {shown.map((tool, i) => (
@@ -278,7 +278,7 @@ function ToolResults({
       <div className="flex justify-center pt-2">
         {visible.length > limit ? (
           <ActionButton variant="outline" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
-            Load More
+            Load more
           </ActionButton>
         ) : visible.length > PAGE_SIZE ? (
           <p className="text-sm text-muted-foreground">That’s every tool.</p>

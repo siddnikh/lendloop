@@ -13,10 +13,10 @@ Several reviewers may use the same accounts, so something on the list may alread
 
 ## As Alex
 
-- [ ] **Incoming requests:** approve one pending request and decline another, adding a short reason.
+- [ ] **Lending:** approve one pending request and decline another, adding a short reason.
 - [ ] **Mark the pressure washer returned.** It's out with Arjun right now.
 - [ ] **Find the overdue tent.** Bo was due to bring it back a few days ago, and the request shows as overdue.
-- [ ] **My requests:** look at a request in each state (pending, approved, on loan, returned, declined with the lender's reason, and cancelled). Cancel the pending kayak request if you like.
+- [ ] **Borrowing:** look at a request in each state (pending, approved, on loan, returned, declined with the lender's reason, and cancelled). Cancel the pending kayak request if you like.
 - [ ] **Notifications:** there are two unread "free again" alerts in the bell.
 - [ ] **Browse:** request something, for example the bluetooth speaker or the projector, from tomorrow onwards.
 - [ ] **Notify me:** Alex is watching Jordan's projector, which is out on loan. Sign in as Jordan, mark it returned, then come back as Alex to see the new alert.

@@ -110,7 +110,7 @@ function NotificationsPanel({ unreadCount, onNavigate }: { unreadCount: number; 
     } catch (error) {
       console.error(error);
       toast.error("Couldn’t mark everything as read. Check your connection and try again.", {
-        action: { label: "Try Again", onClick: () => void readAll() },
+        action: { label: "Try again", onClick: () => void readAll() },
       });
     } finally {
       inFlight.current = false;
@@ -129,7 +129,7 @@ function NotificationsPanel({ unreadCount, onNavigate }: { unreadCount: number; 
           className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-link transition-[background-color,opacity,scale] duration-[120ms] hover:bg-accent active:scale-[0.96] disabled:pointer-events-none disabled:opacity-45"
         >
           {markingAll ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <CheckCheck aria-hidden="true" className="size-4" />}
-          {markingAll ? "Marking…" : "Mark All Read"}
+          {markingAll ? "Marking…" : "Mark all as read"}
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -152,7 +152,7 @@ function NotificationsPanel({ unreadCount, onNavigate }: { unreadCount: number; 
               className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium shadow-xs ring-1 ring-border hover:bg-accent"
             >
               <RotateCcw aria-hidden="true" className="size-4" />
-              Try Again
+              Try again
             </button>
           </div>
         ) : list.data.length === 0 ? (
@@ -162,7 +162,7 @@ function NotificationsPanel({ unreadCount, onNavigate }: { unreadCount: number; 
             </span>
             <p className="font-medium">Nothing here yet</p>
             <p className="text-sm text-pretty text-muted-foreground">
-              Tap ‘Notify Me’ on a tool that’s out and we’ll tell you here when it’s free.
+              Tap Notify me on a tool that’s out and we’ll tell you here when it’s free.
             </p>
           </div>
         ) : (

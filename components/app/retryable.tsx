@@ -4,7 +4,7 @@ import { createContext, useContext, useReducer, type ReactNode } from "react";
 
 const RetryContext = createContext<(() => void) | null>(null);
 
-// Remounting the subtree re-subscribes its Convex queries, which is how "Try Again" re-runs a failed load.
+// Remounting the subtree re-subscribes its Convex queries, which is how "Try again" re-runs a failed load.
 export function Retryable({ children }: { children: ReactNode }) {
   const [attempt, retry] = useReducer((n: number) => n + 1, 0);
   return (

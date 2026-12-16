@@ -40,7 +40,7 @@ function RemoveDialog({ tool, onClose }: { tool: ToolCard | null; onClose: () =>
       onOpenChange={(open) => !open && close()}
       title={tool ? `Remove ${tool.name} by ${tool.owner.firstName}?` : "Remove listing?"}
       description="Pending requests and bookings that haven’t started are cancelled and their borrowers notified. A loan already under way stays open until it’s returned."
-      confirmLabel="Remove Listing"
+      confirmLabel="Remove listing"
       pendingLabel="Removing…"
       pending={pending}
       destructive
@@ -109,7 +109,7 @@ export function ListingsTab() {
                 className="text-destructive hover:text-destructive"
                 onClick={() => setTarget(tool)}
               >
-                Remove Listing
+                Remove listing
               </ActionButton>
             </li>
           ))}

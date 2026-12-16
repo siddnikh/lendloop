@@ -153,7 +153,7 @@ function Records({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
           { value: "loans", label: "Loans" },
           { value: "listings", label: "Listings", count: listingCount },
           { value: "lenders", label: "Lenders", count: lenderCount },
-          { value: "integration", label: "Notification Log", count: issueCount || undefined },
+          { value: "integration", label: "Notification log", count: issueCount || undefined },
         ]}
       >
         <TabsContent value="loans" className="mt-4">
@@ -180,7 +180,7 @@ function Records({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
           <TabIntro
             title="Lenders"
             count={lenderCount !== undefined ? plural(lenderCount, "lender") : undefined}
-            purpose="Neighbours with at least one active listing. Mark reliable ones as Trusted Lenders."
+            purpose="Neighbours with at least one tool listed. Mark reliable ones as trusted lenders."
           />
           <Retryable>
             <LendersTab />
@@ -188,7 +188,7 @@ function Records({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
         </TabsContent>
         <TabsContent value="integration" className="mt-4">
           <TabIntro
-            title="Notification Log"
+            title="Notification log"
             count={issueCount ? `${issueCount} to review` : undefined}
             purpose="Messages LendLoop hands to n8n for Discord, and anything that went wrong on the way."
           />

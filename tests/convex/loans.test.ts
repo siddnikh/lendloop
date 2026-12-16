@@ -331,7 +331,7 @@ describe("owner cancels a booking", () => {
     const loan = await request(b.client, toolId, "2026-12-20", "2026-12-21");
     await a.client.mutation(api.loans.approve, { loanId: loan });
     const err = await expectAppError(a.client.mutation(api.loans.markReturned, { loanId: loan }), "CONFLICT");
-    expect(err.message).toBe("This loan hasn't started yet. Cancel the booking instead.");
+    expect(err.message).toBe("This loan hasn’t started yet. Cancel the booking instead.");
   });
 });
 

@@ -10,7 +10,7 @@ const META: Record<DisplayStatus, { icon: keyof typeof stateIcons; className: st
   available: { icon: "available", className: "bg-status-available text-status-available-foreground", label: "Available" },
   requested: { icon: "requested", className: "bg-status-requested text-status-requested-foreground", label: "Requested" },
   approved: { icon: "on-loan", className: "bg-status-on-loan text-status-on-loan-foreground", label: "Approved" },
-  on_loan: { icon: "on-loan", className: "bg-status-on-loan text-status-on-loan-foreground", label: "On Loan" },
+  on_loan: { icon: "on-loan", className: "bg-status-on-loan text-status-on-loan-foreground", label: "On loan" },
   overdue: { icon: "overdue", className: "bg-status-overdue text-status-overdue-foreground", label: "Overdue" },
   returned: { icon: "returned", className: "bg-status-returned text-status-returned-foreground", label: "Returned" },
   declined: { icon: "declined", className: "bg-status-declined text-status-declined-foreground", label: "Declined" },

@@ -70,7 +70,7 @@ export function ErrorState({
       {retry ? (
         <ActionButton variant="outline" className="mt-6" onClick={retry}>
           <RotateCcw aria-hidden="true" />
-          Try Again
+          Try again
         </ActionButton>
       ) : null}
     </div>

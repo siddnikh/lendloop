@@ -9,7 +9,7 @@ I built LendLoop as a take-home project for Fluence International. Once the firs
 3. **Explain how it works where the decision happens.** Listing and borrowing each come with a short "how it works".
 4. **The main action is never one click away from where you are.** You can request a tool from the card, from a quick-view window, and from the tool's page.
 5. **Unavailable is not invisible.** Tools out on loan stay on the page, say when they are back, and offer "Notify me".
-6. **Real photos beat clever icons.** Listings show the owner's photo; choices use real stock photos.
+6. **Real photos beat clever icons.** Tools show the lender's photo; choices use real stock photos.
 7. **Choices are concrete and the interface reacts.** Conditions are described by how the tool feels to use, and typing a tool's name updates the category and the preview.
 8. **Previews look like previews.** "What neighbours will see" sits in its own frame, clearly apart from the form.
 9. **Status changes feel like something happened.** Colour, an icon and words together; upcoming steps carry a little anticipation.

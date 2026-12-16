@@ -20,8 +20,8 @@ export function requireLength(
     throw appError(
       "INVALID_INPUT",
       min > 0
-        ? `${field} must be between ${min} and ${max} characters.`
-        : `${field} must be at most ${max} characters.`,
+        ? `${field} needs to be ${min} to ${max} characters.`
+        : `${field} can be up to ${max} characters.`,
     );
   }
   return value;

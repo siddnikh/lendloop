@@ -15,7 +15,7 @@ import { categoryLabel } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
 const PREVIEW_LIMIT = 12;
-// Phones get fewer stickers so "How It Works" isn't three screens down.
+// Phones get fewer stickers so "How it works" isn't three screens down.
 const MOBILE_LIMIT = 8;
 const GRID = "grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-6 lg:grid-cols-4";
 const BOARD = "space-y-8 sm:space-y-10";
@@ -55,7 +55,7 @@ function BoardHeading({ count }: { count?: number }) {
         id="board-heading"
         className="font-display text-[1.75rem] leading-[2.125rem] font-bold tracking-[-0.02em] sm:text-[2.5rem] sm:leading-[2.75rem]"
       >
-        In the Loop Right Now
+        In the loop right now
       </h2>
       <p aria-live="polite" className="min-h-6 text-base text-muted-foreground tabular-nums">
         {count === undefined ? "" : `${plural(count, "tool")} ready to borrow`}
@@ -108,7 +108,7 @@ function LiveBoard() {
         <EmptyState
           illustration="empty-tools"
           title="No tools in the loop yet"
-          body="Sign in and list the first one."
+          body="Join and list the first one."
           action={<SignInCta />}
         />
       </>

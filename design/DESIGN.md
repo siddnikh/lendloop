@@ -54,8 +54,8 @@ LendLoop talks like a helpful neighbour: short, specific, in the second person, 
 
 **Rules**
 
-1. **Name the thing.** "Request to Borrow", not "Submit". "Save Changes", not "OK". Every button says what happens when you press it.
-2. **Title Case for buttons, headings and nav** (Chicago style). Sentence case for body text, helper text and toasts. One exception: the sign-in CTA keeps the spec's wording, "Sign in to lend or borrow", because it reads as a sentence and is quoted from the brief.
+1. **Name the thing.** "Ask to borrow", not "Submit". "Save changes", not "OK". Every button says what happens when you press it.
+2. **Sentence case everywhere:** buttons, headings, nav, tabs, badges, categories, dialog titles, page titles and toasts. Capitalise only the first word and proper nouns (LendLoop, Discord), plus nav destinations named in a sentence ("You’ll see the answer in Borrowing"). Title Case read formal, like a SaaS dashboard, and the app was running two systems at once (Title Case buttons beside sentence-case empty states). One rule reads like a person talking and removes edge cases like "Or Book Later Dates". This replaces the earlier Title Case rule.
 3. **Second person, active voice.** "You haven't listed anything yet", not "No listings have been created".
 4. **Numerals for counts.** "3 days", "12 tools". Dates and times always go through `Intl.DateTimeFormat` in the viewer's locale. Lists show relative times ("2 days ago") with the absolute time in a tooltip and in the `<time dateTime>` attribute.
 5. **Typography:** use `…` not `...`, curly quotes and apostrophes (’ “ ”), and a non-breaking space in "LendLoop" lockups and in units (`3&nbsp;days`).
@@ -73,18 +73,18 @@ Use exactly these labels everywhere, so one intent always has one label.
 | Intent | Label | In-flight label | Success confirmation |
 |---|---|---|---|
 | Start auth (signed out) | Sign in to lend or borrow | (Clerk modal opens; deep links go to `/sign-in`) | n/a |
-| Create a listing | List a Tool | Listing your tool… | Toast: "Listed. Neighbours can now request your {tool}." |
-| Edit a listing | Save Changes | Saving… | Toast: "Changes saved" |
-| Delete own listing | Delete Tool | Deleting… | Toast with **Undo** (6 s): "{tool} deleted" |
-| Request a tool | Request to Borrow | Sending request… | Toast: "Request sent. We'll tell {owner} now." and the request appears in My Requests |
-| Withdraw own request | Cancel Request | Cancelling… | Toast: "Request cancelled" |
-| Approve | Approve | Approving… | Row moves to "Approved" with toast: "Approved. {borrower} has been notified." |
-| Decline | Decline | Declining… | Toast: "Declined. {borrower} has been notified." |
-| Confirm return | Mark Returned | Saving… | Status badge flips to Returned; the loop-closed celebration plays; toast: "Loop closed. Thanks for lending your {tool}." |
-| Admin remove listing | Remove Listing | Removing… | Toast: "Listing removed and logged" |
-| Admin trust | Mark as Trusted | Saving… | Badge appears next to the name; toast: "{name} is now a Trusted Lender" |
-| Admin untrust | Remove Trusted Badge | Saving… | Toast: "Trusted Lender badge removed" |
-| Retry after failure | Try Again | (re-runs the same request) | Normal success copy |
+| Create a listing | List a tool | Listing your tool… | Toast: "Listed. Neighbours can ask to borrow your {tool} now." |
+| Edit a listing | Save changes | Saving… | Toast: "Changes saved" |
+| Delete own listing | Delete tool | Deleting… | Toast with **Undo** (6 s): "{tool} deleted" |
+| Request a tool | Ask to borrow | Sending request… | In-place notice "Request sent to {lender}" plus toast "Request sent. We’ll let {lender} know." The request appears in Borrowing |
+| Withdraw own request | Cancel request (Cancel booking once approved) | Cancelling… | Toast: "Request cancelled" (or "Booking cancelled. We’ve let {lender} know.") |
+| Approve | Approve | Approving… | Row moves to "Approved" with toast: "Approved. We’ve let {borrower} know." |
+| Decline | Decline | Declining… | Toast: "Declined. We’ve let {borrower} know." |
+| Confirm return | Mark as returned (dialog confirm: "Yes, it’s back") | Saving… | Status badge flips to Returned; the loop-closed celebration plays; toast: "Loop closed. Thanks for lending your {tool}." |
+| Admin remove listing | Remove listing | Removing… | Toast: "Listing removed and logged" |
+| Admin trust | Mark as trusted | Saving… | Badge appears next to the name; toast: "{name} is now a trusted lender" |
+| Admin untrust | Remove badge | Saving… | Toast: "Trusted lender badge removed" |
+| Retry after failure | Try again | (re-runs the same request) | Normal success copy |
 
 ### Error message pattern
 
@@ -92,14 +92,14 @@ Every error answers: what failed, why (if known), and what to do now, with the a
 
 | Situation | Copy | Action |
 |---|---|---|
-| Network or 5xx on any write | "Couldn't send your request. Check your connection and try again." (verb changes per action) | **Try Again** re-runs the same mutation. Form input is kept. |
-| List failed to load | "Couldn't load tools. This is usually a brief connection issue." | **Try Again** |
+| Network or 5xx on any write | "Couldn't send your request. Check your connection and try again." (verb changes per action) | **Try again** re-runs the same mutation. Form input is kept. |
+| List failed to load | "Couldn't load tools. This is usually a brief connection issue." | **Try again** |
 | Dates overlap an existing loan | Inline under the date field: "Those dates overlap another loan. Pick dates after {date}." | Calendar reopens with the clash highlighted |
 | End date before start, or range over 14 days | Inline: "Loans can be up to 14 days. Pick an end date on or before {date}." | Focus moves to the date field |
 | Request no longer pending (someone acted first) | "This request was already {approved/declined/cancelled}." | List refreshes in place; no retry offered |
-| Tool removed while viewing | "This tool is no longer listed. Its owner or a moderator removed it." | **Browse Tools** |
-| Not allowed (server RBAC said no) | "Only the tool's owner can do that." / "Only admins can do that." | **Go Back** |
-| Session expired | "Your session ended. Sign in again to pick up where you left off." | **Sign In**, returns to the same URL |
+| Tool removed while viewing | "This tool is no longer listed. Its owner or a moderator removed it." | **Browse tools** |
+| Not allowed (server RBAC said no) | "Only the person lending this tool can do that." / "Only admins can do that." | **Go back** |
+| Session expired | "Your session ended. Sign in again to pick up where you left off." | **Sign in**, returns to the same URL |
 | Required field empty | Inline: "Add a name so neighbours know what it is." | First invalid field gets focus on submit |
 | Offline | Banner: "You're offline. Changes will fail until you reconnect." | Disappears on reconnect |
 
@@ -111,13 +111,13 @@ An empty state says why it's empty and offers the one next step. It never appear
 
 | Where | Heading | Body | Action | Art |
 |---|---|---|---|---|
-| Browse, nothing listed yet | No tools in the loop yet | Be the first. List something you'd lend a neighbour. | List a Tool | `empty-tools.svg` |
-| Browse, filters match nothing | No {category} tools available | Try another category, or include tools that are on loan right now. | Clear Filters | `no-results.svg` |
-| My Listings | You haven't listed anything yet | Most loops start with a drill, a ladder or a tent. | List a Tool | `empty-listings.svg` |
-| My Requests | No requests yet | When you ask to borrow something, you'll track it here. | Browse Tools | `empty-requests.svg` |
-| Incoming Requests | No one's asked yet | Requests for your tools land here. You'll also get a Discord notification. | View My Listings | `empty-incoming.svg` |
-| Loan activity | No automated activity yet | Notifications and reminders for this loan will show here. | none | none (text only) |
-| Admin, any tab with no rows | Nothing to review | No loans match this filter. | Clear Filters | none |
+| Browse, nothing listed yet | No tools in the loop yet | Be the first. List something you'd lend a neighbour. | List a tool | `empty-tools.svg` |
+| Browse, filters match nothing | No {category} tools available | Try another category, or include tools that are on loan right now. | Clear filters | `no-results.svg` |
+| My tools | You haven’t listed anything yet | Most loops start with a drill, a ladder or a tent. | List a tool | `empty-listings.svg` |
+| Borrowing | Nothing borrowed yet | Find something a neighbour has listed and ask to borrow it. Your requests and loans show up here. | Browse tools | `empty-requests.svg` |
+| Lending | No one’s asked yet | Requests for your tools land here, and we’ll ping you on Discord too. | Go to My tools | `empty-incoming.svg` |
+| Loan activity | Nothing sent yet | Messages and reminders about this loan will show here. | none | none (text only) |
+| Admin, any tab with no rows | Nothing to review | No loans match this filter. | Clear filters | none |
 
 ---
 
@@ -149,13 +149,13 @@ shadcn's `--accent` is **not** the brand accent above. It is the quiet hover/sel
 |---|---|---|---|---|---|
 | Available | Tool | `status-available` | `available.svg` / `CircleCheck` | Available | Everyone, including signed out |
 | Requested | Request | `status-requested` | `requested.svg` / `Clock` | Requested | Borrower, owner, admin |
-| On loan (approved) | Tool, loan | `status-on-loan` | `on-loan.svg` / `ArrowRightLeft` | On Loan, or "Approved · starts {date}" before the start date | Everyone (tool level shows "On loan until {date}") |
+| On loan (approved) | Tool, loan | `status-on-loan` | `on-loan.svg` / `ArrowRightLeft` | On loan, or "Approved · starts {date}" before the start date | Everyone (tool level shows "On loan until {date}") |
 | Overdue | Loan | `status-overdue` | `overdue.svg` / `AlarmClock` | Overdue · {n} days | Borrower, owner, admin only. Other neighbours just see "On loan". We don't shame borrowers in public. |
 | Returned | Loan | `status-returned` | `returned.svg` / `Undo2` | Returned | Borrower, owner, admin |
 | Declined | Request | `status-declined` | `declined.svg` / `CircleX` | Declined | Borrower, owner, admin |
 | Cancelled | Request | `status-declined` | `CircleX` | Cancelled | Borrower, owner, admin |
 
-The On Loan badge is the one inverted badge: an ink pill with yellow text in light mode and a yellow pill with ink text in dark. It is the "busy" state people scan for, so it gets the most contrast.
+The On loan badge is the one inverted badge: an ink pill with yellow text in light mode and a yellow pill with ink text in dark. It is the "busy" state people scan for, so it gets the most contrast.
 
 Badge recipe ("sticker"): `inline-flex items-center gap-1.5 rounded-full pl-2 pr-2.5 h-6 text-xs font-semibold bg-status-{x} text-status-{x}-foreground shadow-xs ring-2 ring-card` with a 14px icon (`aria-hidden`), and the label as real text. When a status changes in place, the colours cross-fade and the icon scales 0.25 → 1 with a 4px blur over 300ms; nothing animates on first paint.
 
@@ -301,7 +301,7 @@ Inter and serif display faces were ruled out deliberately: Inter reads as "defau
 | Token | Use | Size / line height | Weight | Family |
 |---|---|---|---|---|
 | `display` | Landing headline | 36/40 → 56/60, tracking -0.03em | 700 | Bricolage |
-| `h1` | Page title ("My Listings") | 28/34 → 32/38, tracking -0.02em | 650 | Bricolage |
+| `h1` | Page title ("My tools") | 28/34 → 32/38, tracking -0.02em | 650 | Bricolage |
 | `h2` | Section and card-group title | 20/28 | 600 | Geist |
 | `h3` | Card title (tool name) | 16/24 | 600 | Geist |
 | `body` | Default text | 16/24 (never below 16px in inputs, so iOS doesn't zoom) | 400 | Geist |
@@ -375,15 +375,15 @@ Motion explains what changed. It never decorates, with one exception: **three ea
 
 | Category | Icon file | Spot art (`illustrations/category/`) |
 |---|---|---|
-| Power Tools | `category/power-tools.svg` | Cordless drill |
-| Hand Tools | Lucide `Hammer` (small icon only) | Claw hammer and a nail |
+| Power tools | `category/power-tools.svg` | Cordless drill |
+| Hand tools | Lucide `Hammer` (small icon only) | Claw hammer and a nail |
 | Garden | `category/garden.svg` | Watering can |
 | Kitchen | `category/kitchen.svg` | Lidded pot with steam |
 | Camping | `category/camping.svg` | Tent beside a pine |
 | Cleaning | `category/cleaning.svg` | Spray bottle with bubbles |
-| Home Appliances | Lucide `Microwave` (small icon only) | Front-loading washing machine |
-| Party & Events | Lucide `PartyPopper` (small icon only) | Party popper under string lights |
-| Sports & Outdoors | Lucide `Bike` (small icon only) | Bicycle |
+| Home appliances | Lucide `Microwave` (small icon only) | Front-loading washing machine |
+| Party & events | Lucide `PartyPopper` (small icon only) | Party popper under string lights |
+| Sports & outdoors | Lucide `Bike` (small icon only) | Bicycle |
 | Other | `category/other.svg` | Open cardboard box |
 
 State icons (`icons/state/`): `available`, `requested`, `on-loan`, `overdue`, `returned`, `declined`, `trusted-lender`, `reminder-sent`. Each maps to a Lucide equivalent (see the status table), so the build can start with Lucide and swap in the custom set later.
@@ -421,15 +421,15 @@ A few common design guidelines pull in different directions here. These are the 
 | `ToolCard` | `CategoryArt` band, name (2-line clamp), category · condition, then a footer with the availability sticker and the owner (`NeighbourAvatar` xs + first name + Trusted badge) or a "Yours" sticker | Whole card is one `<Link>`; the footer never wraps (upcoming bookings are a calendar icon, not text). Below 480px the art sits left as an 88px square. `ToolCardPreview` shows dashed "Pick a category / condition" pills for unpicked fields |
 | `PublicToolCard` | Category tile, name, category. Nothing else. | Landing page; no owner, no status beyond "available" (the list only includes available tools) |
 | `StatusBadge` | `status` prop → token, icon and label | The only way to render status |
-| `CategoryFilter` | Horizontally scrolling `ToggleGroup` of chips with icons: All, Power Tools, Hand Tools, Garden, Kitchen, Camping, Cleaning, Home Appliances, Party & Events, Sports & Outdoors, Other | Single-select, synced to `?category=` |
+| `CategoryFilter` | Horizontally scrolling `ToggleGroup` of chips with icons: All, Power tools, Hand tools, Garden, Kitchen, Camping, Cleaning, Home appliances, Party & events, Sports & outdoors, Other | Single-select, synced to `?category=` |
 | `AvailabilityToggle` | `Switch` "Available now only" | Synced to `?available=1` |
 | `DateRangeField` | Button showing "Fri 12 – Sun 14 Dec · 3 days" that opens `Calendar mode="range"` in a `Popover` (≥ md) or `Drawer` (< md) | Disabled: past dates, dates already booked, more than 14 days in range |
-| `RequestRow` | Tool, counterpart's first name, dates, status, actions | Used in My Requests, Incoming and Admin (mobile) |
+| `RequestRow` | Tool, counterpart's first name, dates, status, actions | Used in Borrowing, Lending and Admin (mobile) |
 | `ActivityTimeline` | Vertical list of loan events with icon, sentence, relative time and delivery state | Loan detail |
-| `TrustedBadge` | Shield-check icon + "Trusted Lender", `text-link` | Tooltip: "Verified by a LendLoop admin" |
+| `TrustedBadge` | Shield-check icon + "Trusted lender", `text-link` | Tooltip: "Verified by a LendLoop admin" |
 | `EmptyState` | Illustration, heading, body, one action | Copy from the table in section 3 |
-| `ErrorState` | `error.svg`, "Couldn't load {thing}", reason, **Try Again** | Used by every list's error boundary |
-| `ConfirmDialog` | `AlertDialog` naming the object and consequence | For Delete Tool, Decline, Remove Listing |
+| `ErrorState` | `error.svg`, "Couldn't load {thing}", reason, **Try again** | Used by every list's error boundary |
+| `ConfirmDialog` | `AlertDialog` naming the object and consequence | For Delete tool, Decline, Remove listing |
 | `ThemeToggle` | Light / Dark / System (`next-themes`) segmented control | Landing footer |
 | `AccountMenu` | Avatar trigger opening a `DropdownMenu`: name and email, Manage Account (`clerk.openUserProfile()`), Admin (admins only), Theme as a Light / Dark / System radio group, Sign Out (returns to `/`) | Replaces Clerk's `UserButton`; shows the Clerk photo when the user has one |
 | `NeighbourAvatar` | Initials on a deterministic tone; marigold with a ring for "You" | `aria-hidden`; the name is always rendered as text beside it |
@@ -451,9 +451,9 @@ A few common design guidelines pull in different directions here. These are the 
 | `/tools?category=&available=&q=` | Browse | Signed in |
 | `/tools/[id]` | Tool detail + borrow request | Signed in |
 | `/tools/new`, `/tools/[id]/edit` | List / edit a tool | Signed in; edit is owner only |
-| `/listings` | My Listings | Signed in |
-| `/requests?status=` | My Requests (things I asked to borrow) | Signed in |
-| `/incoming?status=` | Incoming Requests (requests for my tools) | Signed in |
+| `/listings` | My tools | Signed in |
+| `/requests?status=` | Borrowing (things I asked to borrow) | Signed in |
+| `/incoming?status=` | Lending (requests for my tools) | Signed in |
 | `/loans/[id]` | Loan detail + activity | Borrower, owner or admin |
 | `/admin?tab=loans|listings|lenders&status=` | Admin console | Admin |
 
@@ -461,13 +461,13 @@ Filters, tabs and status segments live in the URL, so every view can be linked a
 
 **Mobile (< md): bottom tab bar.** Five slots, 64px tall plus the safe-area inset, labels always visible:
 
-`Browse` · `Requests` · **`List`** (centre, a 48px marigold circle with a plus) · `Incoming` (with an unread count badge) · `Listings`
+`Browse` · `Borrowing` · **`List`** (centre, a 48px marigold circle with a plus) · `Lending` (with an unread count badge) · `My tools`
 
-A bottom bar beats a hamburger sheet here because the four destinations are used constantly, are all reachable by thumb, and the Incoming badge stays visible instead of hiding behind a menu. The top bar on mobile is just the logo lockup (links to Browse) and the `AccountMenu`; the page `h1` is the title, so it is never shown twice.
+A bottom bar beats a hamburger sheet here because the four destinations are used constantly, are all reachable by thumb, and the Lending badge stays visible instead of hiding behind a menu. The top bar on mobile is just the logo lockup (links to Browse) and the `AccountMenu`; the page `h1` is the title, so it is never shown twice.
 
 **Desktop (≥ md): top bar**, 64px, sticky, `bg-background/80 backdrop-blur` with a bottom divider:
 
-Logo (primary lockup, 28px tall) · Browse · My Listings · My Requests · Incoming Requests (count badge) · Admin (admins only) · *spacer* · **List a Tool** (primary button; on `/tools/new` it shows as current with `aria-current="page"` and an outline style) · `AccountMenu`
+Logo (primary lockup, 28px tall) · Browse · My tools · Borrowing · Lending (count badge) · Admin (admins only) · *spacer* · **List a tool** (primary button; on `/tools/new` it shows as current with `aria-current="page"` and an outline style) · `AccountMenu`
 
 Loan detail pages (`/loans/*`) highlight no nav item, because owners and borrowers both reach them.
 
@@ -479,7 +479,7 @@ A skip link ("Skip to content") is the first focusable element. Sticky bars neve
 
 ## 15. Screen-by-screen UX spec
 
-Every screen has four states: **loading** (a skeleton shaped like the content, never a blank page or a centred spinner), **empty** (copy from section 3), **error** (`ErrorState` with Try Again) and **ready**. Loading never shows empty-state copy.
+Every screen has four states: **loading** (a skeleton shaped like the content, never a blank page or a centred spinner), **empty** (copy from section 3), **error** (`ErrorState` with Try again) and **ready**. Loading never shows empty-state copy.
 
 ### 15.1 Public landing (`/`, signed out)
 
@@ -502,7 +502,7 @@ A sticky bottom CTA bar appears on mobile after the hero scrolls out of view (sa
 
 - Loading: 8 card skeletons (40px square + two text lines). The hero renders immediately, since it's static.
 - Empty: "No tools in the loop yet. Sign in and list the first one." with the CTA.
-- Error: "Couldn't load the tool board. The rest of LendLoop works fine; try again in a moment." **Try Again**. The hero and CTA stay usable.
+- Error: "Couldn't load the tool board. The rest of LendLoop works fine; try again in a moment." **Try again**. The hero and CTA stay usable.
 
 ### 15.2 Browse all tools (`/tools`)
 
@@ -510,19 +510,19 @@ A sticky bottom CTA bar appears on mobile after the hero scrolls out of view (sa
 
 **Layout**
 
-- `PageHeader`: "Browse Tools" with the description "{n} tools from your neighbours". On desktop, a **List a Tool** button sits on the right (on mobile it's the centre tab).
+- `PageHeader`: "Browse tools" with the description "{n} tools from your neighbours". On desktop, a **List a tool** button sits on the right (on mobile it's the centre tab).
 - A search input ("Search tools…", `type="search"`, debounced 250ms, synced to `?q=`).
 - A `CategoryFilter` chip row that scrolls horizontally on mobile with edge fade masks, each chip showing its icon and label. Beside it on desktop (below on mobile) sits the `AvailabilityToggle` "Available now only", on by default.
 - A results line, `aria-live="polite"`: "Showing 9 garden tools available now". This doubles as the filter confirmation, so no toast is needed.
 - A grid of `ToolCard`. Card anatomy: the category tile on the left (mobile) or top (desktop), name (`h3`, 2-line clamp), "Garden · Good condition" (muted), a `StatusBadge` ("Available" or "On loan until 14 Dec"), and the owner's first name + `TrustedBadge` if trusted. The owner's own tools show a small "Yours" tag instead of the name.
-- Sort: available first, then newest. Over 50 results, paginate with "Load More" (loading row while fetching; "That's every tool." at the end).
+- Sort: available first, then newest. Over 50 results, paginate with "Load more" (loading row while fetching; "That's every tool." at the end).
 
 **States**
 
 - Loading: the filter chips render immediately (static); the grid shows 6 card skeletons matching card size.
-- Empty (no tools at all): `empty-tools.svg` copy with **List a Tool**.
-- Empty (filters): `no-results.svg`: "No camping tools available", then "Try another category, or include tools that are on loan right now." with **Clear Filters**, plus a secondary button **Include On-Loan Tools** when the availability toggle is on.
-- Error: `ErrorState` "Couldn't load tools." with **Try Again**; filters stay as set.
+- Empty (no tools at all): `empty-tools.svg` copy with **List a tool**.
+- Empty (filters): `no-results.svg`: "No camping tools available", then "Try another category, or include tools that are on loan right now." with **Clear filters**, plus a secondary button **Include On-Loan Tools** when the availability toggle is on.
+- Error: `ErrorState` "Couldn't load tools." with **Try again**; filters stay as set.
 
 ### 15.3 Tool detail and borrow request (`/tools/[id]`)
 
@@ -537,15 +537,15 @@ A sticky bottom CTA bar appears on mobile after the hero scrolls out of view (sa
 - **Upcoming bookings**: "Booked 12–14 Dec, 20–22 Dec". These dates are greyed out in the picker too, so people pick free dates the first time.
 - **Request card** (sticky on desktop, a sticky bottom action bar + drawer on mobile):
   - `DateRangeField` (label "When do you need it?"). Disabled days: the past, booked ranges, and anything that would make the loan longer than 14 days. Below it sits the summary: "3 days · Fri 12 – Sun 14 Dec · return by 8pm Sun" (formatted with `Intl`).
-  - "Message to {owner} (optional)": a textarea with a 280-character limit and counter, placeholder "e.g. For a weekend shelf project. Can pick up Friday after 6…". It's optional so we don't ask for more than we need.
-  - **Request to Borrow** (primary, full width). It stays **enabled** before a range is picked: pressing it focuses the date field with the inline hint "Pick your dates first." (submit stays enabled until the request starts, per the Vercel guidelines).
-  - Small print: "{owner} will be notified. You'll see the answer in My Requests."
-- If the viewer owns the tool, the request card is replaced with **Edit Tool** and **Delete Tool**, plus a link to this tool's incoming requests.
-- If the viewer already has a pending request for this tool: "You asked for 12–14 Dec. Waiting for {owner}." with **Cancel Request**.
+  - "Message to {owner} (optional)": a textarea with a 280-character limit and counter, placeholder "e.g. For a weekend shelf project. I can pick it up Friday after 6…". It's optional so we don't ask for more than we need.
+  - **Ask to borrow** (primary, full width). It stays **enabled** before a range is picked: pressing it focuses the date field with the inline hint "Pick your dates first." (submit stays enabled until the request starts, per the Vercel guidelines).
+  - Small print: "We’ll tell {owner} right away. You’ll see the answer in Borrowing."
+- If the viewer owns the tool, the request card is replaced with **Edit tool** and **Delete tool**, plus a link to this tool's incoming requests.
+- If the viewer already has a pending request for this tool: "You asked for 12–14 Dec. Waiting for {owner}." with **Cancel request**.
 
-**Feedback:** on submit, the button shows a spinner and "Sending request…" and the form is disabled (no double submit). On success: toast "Request sent. We'll tell {owner} now." and the card switches to the pending state shown above. On failure the dates and message stay filled, with an inline error and **Try Again**.
+**Feedback:** on submit, the button shows a spinner and "Sending request…" and the form is disabled (no double submit). On success: toast "Request sent. We’ll let {owner} know." and the card switches to the pending state shown above. On failure the dates and message stay filled, with an inline error and **Try again**.
 
-**States:** the loading skeleton mirrors the two-column layout. If the tool was removed: "This tool is no longer listed." with **Browse Tools**. If it isn't found or the viewer isn't allowed, render the 404 page with the same tone.
+**States:** the loading skeleton mirrors the two-column layout. If the tool was removed: "This tool is no longer listed." with **Browse tools**. If it isn't found or the viewer isn't allowed, render the 404 page with the same tone.
 
 ### 15.4 List / edit a tool (`/tools/new`, `/tools/[id]/edit`)
 
@@ -563,47 +563,47 @@ A sticky bottom CTA bar appears on mobile after the hero scrolls out of view (sa
 There's no address, phone or photo field. Pickup is arranged in the request message, which keeps personal data out of the database.
 
 - **Live preview** (≥ lg): a `ToolCard` beside the form updates as you type, so the lender sees exactly what neighbours will see.
-- Actions: **List a Tool** / **Save Changes** (primary) and **Cancel** (ghost, goes back). On mobile they sit in a sticky bottom bar.
+- Actions: **List a tool** / **Save changes** (primary) and **Cancel** (ghost, goes back). On mobile they sit in a sticky bottom bar.
 - Submit focuses the first invalid field. If the save fails, the input is kept.
-- Unsaved changes: leaving prompts "Discard changes to {tool}?" with **Keep Editing** / **Discard**.
-- Edit only: a **Danger zone** section with **Delete Tool**. It opens a `ConfirmDialog`: "Delete {tool}? Pending requests for it will be declined automatically and borrowers notified." Tools currently on loan can't be deleted: "You can delete this after it's returned."
-- Success: create → navigate to the new tool's page with toast "Listed. Neighbours can now request your {tool}."; edit → toast "Changes saved".
+- Unsaved changes: leaving prompts "Discard changes to {tool}?" with **Keep editing** / **Discard**.
+- Edit only: a **Delete this tool** section with **Delete tool**. It opens a `ConfirmDialog`: "Delete {tool}? Pending requests for it will be declined automatically and borrowers notified." Tools currently on loan can't be deleted: "You can delete this after it's returned."
+- Success: create → navigate to the new tool's page with toast "Listed. Neighbours can ask to borrow your {tool} now."; edit → toast "Changes saved".
 
-### 15.5 My Listings (`/listings`)
+### 15.5 My tools (`/listings`)
 
 **Job:** see every tool I lend and what's happening with each.
 
-- `PageHeader` "My Listings" with **List a Tool**.
-- Summary strip (tabular numbers): "5 listed · 2 on loan · 3 requests waiting", where "requests waiting" links to Incoming.
-- A list (not a grid; owners scan rather than browse). Each row: category tile, name, condition, `StatusBadge`, and context ("On loan to Sam until 14 Dec", "2 requests waiting", "Available"), plus a row menu (`DropdownMenu` with `aria-label="Actions for {tool}"`) holding **Edit Tool**, **View Requests** and **Delete Tool**.
+- `PageHeader` "My tools" with **List a tool**.
+- Summary strip (tabular numbers): "5 listed · 2 on loan · 3 requests waiting", where "requests waiting" links to Lending.
+- A list (not a grid; owners scan rather than browse). Each row: category tile, name, condition, `StatusBadge`, and context ("On loan to Sam until 14 Dec", "2 requests waiting", "Available"), plus a row menu (`DropdownMenu` with `aria-label="Actions for {tool}"`) holding **Edit tool**, **View requests** and **Delete tool**.
 - Overdue loans are pinned to the top with the overdue badge and "Reminder sent 2 days ago".
-- States: loading shows 4 row skeletons. Empty: "You haven't listed anything yet." with **List a Tool**. Error: `ErrorState`.
+- States: loading shows 4 row skeletons. Empty: "You haven’t listed anything yet." with **List a tool**. Error: `ErrorState`.
 
-### 15.6 My Requests (`/requests`)
+### 15.6 Borrowing (`/requests`)
 
 **Job:** track everything I've asked to borrow and what I need to give back.
 
-- `PageHeader` "My Requests".
+- `PageHeader` "Borrowing".
 - Segmented `Tabs` synced to `?status=`: **Active** (requested + approved + on loan + overdue) · **Past** (returned, declined, cancelled). Each tab label has a count.
 - `RequestRow`: tool name (links to the loan detail), owner first name, date range, `StatusBadge`, a context line and an action.
-  - Requested: "Waiting for Priya" · **Cancel Request** (ghost; inline confirmation with Undo).
-  - Approved, before start: "Approved · starts Fri 12 Dec. Arrange pickup with Priya."
+  - Requested: "Waiting for Priya" · **Cancel request** (ghost; inline confirmation with Undo).
+  - Approved, before start: "Approved · starts Fri 12 Dec. Pop round to pick it up on the first day."
   - On loan: "Due back Sun 14 Dec" (in 2 days).
-  - Overdue: "Overdue by 2 days. Please return it to Priya." plus "Reminder sent 2 days ago".
-  - Declined: "Priya couldn't lend it this time." with **Browse Similar** linking to `/tools?category=…`.
-- States: loading shows 3 row skeletons. Empty: "No requests yet" with **Browse Tools**. Error: `ErrorState`.
+  - Overdue: "Was due back 2 days ago. Please drop it back to Priya when you can." plus "Reminder sent 2 days ago".
+  - Declined: "Priya couldn't lend it this time." with **Browse similar** linking to `/tools?category=…`.
+- States: loading shows 3 row skeletons. Empty: "Nothing borrowed yet" with **Browse tools**. Error: `ErrorState`.
 
-### 15.7 Incoming Requests (`/incoming`)
+### 15.7 Lending (`/incoming`)
 
 **Job:** answer neighbours quickly and keep track of what's out.
 
-- `PageHeader` "Incoming Requests".
-- `Tabs`: **Needs Reply** (pending, with a count) · **On Loan** (approved, on loan and overdue) · **History**.
+- `PageHeader` "Lending".
+- `Tabs`: **Needs reply** (pending, with a count) · **Lent out** (approved, on loan and overdue) · **History**.
 - Pending card: borrower first name (+ Trusted badge if they are one), tool, date range + "3 days", their optional message quoted, "Requested 3 hours ago", and if the dates clash with another pending request: "Overlaps with Sam's request".
-- Actions: **Approve** (primary) and **Decline** (outline). Approve is one tap, applied optimistically: the card animates to the On Loan tab with toast "Approved. Sam has been notified." and rolls back with an error toast if the mutation fails. Decline opens a small `ConfirmDialog` with an optional reason ("Sam will see this"), because declining is the action people regret most.
+- Actions: **Approve** (primary) and **Decline** (outline). Approve is one tap, applied optimistically: the card animates to the Lent out tab with toast "Approved. We’ve let Sam know." and rolls back with an error toast if the mutation fails. Decline opens a small `ConfirmDialog` with an optional reason ("Sam will see this"), because declining is the action people regret most.
 - Approving a request automatically declines other pending requests that overlap those dates. The dialog says so beforehand: "Approving will decline 1 overlapping request."
-- On Loan rows have **Mark Returned** (primary for overdue rows, outline otherwise), which confirms in place with Undo (6 s) instead of a dialog.
-- States: loading shows 2 card skeletons. Empty: "No one's asked yet" with **View My Listings**. Error: `ErrorState`.
+- Lent out rows have **Mark as returned** (primary for overdue rows, outline otherwise), which confirms in place with Undo (6 s) instead of a dialog.
+- States: loading shows 2 card skeletons. Empty: "No one’s asked yet" with **Go to My tools**. Error: `ErrorState`.
 
 ### 15.8 Loan detail (`/loans/[id]`)
 
@@ -611,7 +611,7 @@ There's no address, phone or photo field. Pickup is arranged in the request mess
 
 - Header: tool name (h1), `StatusBadge`, date range and duration, "Lent by Priya to Sam". Each person sees the other's first name only.
 - **Due-date card**: "Due back Sun 14 Dec · in 2 days" or "Overdue by 2 days", with a `Progress` bar showing loan days elapsed (`aria-label` "Day 2 of 3").
-- Actions by role: the owner gets **Mark Returned**; the borrower gets a note "Hand it back to Priya. She'll mark it returned." Admins see both parties and no actions besides viewing.
+- Actions by role: the lender gets **Mark as returned**; the borrower gets a note "Bring it back to Priya. They’ll mark it returned." Admins see both parties and no actions besides viewing.
 - **Activity** (`ActivityTimeline`, newest first, `<ol>` with `<time>`):
 
 | Event | Icon | Sentence (viewer-relative) | Delivery state |
@@ -632,17 +632,17 @@ There's no address, phone or photo field. Pickup is arranged in the request mess
 
 - An admin-only route, checked server-side (Convex `requireAdmin`) as well as in middleware. Non-admins get a 404, not a "forbidden" page, so the route doesn't advertise itself.
 - `PageHeader` "Admin" with "Signed in as admin" muted. `Tabs` synced to `?tab=`:
-  - **Loans:** all loans in a `Table` (desktop) or `RequestRow` cards (mobile). Columns: Tool, Lender, Borrower, Dates, Status, Last automation ("Reminder sent 2d ago"), with a link to the loan detail. Status filter chips: All / Requested / On Loan / Overdue / Returned / Declined. `tabular-nums` on the date columns.
-  - **Listings:** all tools with Owner, Category, Status and Listed date, plus **Remove Listing** per row. `ConfirmDialog`: "Remove {tool} by {owner}? The owner will be notified and pending requests declined." with a required **Reason** select (Unsafe / Not a tool / Spam / Other) that is written to the audit log. Tools on loan show the button disabled with the tooltip "Can be removed after it's returned."
-  - **Lenders:** users who have listed at least one tool, showing Name, Tools listed, Completed loans, Overdue count and a **Trusted Lender** `Switch`. Toggling confirms inline ("Mark Priya as Trusted?") and shows the shield badge across the app.
+  - **Loans:** all loans in a `Table` (desktop) or `RequestRow` cards (mobile). Columns: Tool, Lender, Borrower, Dates, Status, Last automation ("Reminder sent 2d ago"), with a link to the loan detail. Status filter chips: All / Requested / On loan / Overdue / Returned / Declined. `tabular-nums` on the date columns.
+  - **Listings:** all tools with Owner, Category, Status and Listed date, plus **Remove listing** per row. `ConfirmDialog`: "Remove {tool} by {owner}? The owner will be notified and pending requests declined." with a required **Reason** select (Unsafe / Not a tool / Spam / Other) that is written to the audit log. Tools on loan show the button disabled with the tooltip "Can be removed after it's returned."
+  - **Lenders:** users who have listed at least one tool, showing Name, Tools listed, Completed loans, Overdue count and a **Trusted lender** `Switch`. Toggling confirms inline ("Mark Priya as a trusted lender?") and shows the shield badge across the app.
 - A footer note on each tab: "Admin actions are logged with your name and time." (auditability).
 - States: table skeleton (8 rows) on load; per-tab empty "Nothing to review"; `ErrorState` per tab, so one failing tab doesn't blank the console.
 
 ### 15.10 Global states
 
 - **Route loading** (`loading.tsx`): page-shaped skeletons per route, never a full-screen spinner.
-- **404** (`not-found.tsx`): `no-results.svg`, "We couldn't find that page. It may have been removed." with **Browse Tools**.
-- **Error boundary** (`error.tsx`): `error.svg`, "Something on this page didn't load. Your data is safe." with **Try Again** (calls `reset()`) and **Go to Browse**.
+- **404** (`not-found.tsx`): `no-results.svg`, "We couldn't find that page. It may have been removed." with **Browse tools**.
+- **Error boundary** (`error.tsx`): `error.svg`, "Something on this page didn't load. Your data is safe." with **Try again** (calls `reset()`) and **Go to Browse**.
 - **Auth gate:** signed-out access to an app route redirects to the in-app `/sign-in` page (Clerk `<SignIn />` on a branded split layout, themed by `lib/clerk-appearance.ts`), then back to the original URL. `/sign-up` works the same way.
 - **Toasts** carry a 24px icon disc: marigold with an ink check for success, the overdue tone for errors.
 - **Toasts:** Sonner, bottom-center on mobile (above the tab bar) and bottom-right on desktop, `aria-live="polite"`. Errors persist until dismissed; successes auto-dismiss after 4 s; undo toasts last 6 s.

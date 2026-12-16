@@ -39,14 +39,14 @@ type Step = { Icon: ComponentType<{ className?: string; "aria-hidden"?: boolean 
 
 const BORROWING: Step[] = [
   { Icon: CalendarDays, title: "Pick dates", body: "Tap Borrow on any tool, choose up to 14 days and add a note." },
-  { Icon: UserRoundCheck, title: "Owner approves", body: "They get a ping and say yes or no. You’ll see the answer in My Requests." },
-  { Icon: HandHelping, title: "Pick it up", body: "Arrange a time with the owner. It’s free between neighbours." },
+  { Icon: UserRoundCheck, title: "The lender says yes", body: "They get a ping and say yes or no. You’ll see the answer in Borrowing." },
+  { Icon: HandHelping, title: "Pick it up", body: "Say when suits you in your request note, then pop round. Borrowing is always free." },
   { Icon: Undo2, title: "Bring it back", body: "Return it by the last day. We send a friendly reminder if it’s late." },
 ];
 
 const LENDING: Step[] = [
   { Icon: Package, title: "List it", body: "A photo, a name and a line about it. Takes a minute." },
-  { Icon: CircleCheck, title: "Approve requests", body: "You choose who borrows and when. Decline anything." },
+  { Icon: CircleCheck, title: "Say yes or no", body: "You choose who borrows and when. No reason needed to decline." },
   { Icon: PackageCheck, title: "Get it back", body: "Mark it returned when it’s home and the loop closes." },
 ];
 
@@ -88,7 +88,7 @@ export function HowItWorks({ className }: { className?: string }) {
       <Collapsible.Trigger className="group flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:px-5">
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold">
-            How <span translate="no">LendLoop</span> Works
+            How <span translate="no">LendLoop</span> works
           </span>
           <span className="block text-sm text-muted-foreground group-data-[panel-open]:hidden">
             Borrow in four steps, lend in three.
@@ -110,7 +110,7 @@ export function HowItWorks({ className }: { className?: string }) {
           <p className="flex items-start gap-2 text-sm text-pretty md:col-span-2">
             <Bell aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <span>
-              Owners hear about new requests and borrowers hear the answer. Tap Notify Me on a tool that’s out and the bell at the top pings you when it’s free.
+              Lenders hear about new requests on Discord, and borrowers hear the answer there too. Tap Notify me on a tool that’s out and we’ll let you know when it’s free.
             </span>
           </p>
         </div>

@@ -33,7 +33,7 @@ describe("borrowerNextStep", () => {
   });
 
   test("counts overdue days", () => {
-    expect(plain(borrowerNextStep(named, "overdue", "2026-12-25"))).toBe("Overdue by 2 days. Please return it to Lena.");
+    expect(plain(borrowerNextStep(named, "overdue", "2026-12-25"))).toBe("Was due back 2 days ago. Please drop it back to Lena when you can.");
   });
 
   test("drops text that only repeats the status", () => {
@@ -51,7 +51,7 @@ describe("lenderNextStep", () => {
   test("falls back to the borrower role phrase", () => {
     expect(plain(lenderNextStep(unnamed, "approved", today))).toMatch(/^The borrower picks it up on .+, in 4 days$/);
     expect(plain(lenderNextStep(unnamed, "overdue", "2026-12-24"))).toBe(
-      "Overdue by 1 day. The borrower hasn’t brought it back yet.",
+      "1 day past the return date. We’re sending the borrower a friendly reminder each day.",
     );
   });
 });
@@ -84,7 +84,7 @@ test("noteOf reads a note only when it is a non-empty string", () => {
 
 describe("journeyHints", () => {
   test("names the lender for a borrower", () => {
-    expect(journeyHints("borrower", { firstName: "Arjun" })).toEqual(["You ask", "Arjun approves", "Pick it up", "Hand it back"]);
+    expect(journeyHints("borrower", { firstName: "Arjun" })).toEqual(["You ask", "Arjun approves", "Pick it up", "Bring it back"]);
   });
 
   test("speaks to the owner and names the borrower", () => {
@@ -125,7 +125,7 @@ describe("loanStatusCopy", () => {
     expect(loanStatusCopy(loan, "requested", "borrower", sent + 60_000)).toEqual({
       tone: "success",
       title: "Request sent to Lena",
-      body: "Lena gets a ping now. You’ll see the answer here and in My Requests.",
+      body: "Lena gets a ping now. You’ll see the answer here and in Borrowing.",
     });
   });
 
