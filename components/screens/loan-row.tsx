@@ -44,7 +44,7 @@ export function LoanRow({
   return (
     <li className={cn(ROW_CARD, className)} {...rest}>
       <div className="flex gap-3 sm:gap-4">
-        <ToolPhoto photoUrl={loan.tool.photoUrl} category={loan.tool.category} name={loan.tool.name} className="size-12 rounded-[14px]" />
+        <ToolPhoto photoUrl={loan.tool.photoUrl} category={loan.tool.category} name={loan.tool.name} className="size-16 rounded-2xl" sizes="64px" />
         <div className="min-w-0 flex-1 space-y-1.5">
           <h2 className="text-base leading-6 font-semibold text-pretty">
             <RowLink href={`/loans/${loan.id}`} className="line-clamp-2 break-words">

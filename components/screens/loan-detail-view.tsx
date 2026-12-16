@@ -97,8 +97,16 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
     <div className="mx-auto max-w-2xl space-y-8">
       <BackLink href={backHref} label={backLabel} />
 
-      <header className="flex items-start gap-4">
-        <ToolPhoto photoUrl={loan.tool.photoUrl} category={loan.tool.category} name={loan.tool.name} className="size-16 rounded-2xl" priority />
+      <header className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
+        <ToolPhoto
+          photoUrl={loan.tool.photoUrl}
+          category={loan.tool.category}
+          name={loan.tool.name}
+          className="aspect-[3/2] rounded-3xl shadow-sm sm:aspect-[4/3] sm:w-[280px]"
+          sizes="(min-width: 640px) 280px, 100vw"
+          priority
+          labelStock
+        />
         <div className="min-w-0 space-y-2">
           <h1 className="font-display text-[1.75rem] leading-[2.125rem] font-[650] tracking-[-0.02em] break-words text-balance">
             {loan.tool.removed ? (
@@ -470,8 +478,8 @@ export function LoanDetailSkeleton() {
   return (
     <div className="mx-auto max-w-2xl space-y-8" aria-busy="true" aria-label="Loading loan">
       <Skeleton className="h-10 w-32 rounded-full" />
-      <div className="flex gap-4">
-        <Skeleton className="size-12 shrink-0 rounded-[14px]" />
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
+        <Skeleton className="aspect-[3/2] w-full shrink-0 rounded-3xl sm:aspect-[4/3] sm:w-[280px]" />
         <div className="flex-1 space-y-3">
           <Skeleton className="h-8 w-2/3" />
           <Skeleton className="h-6 w-48 rounded-full" />

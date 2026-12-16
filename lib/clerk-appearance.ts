@@ -50,8 +50,16 @@ export const clerkAppearance: Appearance = {
     borderRadius: "0.875rem",
   },
   elements: {
-    cardBox: { borderRadius: "28px", boxShadow: "var(--elevation-4)" },
-    card: { borderRadius: "28px" },
+    modalBackdrop: { backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" },
+    // The frame lives on cardBox so the form and Clerk's footer read as one surface; card and
+    // footer stay flat inside it, split only by a hairline.
+    cardBox: {
+      borderRadius: "28px",
+      backgroundColor: "var(--popover)",
+      boxShadow: "0 0 0 1px var(--border), var(--elevation-4)",
+      overflow: "hidden",
+    },
+    card: { borderRadius: 0, boxShadow: "none", backgroundColor: "transparent", border: "none" },
     headerTitle: {
       fontFamily: "var(--font-bricolage), var(--font-geist-sans), sans-serif",
       fontWeight: 650,
@@ -77,7 +85,7 @@ export const clerkAppearance: Appearance = {
       "&:focus": { boxShadow: "0 0 0 1px var(--ring), 0 0 0 4px color-mix(in oklch, var(--ring) 35%, transparent)" },
     },
     otpCodeFieldInput: { borderRadius: "14px" },
-    footer: { background: "var(--muted)" },
+    footer: { background: "transparent", marginTop: 0, borderTop: "1px solid var(--border)" },
     footerActionLink: LINK,
     formFieldAction: LINK,
     formResendCodeLink: LINK,
