@@ -1,49 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { ActionButton } from "@/components/app/action-button";
 import { RelativeTime } from "@/components/app/relative-time";
 import { ErrorState } from "@/components/app/states";
-import { AdminFooterNote, failIfForbidden, RowsSkeleton } from "@/components/screens/admin/common";
+import {
+  AdminFooterNote,
+  eventLabel,
+  failIfForbidden,
+  RetryAllButton,
+  RetryButton,
+  RowsSkeleton,
+  type OutboxRow,
+} from "@/components/screens/admin/common";
 import { api, type IntegrationHealth } from "@/lib/convex-api";
-import { useAppMutation, useAppQuery } from "@/lib/convex-hooks";
+import { useAppQuery } from "@/lib/convex-hooks";
 import { cn } from "@/lib/utils";
-
-const STALE_MS = 26 * 60 * 60 * 1000;
-
-type OutboxRow = IntegrationHealth["dead"][number];
-
-function RetryButton({ outboxId, label, pendingLabel }: { outboxId: OutboxRow["id"]; label: string; pendingLabel: string }) {
-  const { run, pending } = useAppMutation(api.admin.retryOutbox, {
-    success: "Delivery queued again",
-    failure: "Couldn’t queue the delivery again.",
-  });
-  return (
-    <ActionButton variant="outline" pending={pending} pendingLabel={pendingLabel} onClick={() => void run({ outboxId })}>
-      {label}
-    </ActionButton>
-  );
-}
-
-function RetryAllButton() {
-  const { run, pending } = useAppMutation(api.admin.retryAllDead, {
-    success: (r) =>
-      r.remaining ? `${r.retried} deliveries queued. Press again for the rest.` : `${r.retried} deliveries queued again`,
-    failure: "Couldn’t retry the failed deliveries.",
-  });
-  return (
-    <ActionButton size="sm" variant="outline" pending={pending} pendingLabel="Retrying…" onClick={() => void run({})}>
-      Retry All Failed
-    </ActionButton>
-  );
-}
 
 function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg leading-7 font-semibold">{title}</h2>
+        <h4 className="text-base leading-6 font-semibold">{title}</h4>
         {action}
       </div>
       {children}
@@ -58,7 +35,7 @@ function OutboxList({ rows, action }: { rows: OutboxRow[]; action: (row: OutboxR
       {rows.map((row) => (
         <li key={row.id} className="flex flex-wrap items-start justify-between gap-3 rounded-2xl bg-card p-4 shadow-sm">
           <div className="min-w-0 flex-1 basis-60 space-y-1">
-            <p className="text-sm font-medium break-words">{row.eventType}</p>
+            <p className="text-sm font-medium break-words">{eventLabel(row.eventType)}</p>
             <p className="text-xs text-muted-foreground tabular-nums">
               {row.attempts} attempts · HTTP {row.lastHttpStatus ?? "none"} · <RelativeTime ms={row.updatedAt} />
             </p>
@@ -75,9 +52,6 @@ function OutboxList({ rows, action }: { rows: OutboxRow[]; action: (row: OutboxR
 }
 
 function Health({ health }: { health: IntegrationHealth }) {
-  const [now] = useState(() => Date.now());
-  const last = health.lastOverdueFetchAt;
-  const stale = last === null || now - last > STALE_MS;
   const counts = [
     { label: "Pending", value: health.outbox.pending },
     { label: "Delivering", value: health.outbox.delivering },
@@ -88,6 +62,7 @@ function Health({ health }: { health: IntegrationHealth }) {
 
   return (
     <div className="space-y-8">
+      <h4 className="sr-only">Notification queue right now</h4>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {counts.map((c) => (
           <div key={c.label} className="rounded-2xl bg-card p-4 shadow-sm">
@@ -98,13 +73,6 @@ function Health({ health }: { health: IntegrationHealth }) {
           </div>
         ))}
       </dl>
-
-      <p className="text-sm">
-        <span className="text-muted-foreground">Last overdue check: </span>
-        <span className={cn("font-medium", stale && "text-warning")}>
-          {last === null ? "Never" : <RelativeTime ms={last} />}
-        </span>
-      </p>
 
       <Section title="Unconfirmed Notifications">
         <p className="text-sm text-muted-foreground">
