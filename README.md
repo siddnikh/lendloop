@@ -98,16 +98,16 @@ Several reviewers share these accounts, so something may already be done. Riya's
 **How the demo is hosted**
 
 <p align="center">
-<img src="docs/assets/logos/vercel.svg" height="22" alt="Vercel"> Vercel &nbsp;→&nbsp;
-<img src="docs/assets/logos/convex.svg" height="22" alt="Convex"> Convex &nbsp;+&nbsp;
-<img src="docs/assets/logos/clerk.svg" height="22" alt="Clerk"> Clerk &nbsp;→&nbsp;
+<img src="docs/assets/logos/vercel.svg" height="30" width="30" alt="Vercel"> Vercel &nbsp;→&nbsp;
+<img src="docs/assets/logos/convex.svg" height="30" width="30" alt="Convex"> Convex &nbsp;+&nbsp;
+<img src="docs/assets/logos/clerk.svg" height="30" width="30" alt="Clerk"> Clerk &nbsp;→&nbsp;
 🔐 signature gate &nbsp;→&nbsp;
-<img src="docs/assets/logos/n8n.svg" height="22" alt="n8n"> n8n in <img src="docs/assets/logos/docker.svg" height="22" alt="Docker"> Docker &nbsp;→&nbsp;
-<img src="docs/assets/logos/discord.svg" height="22" alt="Discord"> Discord
+<img src="docs/assets/logos/n8n.svg" height="30" width="30" alt="n8n"> n8n in <img src="docs/assets/logos/docker.svg" height="30" width="30" alt="Docker"> Docker &nbsp;→&nbsp;
+<img src="docs/assets/logos/discord.svg" height="30" width="30" alt="Discord"> Discord
 </p>
 <p align="center">
-<img src="docs/assets/logos/apple.svg" height="18" alt="Mac mini"> health check every 5 minutes &nbsp;→&nbsp;
-<img src="docs/assets/logos/telegram.svg" height="18" alt="Telegram"> alerts me on Telegram
+<img src="docs/assets/logos/apple.svg" height="26" width="26" alt="Mac mini"> health check every 5 minutes &nbsp;→&nbsp;
+<img src="docs/assets/logos/telegram.svg" height="26" width="26" alt="Telegram"> alerts me on Telegram
 </p>
 
 The website runs on Vercel, the backend on Convex, and sign-in on Clerk (in development mode). n8n runs in Docker on my Mac mini. The only way in from the internet is a tunnel to a small gate that checks every request's signature before n8n sees it. A health check restarts anything that stops and messages me on Telegram. In real production the demo would have its own deployment and database; for a take-home, they share one.
@@ -128,15 +128,15 @@ The website runs on Vercel, the backend on Convex, and sign-in on Clerk (in deve
 
 | | What | Used for |
 |:-:|---|---|
-| <img src="docs/assets/logos/nextdotjs.svg" height="24"> | **Next.js 16** (App Router) | The web app, on Vercel |
-| <img src="docs/assets/logos/react.svg" height="24"> <img src="docs/assets/logos/typescript.svg" height="24"> | **React + TypeScript** | Everything, front to back |
-| <img src="docs/assets/logos/shadcnui.svg" height="24"> <img src="docs/assets/logos/tailwindcss.svg" height="24"> | **shadcn/ui + Tailwind v4** | Components and one marigold theme, light and dark |
-| <img src="docs/assets/logos/clerk.svg" height="24"> | **Clerk** | Sign-in, with a token Convex checks on every call |
-| <img src="docs/assets/logos/convex.svg" height="24"> | **Convex** | Database, server functions, HTTP endpoints, cron jobs, photo storage |
-| <img src="docs/assets/logos/n8n.svg" height="24"> <img src="docs/assets/logos/docker.svg" height="24"> | **n8n in Docker** | Three workflows: notifications, daily reminders, errors |
-| <img src="docs/assets/logos/discord.svg" height="24"> | **Discord** | Where notifications and reminders land |
-| <img src="docs/assets/logos/vitest.svg" height="24"> <img src="docs/assets/logos/githubactions.svg" height="24"> | **Vitest + GitHub Actions** | 426 tests, plus typecheck, lint, secret and dependency scans on every push |
-| <img src="docs/assets/logos/bun.svg" height="24"> | **bun** | Package manager and scripts |
+| <img src="docs/assets/logos/nextdotjs.svg" width="32" height="32"> | **Next.js 16** (App Router) | The web app, on Vercel |
+| <img src="docs/assets/logos/react.svg" width="32" height="32"> <img src="docs/assets/logos/typescript.svg" width="32" height="32"> | **React + TypeScript** | Everything, front to back |
+| <img src="docs/assets/logos/shadcnui.svg" width="32" height="32"> <img src="docs/assets/logos/tailwindcss.svg" width="32" height="32"> | **shadcn/ui + Tailwind v4** | Components and one marigold theme, light and dark |
+| <img src="docs/assets/logos/clerk.svg" width="32" height="32"> | **Clerk** | Sign-in, with a token Convex checks on every call |
+| <img src="docs/assets/logos/convex.svg" width="32" height="32"> | **Convex** | Database, server functions, HTTP endpoints, cron jobs, photo storage |
+| <img src="docs/assets/logos/n8n.svg" width="32" height="32"> <img src="docs/assets/logos/docker.svg" width="32" height="32"> | **n8n in Docker** | Three workflows: notifications, daily reminders, errors |
+| <img src="docs/assets/logos/discord.svg" width="32" height="32"> | **Discord** | Where notifications and reminders land |
+| <img src="docs/assets/logos/vitest.svg" width="32" height="32"> <img src="docs/assets/logos/githubactions.svg" width="32" height="32"> | **Vitest + GitHub Actions** | 426 tests, plus typecheck, lint, secret and dependency scans on every push |
+| <img src="docs/assets/logos/bun.svg" width="32" height="32"> | **bun** | Package manager and scripts |
 
 ## Roles and what each person can do
 
@@ -150,17 +150,20 @@ Roles are checked on the server in every Convex function, never only in the UI. 
 
 ## How the interface was designed
 
-I started from the people, not the data model. The borrower is on a phone and wants a ladder by Saturday. The lender wants to say yes or no without reading much. The admin needs to know what needs attention.
+My philosophy while designing an application is to correct the overall direction towards something the *end user* (the ICP) recognises and is familiar with. This extends to elements they see in their real life, ranging from their phone's OS to elements they see in nature and everyday life.
 
-After the first working version, I tested it hands-on as each of them and wrote down every moment I got stuck. Those notes changed the product:
+I also believe everyone's time is valuable, as is mine. This means showing the right information in the right place, from their first look when the app opens to the many flows and screens ahead. The Browse screen, as well as the other pages, carries this thought, with CTAs and vital information shown at their fingertips for faster decision-making (this doesn't apply to apps that want their users to stay long).
 
-- **Real photos and real faces.** Owners upload their own photos, and each lender shows their profile photo and when they joined. Until an owner uploads a photo, a matching stock photo stands in, labelled as one.
-- **Borrow without leaving Browse.** A quick-view window shows only what you need to decide, with the calendar inside it.
-- **Blocked dates explain themselves.** For example "Booked by a neighbour", along with whether the owner can free the date.
-- **Nothing disappears.** Tools that are out stay visible with a "Notify me" button.
-- **Every empty screen says what to do next**, and brand-new neighbours get a short tour and a first steps checklist.
-- **The admin page leads with what needs you.** Overdue loans and stale requests come first.
-- **Copy reads like a consumer app.** Warm, short, sentence case, one verb for borrowing, and never guilt-tripping about late returns.
+Some decisions I took for the sake of people's attention:
+
+- **Decide from the card.** Each tool on Browse shows its photo, the lender's face and whether it's free, so you rarely need to open anything. When you do, a quick view opens with the calendar inside it, and you never lose your place in the list.
+- **What needs you comes first.** Lending opens with the requests waiting for an answer, and the admin dashboard opens with overdue loans and stale requests. Everything else sits below.
+- **One obvious next action.** On a loan, "Mark as returned" is the main button and the days left are the biggest thing on the row, so the eye lands on what matters before reading anything.
+- **No guessing.** Blocked dates say why they're blocked ("Booked by a neighbour"), tools that are out stay visible with "Notify me", and every empty screen says what to do next.
+- **Nothing hidden behind a click.** Loans are grouped into sections on one page instead of tabs, and admin health shows as coloured tiles you can read at a glance.
+- **Small steps for new people.** A brand-new neighbour gets a short tour and a three-item first steps checklist, not a manual.
+
+I believe interfaces should mimic any other life process that gets your brain into a state it's used to and comfortable with. A lot of my design principles come from observing my "self", my own patterns, and how I work when I'm on "autopilot". As a public supporter of psychedelic medicine and a believer in the effects it has on the "self", I believe I can look deeper into how a person on the other side might feel. It is one of my biggest reasons for investing 2 days into this project; working with Fluence would delight me, as I'd be able to contribute to the psychedelic medicine community :)
 
 The full list of what I noticed, the rules I took from it and what changed is in [`docs/UI_PRINCIPLES.md`](./docs/UI_PRINCIPLES.md). The design system, tokens and contrast checks are in [`design/DESIGN.md`](./design/DESIGN.md).
 
