@@ -83,7 +83,7 @@ export function NameField({
                   className="inline-flex h-9 items-center gap-1.5 rounded-full bg-card pr-3 pl-1 text-sm shadow-xs transition-[background-color,scale] duration-[120ms] hover:bg-accent active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <span className="relative size-7 overflow-hidden rounded-full">
-                    <Image src={pick.photo} alt="" fill sizes="28px" className="object-cover" />
+                    <Image unoptimized src={pick.photo} alt="" fill sizes="28px" className="object-cover" />
                   </span>
                   {pick.name}
                 </button>

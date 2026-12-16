@@ -50,7 +50,7 @@ export function FormPhotoPreview({
   return (
     <div className={cn("relative overflow-hidden bg-muted", className)}>
       {src.startsWith("/") ? (
-        <Image src={src} alt={alt} fill sizes={sizes} className="img-outline rounded-[inherit] object-cover" />
+        <Image unoptimized src={src} alt={alt} fill sizes={sizes} className="img-outline rounded-[inherit] object-cover" />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- blob: previews and Convex storage URLs can't go through the image optimiser
         <img src={src} alt={alt} onError={() => setFailedSrc(src)} className="img-outline absolute inset-0 size-full rounded-[inherit] object-cover" />

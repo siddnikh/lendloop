@@ -58,7 +58,7 @@ Neighbours list tools they're happy to lend. Others browse them, pick dates and 
 | **Stack** | Next.js 16 (App Router) on Vercel, Clerk, Convex, a self-hosted n8n in Docker, TypeScript throughout, shadcn/ui on Tailwind v4, bun |
 | **Roles** | `user` and `admin`, enforced on the server in every Convex function, never in the UI |
 | **Automation** | Two n8n workflows, a request notification and daily overdue reminders, plus an error workflow. Signed with HMAC in both directions, with retries, a dead-letter queue and an admin health page |
-| **Quality** | 192 tests in 18 files, typecheck, lint and an n8n secret scan, all passing and run in CI with a production build |
+| **Quality** | 281 tests in 22 files, typecheck, lint and an n8n secret scan, all passing and run in CI with a production build |
 
 The brief is in [`SPEC.md`](./SPEC.md). Section 9 there lists my decisions where the brief left room.
 
@@ -79,6 +79,8 @@ I started from who uses this and what they're trying to do, not from the data mo
 - **The borrower** is on their phone, wants a ladder by Saturday, and has never used the app before. They need to find it, see that it's free on their dates, and ask, in under a minute.
 - **The lender** gets a ping and wants to say yes or no without reading much. Then they want to know when the thing is coming back.
 - **The admin** is a moderator, not a user of the marketplace. They need clarity and density, not charm.
+
+After the first version worked, I tested it hands-on as each of those people and wrote down every moment I got confused or stuck. Those 15 notes became 12 standing UI rules, and each one changed the product: real photos, borrowing from a quick-view window, dates that explain why they're blocked, "Notify me" for tools that are out, and an admin page that leads with what needs attention. The notes, the rules and what changed are in [`docs/UI_PRINCIPLES.md`](./docs/UI_PRINCIPLES.md).
 
 That gave me a few rules that shaped every screen.
 
@@ -131,7 +133,7 @@ The public landing page shows only tool names and categories: no owners, no desc
 | Signing, secrets, idempotency, retries and error workflow | see [Integration security](#integration-security-and-reliability) |
 | Bonus: automation activity on each loan | `api.activity.forLoan`, shown on the loan page |
 
-Beyond the brief: an admin integration health page (outbox counts, dead and unconfirmed deliveries, workflow failures, Retry, Resend and Retry All Failed), an audit log, and a check that records it if the daily reminder run never happens (and posts to an ops Discord webhook when `OPS_DISCORD_WEBHOOK_URL` is set).
+Beyond the brief: owners upload real photos of their tools; "Notify me" alerts (in-app bell plus Discord through the same signed n8n pipeline) when a tool that's out comes back; a calendar that explains every blocked date; borrowing from a quick-view window on Browse; an admin dashboard that leads with what needs attention; an admin integration health page (outbox counts, dead and unconfirmed deliveries, workflow failures, Retry, Resend and Retry All Failed), an audit log, and a check that records it if the daily reminder run never happens (and posts to an ops Discord webhook when `OPS_DISCORD_WEBHOOK_URL` is set).
 
 ## Architecture
 
@@ -317,7 +319,7 @@ bun run lint
 bun run check:n8n
 ```
 
-All four pass: `bun run test` runs 18 files and 192 tests, and typecheck, lint and `check:n8n` report no errors or warnings. GitHub Actions (`.github/workflows/ci.yml`) runs the same four checks plus `bun run build` on every push and pull request, with no secrets. The suites in `tests/`:
+All four pass: `bun run test` runs 22 files and 281 tests, and typecheck, lint and `check:n8n` report no errors or warnings. GitHub Actions (`.github/workflows/ci.yml`) runs the same four checks plus `bun run build` on every push and pull request, with no secrets. The suites in `tests/`:
 
 | Suite | Covers |
 |---|---|
@@ -353,5 +355,6 @@ The short list is below; the reasoning is in [`docs/PRODUCTION.md`](./docs/PRODU
 - [`docs/BACKEND.md`](./docs/BACKEND.md): backend design, state machine, integration details, tests and the end-to-end check.
 - [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md): the Convex functions and types the frontend uses.
 - [`n8n/README.md`](./n8n/README.md): n8n setup, credentials, import and export, the webhook gate and tunnel.
+- [`docs/UI_PRINCIPLES.md`](./docs/UI_PRINCIPLES.md): the UI rules learned from hands-on testing, and what each one changed.
 - [`design/DESIGN.md`](./design/DESIGN.md): the design system, tokens, components and contrast table.
 - [`SPEC.md`](./SPEC.md): the brief and the decisions made where it was silent.

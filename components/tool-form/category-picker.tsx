@@ -50,6 +50,7 @@ export function CategoryPicker({
               />
               <span className="relative block h-20 overflow-hidden rounded-xl bg-muted sm:h-24">
                 <Image
+                  unoptimized
                   src={CATEGORY_STOCK[c.value]}
                   alt=""
                   fill
