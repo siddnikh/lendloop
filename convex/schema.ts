@@ -233,6 +233,15 @@ export default defineSchema({
     tickedAt: v.number(),
   }).index("by_key", ["key"]),
 
+  // One row per row the demo seed inserted. The seed skips any key already here, even if
+  // reviewers have since changed or deleted the row, so a re-run never duplicates or resets.
+  seedRecords: defineTable({
+    key: v.string(),
+    targetTable: v.string(),
+    targetId: v.string(),
+    createdAt: v.number(),
+  }).index("by_key", ["key"]),
+
   integrationState: defineTable({
     key: v.literal("singleton"),
     lastOverdueFetchAt: v.optional(v.number()),

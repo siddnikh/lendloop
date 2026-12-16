@@ -18,6 +18,9 @@ const ASSET_FOR: Partial<Record<Category, keyof typeof categoryIcons>> = {
   kitchen: "kitchen",
   camping: "camping",
   cleaning: "cleaning",
+  appliances: "other",
+  events: "other",
+  sports: "other",
   other: "other",
 };
 
