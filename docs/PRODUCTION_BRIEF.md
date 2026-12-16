@@ -38,3 +38,13 @@ Lenders could charge a small fee, a deposit, or both. A borrower would pay when 
 - **Payment events go through the same signed, idempotent pipeline.** A payment webhook can never double-book dates or double-charge.
 
 This changes the product as much as the code. Disputes, refunds, damage and trust between neighbours need policies before they need endpoints.
+
+## 6. Location: who's near you, privately
+
+Lending only works if the drill is a short walk away. I'd add optional location so Browse can show how far each listing is ("about 600 m away") and sort by distance:
+
+- **Off until you turn it on.** The browser only asks for location when the person taps "Show what's near me", never on first load.
+- **Approximate by default.** The app stores a coarse area (for example a ~500 m grid cell or a geohash cut to a few characters), never an exact point. Other people only see a rounded distance band ("under 1 km"), never a pin, an address or a direction.
+- **Settings you control.** Show my distance to others: on, approximate only, or off. Hide me from "near me" entirely. Clear my location. Changing these takes effect at once.
+- **Exact pickup details stay between two people.** They're shared only after the lender approves, and only with that borrower.
+- **Kept out of the pipeline.** Location never goes to n8n, Discord, analytics or logs, and it's deleted with the account.
