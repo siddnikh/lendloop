@@ -104,7 +104,8 @@ export type ToolDetail = ToolCard & {
 export type NotificationView = {
   id: Id<"notifications">;
   kind: NotificationKind;
-  toolId: Id<"tools">;
+  toolId: Id<"tools"> | null;
+  loanId: Id<"loans"> | null;
   title: string;
   body: string;
   link: string;

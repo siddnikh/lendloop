@@ -61,7 +61,7 @@ describe("demo seed", () => {
     const again = await seedPeople(t);
     expect(again).toEqual(people);
     const second = await t.mutation(internal.seed.run, { people });
-    expect(second.created).toEqual({ tools: 0, loans: 0, watches: 0, notifications: 0 });
+    expect(second.created).toEqual({ tools: 0, loans: 0, watches: 0, notifications: 0, automationEvents: 0 });
     expect(await counts(t)).toEqual(first);
   });
 
@@ -203,14 +203,15 @@ describe("what reviewers see", () => {
       new Set(["requested", "approved", "returned", "declined", "cancelled"]),
     );
 
-    expect(await alex.query(api.notifications.unreadCount, {})).toBe(2);
+    // Two "free again" alerts and three requests waiting in Lending.
+    expect(await alex.query(api.notifications.unreadCount, {})).toBe(5);
     const watched = (await alex.query(api.tools.list, {})).filter((c) => c.watching);
     expect(watched.some((c) => c.owner.firstName === "Jordan" && c.availability === "on_loan")).toBe(true);
 
     const projectorLoan = (await jordan.query(api.loans.listIncoming, { status: "approved" }))[0];
     await jordan.mutation(api.loans.markReturned, { loanId: projectorLoan.id });
     await drainScheduled(t);
-    expect(await alex.query(api.notifications.unreadCount, {})).toBe(3);
+    expect(await alex.query(api.notifications.unreadCount, {})).toBe(6);
     const newest = (await alex.query(api.notifications.listMine, {}))[0];
     expect(newest.title).toBe("Projector and screen is free again");
     expect(people.alex).toBeDefined();

@@ -74,7 +74,18 @@ export const outboxPayloadValidator = v.object({
   link: v.string(),
 });
 
-export const notificationKindValidator = v.union(v.literal("tool_available"));
+export const notificationKindValidator = v.union(
+  v.literal("tool_available"),
+  v.literal("welcome"),
+  v.literal("loan_requested"),
+  v.literal("loan_approved"),
+  v.literal("loan_declined"),
+  v.literal("loan_cancelled"),
+  v.literal("loan_starts_tomorrow"),
+  v.literal("loan_due_tomorrow"),
+  v.literal("loan_overdue"),
+  v.literal("loan_returned"),
+);
 
 export default defineSchema({
   users: defineTable({
@@ -87,6 +98,14 @@ export default defineSchema({
     trustedLenderSetAt: v.optional(v.number()),
     createdAt: v.number(),
     lastSeenAt: v.number(),
+    // Onboarding. Rows from before onboarding existed have none of these, so existing
+    // accounts never get a welcome or an automatic tour. `welcomePending` marks a row the
+    // seed created (or reset) for someone who hasn't signed in yet.
+    welcomePending: v.optional(v.boolean()),
+    welcomedAt: v.optional(v.number()),
+    tourCompletedAt: v.optional(v.number()),
+    tourSkippedAt: v.optional(v.number()),
+    checklistDismissedAt: v.optional(v.number()),
   })
     .index("by_tokenIdentifier", ["tokenIdentifier"])
     .index("by_role", ["role"]),
@@ -133,7 +152,10 @@ export default defineSchema({
   notifications: defineTable({
     userId: v.id("users"),
     kind: notificationKindValidator,
-    toolId: v.id("tools"),
+    toolId: v.optional(v.id("tools")),
+    loanId: v.optional(v.id("loans")),
+    // Set on notifications that must exist at most once, e.g. one reminder per loan per day.
+    dedupeKey: v.optional(v.string()),
     title: v.string(),
     body: v.string(),
     link: v.string(),
@@ -141,7 +163,10 @@ export default defineSchema({
     readAt: v.optional(v.number()),
   })
     .index("by_user", ["userId", "createdAt"])
-    .index("by_user_read", ["userId", "readAt"]),
+    .index("by_user_read", ["userId", "readAt"])
+    .index("by_dedupeKey", ["dedupeKey"])
+    .index("by_loan", ["loanId"])
+    .index("by_tool", ["toolId"]),
 
   loans: defineTable({
     toolId: v.id("tools"),

@@ -77,7 +77,23 @@ function Steps({ heading, steps }: { heading: string; steps: Step[] }) {
   );
 }
 
-export function HowItWorks({ className }: { className?: string }) {
+/** The steps on their own: `stacked` for a narrow column such as the Browse sidebar or a sheet. */
+function HowItWorksSteps({ layout = "wide" }: { layout?: "wide" | "stacked" }) {
+  return (
+    <div className={cn("grid gap-5 sm:gap-6", layout === "wide" && "md:grid-cols-[1.25fr_1fr] md:gap-10")}>
+      <Steps heading="Borrowing" steps={BORROWING} />
+      <Steps heading="Lending" steps={LENDING} />
+      <p className={cn("flex items-start gap-2 text-sm text-pretty", layout === "wide" && "md:col-span-2")}>
+        <Bell aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <span>
+          Lenders hear about new requests on Discord, and borrowers hear the answer there too. Tap Notify me on a tool that’s out and we’ll let you know when it’s free.
+        </span>
+      </p>
+    </div>
+  );
+}
+
+export function HowItWorks({ className, layout = "wide" }: { className?: string; layout?: "wide" | "stacked" }) {
   const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => false);
   return (
     <Collapsible.Root
@@ -104,15 +120,8 @@ export function HowItWorks({ className }: { className?: string }) {
         </span>
       </Collapsible.Trigger>
       <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-200 ease-out-soft data-[ending-style]:h-0 data-[ending-style]:opacity-0 data-[starting-style]:h-0 data-[starting-style]:opacity-0">
-        <div className="grid gap-5 px-4 pt-1 pb-4 sm:gap-6 sm:px-5 sm:pb-5 md:grid-cols-[1.25fr_1fr] md:gap-10">
-          <Steps heading="Borrowing" steps={BORROWING} />
-          <Steps heading="Lending" steps={LENDING} />
-          <p className="flex items-start gap-2 text-sm text-pretty md:col-span-2">
-            <Bell aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span>
-              Lenders hear about new requests on Discord, and borrowers hear the answer there too. Tap Notify me on a tool that’s out and we’ll let you know when it’s free.
-            </span>
-          </p>
+        <div className="px-4 pt-1 pb-4 sm:px-5 sm:pb-5">
+          <HowItWorksSteps layout={layout} />
         </div>
       </Collapsible.Panel>
     </Collapsible.Root>

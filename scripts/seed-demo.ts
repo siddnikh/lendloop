@@ -6,6 +6,10 @@
 //
 // Safe to re-run: Clerk users are looked up before they are created, and the Convex seed skips
 // everything it has inserted before. It never changes Convex env vars and never prints secrets.
+//
+// It also creates Riya (tester_new), a brand-new account with no data, so reviewers see the
+// welcome, the first steps checklist and the tour. A daily Convex cron (seed:resetFresh) wipes
+// whatever reviewers did with her account at 03:00 UTC.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -26,10 +30,15 @@ const NEIGHBOURS: { person: Person; username: string }[] = [
 ];
 
 // The +clerk_test addresses let Clerk's test verification code 424242 work on a dev instance.
-const TESTERS: { person: Person; username: string; email: string; firstName: string }[] = [
+type Tester = { username: string; email: string; firstName: string };
+
+const TESTERS: (Tester & { person: Person })[] = [
   { person: "alex", username: "tester_user", email: "alex+clerk_test@example.com", firstName: "Alex" },
   { person: "jordan", username: "tester_admin", email: JORDAN_EMAIL, firstName: "Jordan" },
 ];
+
+// Not a seed person: she gets no listings or loans, only a users row marked as fresh.
+const FRESH_TESTER: Tester = { username: "tester_new", email: "riya+clerk_test@example.com", firstName: "Riya" };
 
 // Seed listing key (convex/lib/seedWorld.ts) to a file in public/images/stock. A missing file
 // is skipped with a warning, so slugs can be added later and the script re-run.
@@ -126,7 +135,7 @@ function warnIfUnverified(user: ClerkUser, email: string) {
   }
 }
 
-async function ensureTester(t: (typeof TESTERS)[number]): Promise<ClerkUser> {
+async function ensureTester(t: Tester): Promise<ClerkUser> {
   const existing =
     (await findClerkUser({ username: t.username })) ?? (await findClerkUser({ email_address: t.email }));
   if (existing) {
@@ -196,10 +205,11 @@ function convexEnvHas(name: string, value: string): boolean | null {
   }
 }
 
-async function upsertConvexUser(label: string, user: ClerkUser, fallbackName: string) {
+async function upsertConvexUser(label: string, user: ClerkUser, fallbackName: string, fresh = false) {
   const res = convexRun<{ id: string; created: boolean; firstName: string }>("seed:upsertUser", {
     clerkUserId: user.id,
     firstName: user.first_name ?? fallbackName,
+    ...(fresh && { fresh: true }),
   });
   console.log(`  ${label}: ${res.created ? "users row created" : "users row exists"}, shown as "${res.firstName}"`);
   return res.id;
@@ -220,6 +230,7 @@ async function main() {
   }
   const testers: { person: Person; user: ClerkUser; firstName: string }[] = [];
   for (const t of TESTERS) testers.push({ person: t.person, user: await ensureTester(t), firstName: t.firstName });
+  const riya = await ensureTester(FRESH_TESTER);
 
   // Siddharth goes first: his row already exists from a real sign-in, so the seed checks the
   // issuer against it before creating any new row.
@@ -228,16 +239,17 @@ async function main() {
   people.siddharth = await upsertConvexUser("siddharth", sid, "Siddharth");
   for (const n of neighbours) people[n.person] = await upsertConvexUser(n.person, n.user, "Neighbour");
   for (const t of testers) people[t.person] = await upsertConvexUser(t.person, t.user, t.firstName);
+  const riyaId = await upsertConvexUser("riya (fresh)", riya, FRESH_TESTER.firstName, true);
 
-  console.log("\nSeeding listings, loans, watches and notifications");
+  console.log("\nSeeding listings, loans, watches, notifications and delivery history");
   const summary = convexRun<{
-    created: { tools: number; loans: number; watches: number; notifications: number };
+    created: { tools: number; loans: number; watches: number; notifications: number; automationEvents: number };
     existing: number;
     skipped: string[];
   }>("seed:run", { people });
   const c = summary.created;
   console.log(
-    `  created ${c.tools} listings, ${c.loans} loans, ${c.watches} watches, ${c.notifications} notifications; ${summary.existing} already there`,
+    `  created ${c.tools} listings, ${c.loans} loans, ${c.watches} watches, ${c.notifications} notifications, ${c.automationEvents} automation events; ${summary.existing} already there`,
   );
   for (const s of summary.skipped) console.warn(`  ! skipped ${s}`);
 
@@ -278,6 +290,12 @@ async function main() {
     );
     console.log("  Jordan becomes admin at his next sign-in.");
   }
+  console.log("\nFresh reviewer");
+  console.log("  Riya (tester_new) is reset every day at 03:00 UTC. To reset her now, or to replay");
+  console.log("  onboarding for any account, run:");
+  const flag = convexFlags.length ? `${convexFlags.join(" ")} ` : "";
+  console.log(`\n    bunx convex run ${flag}seed:resetFresh '{}'`);
+  console.log(`    bunx convex run ${flag}seed:resetOnboarding '{"userId":"${riyaId}"}'\n`);
   console.log("\nDone.");
 }
 

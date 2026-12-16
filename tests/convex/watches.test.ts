@@ -163,7 +163,10 @@ describe("telling watchers a tool is free again", () => {
     await alice.client.mutation(api.loans.markReturned, { loanId });
     await drainScheduled(t);
 
-    const notes = await carol.client.query(api.notifications.listMine, {});
+    // Everyone also has a welcome, and Bob, the borrower, has his loan's own notifications.
+    const availableFor = async (client: Client) =>
+      (await client.query(api.notifications.listMine, {})).filter((n) => n.kind === "tool_available");
+    const notes = await availableFor(carol.client);
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({
       kind: "tool_available",
@@ -172,8 +175,8 @@ describe("telling watchers a tool is free again", () => {
       link: `/tools/${toolId}`,
       readAt: null,
     });
-    expect(await carol.client.query(api.notifications.unreadCount, {})).toBe(1);
-    expect(await bob.client.query(api.notifications.listMine, {})).toEqual([]);
+    expect(await carol.client.query(api.notifications.unreadCount, {})).toBe(2);
+    expect(await availableFor(bob.client)).toEqual([]);
 
     const [row] = await availableEvents(t);
     expect(row.loanId).toBe(loanId);
@@ -190,7 +193,7 @@ describe("telling watchers a tool is free again", () => {
 
     await t.mutation(internal.watches.notifyAvailable, { toolId, freedByLoanId: loanId });
     expect(await availableEvents(t)).toHaveLength(1);
-    expect(await carol.client.query(api.notifications.listMine, {})).toHaveLength(1);
+    expect(await availableFor(carol.client)).toHaveLength(1);
   });
 
   test("an overdue loan being returned notifies watchers", async () => {
@@ -311,8 +314,12 @@ describe("telling watchers a tool is free again", () => {
 });
 
 describe("in-app notifications", () => {
+  // The welcome every new user gets is removed first, so only the rows inserted here count.
   async function seed(t: T, userId: Id<"users">, toolId: Id<"tools">, n: number) {
     await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("notifications").collect()) {
+        if (row.userId === userId) await ctx.db.delete(row._id);
+      }
       for (let i = 0; i < n; i++) {
         await ctx.db.insert("notifications", {
           userId,

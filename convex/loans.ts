@@ -20,6 +20,7 @@ import { appError } from "./lib/errors";
 import { userMutation, userQuery } from "./lib/functions";
 import { cleanText, requireLength } from "./lib/sanitize";
 import { currentDay, toLoanView, type LoanStatus, type LoanView } from "./lib/views";
+import { notifyLoanEvent } from "./notifications";
 import { enqueue } from "./outbox";
 import { scheduleWatchNotifications } from "./watches";
 import { loanStatusValidator } from "./schema";
@@ -138,6 +139,7 @@ export const request = userMutation({
       toolName: tool.name,
       recipientRole: "owner",
     });
+    await notifyLoanEvent(ctx, loan, { kind: "loan_requested" }, tool.name);
     return loanId;
   },
 });
@@ -175,6 +177,7 @@ export const approve = userMutation({
       toolName: tool.name,
       recipientRole: "borrower",
     });
+    await notifyLoanEvent(ctx, loan, { kind: "loan_approved" }, tool.name);
     return null;
   },
 });
@@ -198,12 +201,14 @@ export const decline = userMutation({
       targetTable: "loans",
       targetId: loanId,
     });
+    const toolName = await toolNameFor(ctx, loan);
     await enqueue(ctx, {
       type: "loan.declined",
       loan: { ...loan, status: "declined" },
-      toolName: await toolNameFor(ctx, loan),
+      toolName,
       recipientRole: "borrower",
     });
+    await notifyLoanEvent(ctx, loan, { kind: "loan_declined", reason: declineReason || undefined }, toolName);
     return null;
   },
 });
@@ -242,12 +247,19 @@ export const cancel = userMutation({
       targetId: loanId,
       details: { from: loan.status, by: as },
     });
+    const toolName = await toolNameFor(ctx, loan);
     await enqueue(ctx, {
       type: "loan.cancelled",
       loan: { ...loan, status: "cancelled" },
-      toolName: await toolNameFor(ctx, loan),
+      toolName,
       recipientRole: as === "owner" ? "borrower" : "owner",
     });
+    await notifyLoanEvent(
+      ctx,
+      loan,
+      { kind: "loan_cancelled", by: as, wasApproved: loan.status === "approved" },
+      toolName,
+    );
     if (loan.status === "approved") await scheduleWatchNotifications(ctx, loan);
     return null;
   },
@@ -275,12 +287,14 @@ export const markReturned = userMutation({
       targetTable: "loans",
       targetId: loanId,
     });
+    const toolName = await toolNameFor(ctx, loan);
     await enqueue(ctx, {
       type: "loan.returned",
       loan: { ...loan, status: "returned" },
-      toolName: await toolNameFor(ctx, loan),
+      toolName,
       recipientRole: "borrower",
     });
+    await notifyLoanEvent(ctx, loan, { kind: "loan_returned" }, toolName);
     await scheduleWatchNotifications(ctx, loan);
     return null;
   },

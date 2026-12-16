@@ -2,7 +2,23 @@
 
 import { useMutation } from "convex/react";
 import type { OptimisticLocalStore } from "convex/browser";
-import { Bell, BellRing, CheckCheck, Loader2, RotateCcw } from "lucide-react";
+import {
+  Bell,
+  BellRing,
+  CalendarClock,
+  CalendarX2,
+  CheckCheck,
+  CircleCheck,
+  CircleX,
+  Clock,
+  HandHeart,
+  Inbox,
+  Loader2,
+  PackageCheck,
+  RotateCcw,
+  Undo2,
+  type LucideIcon,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -15,6 +31,29 @@ import { useAppQuery } from "@/lib/convex-hooks";
 import { errorInfo } from "@/lib/errors";
 import { formatRelative, formatTimestamp } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+// The icon carries the kind; the title and body come from the server.
+const KIND_ICON: Record<NotificationView["kind"], { Icon: LucideIcon; tone: string }> = {
+  welcome: { Icon: HandHeart, tone: "bg-primary text-primary-foreground" },
+  tool_available: { Icon: BellRing, tone: "bg-primary text-primary-foreground" },
+  loan_requested: { Icon: Inbox, tone: "bg-secondary text-foreground" },
+  loan_approved: { Icon: CircleCheck, tone: "bg-success/15 text-success" },
+  loan_declined: { Icon: CircleX, tone: "bg-muted text-muted-foreground" },
+  loan_cancelled: { Icon: CalendarX2, tone: "bg-muted text-muted-foreground" },
+  loan_starts_tomorrow: { Icon: CalendarClock, tone: "bg-secondary text-foreground" },
+  loan_due_tomorrow: { Icon: Undo2, tone: "bg-secondary text-foreground" },
+  loan_overdue: { Icon: Clock, tone: "bg-secondary text-foreground" },
+  loan_returned: { Icon: PackageCheck, tone: "bg-success/15 text-success" },
+};
+
+function KindIcon({ kind }: { kind: string }) {
+  const { Icon, tone } = KIND_ICON[kind as NotificationView["kind"]] ?? { Icon: Bell, tone: "bg-secondary text-foreground" };
+  return (
+    <span aria-hidden="true" className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-full", tone)}>
+      <Icon className="size-4" />
+    </span>
+  );
+}
 
 function badgeText(count: number) {
   return count > 99 ? "99+" : String(count);
@@ -52,6 +91,7 @@ export function NotificationsBell({ className }: { className?: string }) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         aria-label={label}
+        data-tour="bell"
         className={cn(
           "relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-[background-color,color,scale] duration-[120ms] ease-[var(--ease-out-soft)] hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.96] aria-expanded:bg-accent aria-expanded:text-foreground",
           className,
@@ -162,7 +202,7 @@ function NotificationsPanel({ unreadCount, onNavigate }: { unreadCount: number; 
             </span>
             <p className="font-medium">Nothing here yet</p>
             <p className="text-sm text-pretty text-muted-foreground">
-              Tap Notify me on a tool that’s out and we’ll tell you here when it’s free.
+              Requests, answers and reminders about your loans show up here. Tap Notify me on a tool that’s out and we’ll tell you when it’s free.
             </p>
           </div>
         ) : (
@@ -174,10 +214,7 @@ function NotificationsPanel({ unreadCount, onNavigate }: { unreadCount: number; 
                   onClick={() => open(n)}
                   className="flex w-full gap-3 rounded-xl px-3 py-2.5 text-left transition-[background-color] duration-150 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                 >
-                  <span
-                    aria-hidden="true"
-                    className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.readAt === null ? "bg-primary ring-2 ring-primary/30" : "bg-transparent")}
-                  />
+                  <KindIcon kind={n.kind} />
                   <span className="min-w-0 flex-1 space-y-0.5">
                     <span className={cn("block text-sm text-pretty", n.readAt === null ? "font-semibold" : "font-medium")}>
                       {n.title}
@@ -192,6 +229,10 @@ function NotificationsPanel({ unreadCount, onNavigate }: { unreadCount: number; 
                       {formatRelative(n.createdAt)}
                     </time>
                   </span>
+                  <span
+                    aria-hidden="true"
+                    className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.readAt === null ? "bg-primary ring-2 ring-primary/30" : "bg-transparent")}
+                  />
                 </button>
               </li>
             ))}

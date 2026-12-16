@@ -2,7 +2,7 @@
 
 import { NotificationsBell } from "@/components/app/notifications-bell";
 import { useClerk, useUser } from "@clerk/nextjs";
-import { ArrowLeftRight, Inbox, LayoutGrid, Loader2, LogOut, Monitor, Moon, Package, Plus, ShieldCheck, Sun, UserRoundCog } from "lucide-react";
+import { ArrowLeftRight, Compass, Inbox, LayoutGrid, Loader2, LogOut, Monitor, Moon, Package, Plus, ShieldCheck, Sun, UserRoundCog } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { SessionGate, useMe } from "@/components/app/session";
 import { Logo } from "@/components/brand/logo";
+import { TourProvider, useTour } from "@/components/onboarding/tour";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -95,7 +96,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </ShellFrame>
         }
       >
-        <ShellFrame live>{children}</ShellFrame>
+        <TourProvider>
+          <ShellFrame live>{children}</ShellFrame>
+        </TourProvider>
       </SessionGate>
     </SignOutContext.Provider>
   );
@@ -103,7 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function ShellFrame({ live, children }: { live: boolean; children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="group/shell flex min-h-dvh flex-col">
       <a
         href="#main"
         className="sr-only z-[60] rounded-full bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -111,7 +114,7 @@ function ShellFrame({ live, children }: { live: boolean; children: ReactNode }) 
         Skip to content
       </a>
       <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6 md:h-16">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 group-has-[[data-wide-page]]/shell:max-w-7xl sm:px-6 md:h-16">
           <Link href="/tools" className="inline-flex rounded-lg" aria-label="LendLoop, go to Browse">
             <Logo height={26} className="md:hidden" />
             <Logo height={28} className="hidden md:inline-flex" />
@@ -135,7 +138,7 @@ function ShellFrame({ live, children }: { live: boolean; children: ReactNode }) 
           </div>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-tabbar outline-none sm:px-6 md:pt-10 md:pb-16">
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 group-has-[[data-wide-page]]/shell:max-w-7xl px-4 pt-6 pb-tabbar outline-none sm:px-6 md:pt-10 md:pb-16">
         {children}
       </main>
       <Suspense fallback={<MobileTabBar pathname={null} live={false} />}>
@@ -154,6 +157,7 @@ function ListToolButton({ current }: { current: boolean }) {
     <span className="hidden md:contents">
       <Link
         href="/tools/new"
+        data-tour="nav-new"
         aria-current={current ? "page" : undefined}
         className={cn(
           "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-[background-color,color,box-shadow,scale] duration-[120ms] ease-[var(--ease-out-soft)] active:scale-[0.96] [&_svg]:size-4",
@@ -191,6 +195,7 @@ function DesktopNav({ pathname, counts = true }: { pathname: string | null; coun
           <li key={item.key}>
             <Link
               href={item.href}
+              data-tour={`nav-${item.key}`}
               aria-current={isActive ? "page" : undefined}
               className={cn(
                 "relative inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-sm transition-colors duration-150",
@@ -252,6 +257,7 @@ function MobileTabBar({ pathname, live }: { pathname: string | null; live: boole
               <li key={key} className="flex items-center justify-center">
                 <Link
                   href={href}
+                  data-tour={`nav-${key}`}
                   aria-current={isActive ? "page" : undefined}
                   className="flex flex-col items-center gap-0.5 text-[0.6875rem] font-medium"
                 >
@@ -267,6 +273,7 @@ function MobileTabBar({ pathname, live }: { pathname: string | null; live: boole
             <li key={key}>
               <Link
                 href={href}
+                data-tour={`nav-${key}`}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "relative flex h-full flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium transition-colors duration-150",
@@ -300,6 +307,7 @@ function AccountMenu() {
   const { user } = useUser();
   const clerk = useClerk();
   const signOut = useContext(SignOutContext);
+  const tour = useTour();
   const { theme = "system", setTheme } = useTheme();
   const name = user?.fullName || user?.firstName || me?.firstName || "Your account";
   const email = user?.primaryEmailAddress?.emailAddress ?? user?.username ?? null;
@@ -325,6 +333,10 @@ function AccountMenu() {
           <DropdownMenuItem onClick={() => clerk.openUserProfile()}>
             <UserRoundCog aria-hidden="true" />
             Manage account
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={tour.start} disabled={tour.active}>
+            <Compass aria-hidden="true" />
+            Take the tour
           </DropdownMenuItem>
           {me?.role === "admin" ? (
             <DropdownMenuItem render={<Link href="/admin" />}>
