@@ -22,6 +22,7 @@ const EVENT_LABELS: Record<OutboxRow["eventType"], string> = {
   "loan.declined": "Request declined",
   "loan.cancelled": "Request cancelled",
   "loan.returned": "Tool returned",
+  "tool.available": "Watched tool free again",
 };
 
 export function eventLabel(eventType: OutboxRow["eventType"]) {

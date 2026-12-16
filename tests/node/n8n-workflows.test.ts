@@ -97,9 +97,9 @@ describe("request notification workflow", () => {
     },
   );
 
-  test("a tool.available message names the tool but no dates", () => {
+  test("a tool.available message names neither the tool nor dates", () => {
     expect(composeFor("tool.available")).toBe(
-      "Good news, Zoë: the Hedge trimmer is free again. Pick your dates on LendLoop: https://lendloop.test/x",
+      "Good news, Zoë: a tool you are watching is free again. Pick your dates on LendLoop: https://lendloop.test/x",
     );
   });
 
