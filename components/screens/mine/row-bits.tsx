@@ -69,7 +69,7 @@ export function LoanCardSkeleton({ journey = true, actions = true }: { journey?:
   return (
     <div className="rounded-2xl bg-card p-4 shadow-sm sm:p-5" aria-hidden="true">
       <div className="flex gap-3 sm:gap-4">
-        <Skeleton className="size-12 shrink-0 rounded-[14px]" />
+        <Skeleton className="size-16 shrink-0 rounded-2xl" />
         <div className="flex-1 space-y-2">
           <Skeleton className="h-6 w-2/5" />
           <Skeleton className="h-6 w-48 max-w-full rounded-full" />
