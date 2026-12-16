@@ -15,7 +15,6 @@ import {
   currentDay,
   toLoanView,
   toToolCard,
-  toolPhotoUrl,
   upcomingApprovedRanges,
   availabilityFrom,
   type Category,
