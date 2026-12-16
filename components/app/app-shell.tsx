@@ -1,11 +1,12 @@
 "use client";
 
 import { useClerk, useUser } from "@clerk/nextjs";
-import { ArrowLeftRight, Inbox, LayoutGrid, LogOut, Monitor, Moon, Package, Plus, ShieldCheck, Sun, UserRoundCog } from "lucide-react";
+import { ArrowLeftRight, Inbox, LayoutGrid, Loader2, LogOut, Monitor, Moon, Package, Plus, ShieldCheck, Sun, UserRoundCog } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { Suspense, type ReactNode } from "react";
+import { createContext, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { SessionGate, useMe } from "@/components/app/session";
 import { Logo } from "@/components/brand/logo";
@@ -45,25 +46,57 @@ function activeKey(pathname: string | null): NavKey | null {
   return null;
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+const SignOutContext = createContext<() => void>(() => {});
+
+// Clerk drops the token before it navigates, so every mounted Convex query would re-run unauthenticated and
+// flash its error state (or strand the user there on a slow network). Unmount the authenticated tree first.
+function SigningOut({ onFailed }: { onFailed: () => void }) {
+  const clerk = useClerk();
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    clerk.signOut({ redirectUrl: "/sign-in" }).catch((error: unknown) => {
+      console.error(error);
+      toast.error("Couldn’t sign you out. Check your connection and try again.");
+      onFailed();
+    });
+  }, [clerk, onFailed]);
   return (
-    <SessionGate
-      fallback={
-        <ShellFrame live={false}>
-          <div className="space-y-6" aria-busy="true" aria-label="Loading">
-            <Skeleton className="h-9 w-56" />
-            <Skeleton className="h-4 w-40" />
-            <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-              {Array.from({ length: 6 }, (_, i) => (
-                <Skeleton key={i} className="h-36 rounded-2xl" />
-              ))}
+    <ShellFrame live={false}>
+      <div role="status" className="flex flex-col items-center gap-3 py-24 text-center text-sm text-muted-foreground">
+        <Loader2 aria-hidden="true" className="size-6 animate-spin text-foreground" />
+        Signing you out…
+      </div>
+    </ShellFrame>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const [signingOut, setSigningOut] = useState(false);
+  const [requestSignOut] = useState(() => () => setSigningOut(true));
+  const [cancelSignOut] = useState(() => () => setSigningOut(false));
+  if (signingOut) return <SigningOut onFailed={cancelSignOut} />;
+  return (
+    <SignOutContext.Provider value={requestSignOut}>
+      <SessionGate
+        fallback={
+          <ShellFrame live={false}>
+            <div className="space-y-6" aria-busy="true" aria-label="Loading">
+              <Skeleton className="h-9 w-56" />
+              <Skeleton className="h-4 w-40" />
+              <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-3">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <Skeleton key={i} className="h-36 rounded-2xl" />
+                ))}
+              </div>
             </div>
-          </div>
-        </ShellFrame>
-      }
-    >
-      <ShellFrame live>{children}</ShellFrame>
-    </SessionGate>
+          </ShellFrame>
+        }
+      >
+        <ShellFrame live>{children}</ShellFrame>
+      </SessionGate>
+    </SignOutContext.Provider>
   );
 }
 
@@ -264,6 +297,7 @@ function AccountMenu() {
   const me = useMe();
   const { user } = useUser();
   const clerk = useClerk();
+  const signOut = useContext(SignOutContext);
   const { theme = "system", setTheme } = useTheme();
   const name = user?.fullName || user?.firstName || me?.firstName || "Your account";
   const email = user?.primaryEmailAddress?.emailAddress ?? user?.username ?? null;
@@ -310,7 +344,7 @@ function AccountMenu() {
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => clerk.signOut({ redirectUrl: "/" })}>
+        <DropdownMenuItem onClick={signOut}>
           <LogOut aria-hidden="true" />
           Sign Out
         </DropdownMenuItem>

@@ -6,6 +6,7 @@ import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { UrlTabs, useUrlTab } from "@/components/app/url-tabs";
 import { LoanRow } from "@/components/screens/loan-row";
+import { EmptyGuide } from "@/components/screens/mine/empty-guide";
 import { lenderNextStep, lentOutOrder, noteOf } from "@/components/screens/mine/loan-copy";
 import { LoanListSkeleton, PlainTime, RowLastActivity } from "@/components/screens/mine/row-bits";
 import { EXITING_ROW_CLASS, useExitingRows } from "@/components/screens/mine/use-exiting-rows";
@@ -105,11 +106,25 @@ function IncomingRow({ loan, exiting }: { loan: LoanView; exiting?: boolean }) {
   );
 }
 
-const EMPTY: Record<Tab, { title: string; body: string; action: React.ReactNode }> = {
+type EmptyCopy = {
+  title: string;
+  body: string;
+  action: React.ReactNode;
+  secondaryAction?: React.ReactNode;
+  tips?: boolean;
+};
+
+const EMPTY: Record<Tab, EmptyCopy> = {
   pending: {
     title: "All caught up",
     body: "New requests for your tools land here. You’ll also get a Discord notification.",
-    action: <LinkButton href="/listings">View My Listings</LinkButton>,
+    action: <LinkButton href="/tools/new">List a Tool</LinkButton>,
+    secondaryAction: (
+      <LinkButton href="/listings" variant="outline">
+        View My Listings
+      </LinkButton>
+    ),
+    tips: true,
   },
   out: {
     title: "Nothing lent out right now",
@@ -170,9 +185,15 @@ function IncomingContent() {
         <EmptyState
           illustration="empty-incoming"
           title="No one’s asked yet"
-          body="Requests for your tools land here. You’ll also get a Discord notification."
-          action={<LinkButton href="/listings">View My Listings</LinkButton>}
+          body="Requests for your tools land here, and you’ll get a Discord notification too."
+          action={<LinkButton href="/tools/new">List a Tool</LinkButton>}
+          secondaryAction={
+            <LinkButton href="/listings" variant="outline">
+              View My Listings
+            </LinkButton>
+          }
         />
+        <EmptyGuide kind="get-requests" />
       </>
     );
   }
@@ -192,13 +213,17 @@ function IncomingContent() {
         ]}
       />
       {rows.length === 0 ? (
-        <EmptyState
-          size="compact"
-          illustration="empty-incoming"
-          title={empty.title}
-          body={empty.body}
-          action={empty.action}
-        />
+        <>
+          <EmptyState
+            size="compact"
+            illustration="empty-incoming"
+            title={empty.title}
+            body={empty.body}
+            action={empty.action}
+            secondaryAction={empty.secondaryAction}
+          />
+          {empty.tips ? <EmptyGuide kind="get-requests" /> : null}
+        </>
       ) : (
         <ul className="max-w-3xl space-y-3">
           {rows.map(({ item, exiting }) => (
