@@ -142,16 +142,16 @@ export const SEED_LOANS: LoanSeed[] = [
   { key: "sid-mower-overdue", tool: "sid-mower", borrower: "sam", start: -10, end: -3, requestedDaysAgo: 12, status: "approved", decidedDaysAgo: 11.5 },
   { key: "sid-sewing-onloan", tool: "sid-sewing", borrower: "maya", start: -2, end: 11, requestedDaysAgo: 5, status: "approved", decidedDaysAgo: 4.7,
     note: "Taking up two pairs of curtains." },
-  { key: "sid-lights-returned", tool: "sid-lights", borrower: "arjun", start: -12, end: -8, requestedDaysAgo: 16, status: "returned", decidedDaysAgo: 15.5, returnedDaysAgo: 7 },
+  { key: "sid-lights-returned", tool: "sid-lights", borrower: "arjun", start: -12, end: -8, requestedDaysAgo: 16, status: "returned", decidedDaysAgo: 15.5, returnedDaysAgo: 8 },
   { key: "sid-lights-upcoming", tool: "sid-lights", borrower: "lena", start: 24, end: 26, requestedDaysAgo: 2, status: "approved", decidedDaysAgo: 1.6,
     note: "For my daughter's birthday in the garden." },
-  { key: "sid-ladder-returned", tool: "sid-ladder", borrower: "bo", start: -9, end: -7, requestedDaysAgo: 11, status: "returned", decidedDaysAgo: 10.8, returnedDaysAgo: 6 },
+  { key: "sid-ladder-returned", tool: "sid-ladder", borrower: "bo", start: -9, end: -7, requestedDaysAgo: 11, status: "returned", decidedDaysAgo: 10.8, returnedDaysAgo: 7 },
 
   // Siddharth borrowing.
   { key: "sid-out-cooker", tool: "lena-cooker", borrower: "siddharth", start: 28, end: 30, requestedDaysAgo: 0.8, status: "requested" },
   { key: "sid-out-roofbox", tool: "arjun-roofbox", borrower: "siddharth", start: 30, end: 34, requestedDaysAgo: 4, status: "approved", decidedDaysAgo: 3.5,
     note: "Road trip over the long weekend." },
-  { key: "sid-out-bike", tool: "bo-bike", borrower: "siddharth", start: -20, end: -18, requestedDaysAgo: 22, status: "returned", decidedDaysAgo: 21.7, returnedDaysAgo: 17 },
+  { key: "sid-out-bike", tool: "bo-bike", borrower: "siddharth", start: -20, end: -18, requestedDaysAgo: 22, status: "returned", decidedDaysAgo: 21.7, returnedDaysAgo: 18 },
   { key: "sid-out-gazebo", tool: "sam-gazebo", borrower: "siddharth", start: 3, end: 4, requestedDaysAgo: 6, status: "cancelled", cancelledDaysAgo: 4 },
 
   // Incoming to Alex: requests to answer, a loan to mark returned, an overdue one.
@@ -171,7 +171,7 @@ export const SEED_LOANS: LoanSeed[] = [
   { key: "alex-out-ladder", tool: "sid-ladder", borrower: "alex", start: 21, end: 23, requestedDaysAgo: 2.5, status: "approved", decidedDaysAgo: 2,
     note: "Painting the hallway ceiling." },
   { key: "alex-out-hedge", tool: "lena-hedge", borrower: "alex", start: -1, end: 12, requestedDaysAgo: 3, status: "approved", decidedDaysAgo: 2.7 },
-  { key: "alex-out-chairs", tool: "sam-chairs", borrower: "alex", start: -9, end: -7, requestedDaysAgo: 12, status: "returned", decidedDaysAgo: 11.6, returnedDaysAgo: 6 },
+  { key: "alex-out-chairs", tool: "sam-chairs", borrower: "alex", start: -9, end: -7, requestedDaysAgo: 12, status: "returned", decidedDaysAgo: 11.6, returnedDaysAgo: 7 },
   { key: "alex-out-paddleboard", tool: "arjun-paddleboard", borrower: "alex", start: -5, end: -4, requestedDaysAgo: 9, status: "declined", decidedDaysAgo: 8.5,
     declineReason: "It's packed for a family trip that week, sorry! Try me next month." },
   { key: "alex-out-stove", tool: "bo-stove", borrower: "alex", start: 9, end: 11, requestedDaysAgo: 5, status: "cancelled", cancelledDaysAgo: 3 },
@@ -183,8 +183,8 @@ export const SEED_LOANS: LoanSeed[] = [
   // Between neighbours, so Browse and the admin dashboard have more going on.
   { key: "sam-wheelbarrow-overdue", tool: "sam-wheelbarrow", borrower: "lena", start: -6, end: -2, requestedDaysAgo: 8, status: "approved", decidedDaysAgo: 7.6 },
   { key: "arjun-mitre-stale", tool: "arjun-mitre", borrower: "maya", start: 45, end: 46, requestedDaysAgo: 4.2, status: "requested" },
-  { key: "maya-airfryer-returned", tool: "maya-airfryer", borrower: "lena", start: -6, end: -3, requestedDaysAgo: 8, status: "returned", decidedDaysAgo: 7.5, returnedDaysAgo: 2 },
-  { key: "bo-speaker-returned", tool: "bo-speaker", borrower: "sam", start: -4, end: -2, requestedDaysAgo: 7, status: "returned", decidedDaysAgo: 6.5, returnedDaysAgo: 1 },
+  { key: "maya-airfryer-returned", tool: "maya-airfryer", borrower: "lena", start: -6, end: -3, requestedDaysAgo: 8, status: "returned", decidedDaysAgo: 7.5, returnedDaysAgo: 3 },
+  { key: "bo-speaker-returned", tool: "bo-speaker", borrower: "sam", start: -4, end: -2, requestedDaysAgo: 7, status: "returned", decidedDaysAgo: 6.5, returnedDaysAgo: 2 },
   { key: "maya-microwave-onloan", tool: "maya-microwave", borrower: "arjun", start: -4, end: 9, requestedDaysAgo: 6, status: "approved", decidedDaysAgo: 5.8,
     note: "Kitchen is being refitted for two weeks." },
 ];

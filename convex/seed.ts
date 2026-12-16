@@ -605,3 +605,35 @@ export const resetOnboarding = internalMutation({
     return { removedWelcomes: welcomes.length };
   },
 });
+
+// One-off cleanup for the live demo: removes a leftover removed test listing (only when it is
+// removed and has no loans), and moves seeded returns onto their end date so on-time stats read
+// true. The alex-mixer loan stays a day late on purpose, so the demo still has one late return.
+export const repairDemo = internalMutation({
+  args: { removeToolId: v.optional(v.id("tools")) },
+  handler: async (ctx, { removeToolId }) => {
+    let removedTool = false;
+    if (removeToolId) {
+      const tool = await ctx.db.get(removeToolId);
+      const loans = await ctx.db.query("loans").withIndex("by_tool", (q) => q.eq("toolId", removeToolId)).take(1);
+      if (tool && tool.listingStatus === "removed" && loans.length === 0) {
+        await new Wiper(ctx).tool(tool);
+        await writeAudit(ctx, { actorId: null, action: "seed.repair_remove_tool", targetTable: "tools", targetId: removeToolId, details: {} });
+        removedTool = true;
+      }
+    }
+    let moved = 0;
+    for (const seed of SEED_LOANS) {
+      if (seed.status !== "returned" || seed.key === "alex-mixer-returned") continue;
+      const record = await findRecord(ctx, `loan:${seed.key}`);
+      if (!record) continue;
+      const loan = await ctx.db.get(record.targetId as Id<"loans">);
+      if (!loan || loan.status !== "returned" || loan.returnedAt === undefined) continue;
+      if (todayUtc(loan.returnedAt) <= loan.endDate) continue;
+      const onEndDay = Date.parse(`${loan.endDate}T16:00:00Z`);
+      await ctx.db.patch(loan._id, { returnedAt: onEndDay });
+      moved++;
+    }
+    return { removedTool, moved };
+  },
+});
