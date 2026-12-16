@@ -42,7 +42,7 @@ test("a tool created with a photo returns its URL in every tool view", async () 
   const url = await t.run((ctx) => ctx.storage.getUrl(photo));
   expect(url).toBeTruthy();
 
-  expect((await t.query(api.tools.listPublic, {}))[0].photoUrl).toBe(url);
+  expect(Object.keys((await t.query(api.tools.listPublic, {}))[0]).sort()).toEqual(["category", "name"]);
   expect((await bob.client.query(api.tools.list, {}))[0].photoUrl).toBe(url);
   expect((await bob.client.query(api.tools.get, { toolId })).photoUrl).toBe(url);
   expect((await alice.client.query(api.tools.listMine, {}))[0].photoUrl).toBe(url);

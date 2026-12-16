@@ -152,7 +152,7 @@ function PublicToolCard({
   return (
     <li className={cn(STICKER, styles.lift, tilt, hideOnMobile && "max-sm:hidden")}>
       <ToolPhoto
-        photoUrl={tool.photoUrl}
+        photoUrl={null}
         category={tool.category}
         name={tool.name}
         sizes="(min-width: 640px) 64px, 45vw"

@@ -37,7 +37,7 @@ function validDescription(description: string) {
   return requireLength(cleanText(description), "Description", 0, 500);
 }
 
-export type PublicToolCard = { name: string; category: Category; photoUrl: string | null };
+export type PublicToolCard = { name: string; category: Category };
 
 export const listPublic = query({
   args: { category: v.optional(categoryValidator) },
@@ -56,7 +56,7 @@ export const listPublic = query({
     for (const tool of tools) {
       const ranges = await upcomingApprovedRanges(ctx, tool._id, today);
       if (availabilityFrom(ranges, today) === "on_loan") continue;
-      out.push({ name: tool.name, category: tool.category, photoUrl: await toolPhotoUrl(ctx, tool) });
+      out.push({ name: tool.name, category: tool.category });
     }
     return out;
   },

@@ -56,6 +56,7 @@ export function BrowseToolCard({
           category={tool.category}
           name={tool.name}
           priority={priority}
+          labelStock
           sizes="(min-width: 1280px) 270px, (min-width: 1024px) 320px, (min-width: 480px) 50vw, 100vw"
           className={cn("aspect-[4/3] transition-[filter] duration-200", out && "saturate-[0.35]")}
         />
