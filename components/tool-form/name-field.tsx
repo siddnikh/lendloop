@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import type { Category } from "@/lib/convex-api";
 import { categoryLabel } from "@/lib/labels";
 import { cn } from "@/lib/utils";
-import { QUICK_PICKS } from "@/lib/stock-photos";
+import { QUICK_PICKS, stockThumb } from "@/lib/stock-photos";
 
 export const NAME_MIN = 2;
 export const NAME_MAX = 60;
@@ -83,7 +83,7 @@ export function NameField({
                   className="inline-flex h-9 items-center gap-1.5 rounded-full bg-card pr-3 pl-1 text-sm shadow-xs transition-[background-color,scale] duration-[120ms] hover:bg-accent active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <span className="relative size-7 overflow-hidden rounded-full">
-                    <Image unoptimized src={pick.photo} alt="" fill sizes="28px" className="object-cover" />
+                    <Image unoptimized src={stockThumb(pick.photo)} alt="" fill sizes="28px" className="object-cover" />
                   </span>
                   {pick.name}
                 </button>

@@ -66,3 +66,8 @@ export function stockPhotoFor(category: Category): string {
 export function stockPhotoForName(name: string): string | null {
   return matchToolName(name)?.photo ?? null;
 }
+
+/** A 480px copy of a stock photo, for tiles and chips that never show it large. */
+export function stockThumb(photo: string): string {
+  return photo.replace("/images/stock/", "/images/stock/thumb/");
+}

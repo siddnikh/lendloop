@@ -3,7 +3,7 @@ import Image from "next/image";
 import type { Category } from "@/lib/convex-api";
 import { CATEGORIES } from "@/lib/labels";
 import { cn } from "@/lib/utils";
-import { CATEGORY_STOCK } from "@/lib/stock-photos";
+import { CATEGORY_STOCK, stockThumb } from "@/lib/stock-photos";
 
 export function categoryRadioId(category: Category) {
   return `category-${category}`;
@@ -51,7 +51,7 @@ export function CategoryPicker({
               <span className="relative block h-20 overflow-hidden rounded-xl bg-muted sm:h-24">
                 <Image
                   unoptimized
-                  src={CATEGORY_STOCK[c.value]}
+                  src={stockThumb(CATEGORY_STOCK[c.value])}
                   alt=""
                   fill
                   loading="eager"
