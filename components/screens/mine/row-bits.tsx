@@ -1,9 +1,11 @@
+import { AlarmClock, CalendarDays, Hourglass, type LucideIcon, Sun } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { InlineSvg } from "@/components/brand/inline-svg";
 import { stateIcons } from "@/components/brand/svg-assets";
 import { activityLabel } from "@/components/app/loan-bits";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Countdown, CountdownTone } from "@/components/screens/mine/loan-copy";
 import type { ActivityItem } from "@/lib/convex-api";
 import { formatRelative, formatTimestamp } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -55,6 +57,37 @@ export function RowLastActivity({ item, className }: { item: ActivityItem | null
   return (
     <span className={cn("block text-xs", failed ? "text-warning" : "text-muted-foreground", className)}>
       {text} <PlainTime ms={item.occurredAt} />
+    </span>
+  );
+}
+
+export const COUNTDOWN_TONE: Record<CountdownTone, { className: string; Icon: LucideIcon }> = {
+  normal: { className: "bg-muted text-foreground", Icon: CalendarDays },
+  soon: { className: "bg-status-requested text-status-requested-foreground", Icon: Hourglass },
+  today: { className: "bg-primary text-primary-foreground", Icon: Sun },
+  overdue: { className: "bg-status-overdue text-status-overdue-foreground", Icon: AlarmClock },
+};
+
+/** Days left (or to go) as a chip whose icon, wording and colour all shift together as the date nears. */
+export function CountdownChip({ countdown, className }: { countdown: Countdown; className?: string }) {
+  const { className: tone, Icon } = COUNTDOWN_TONE[countdown.tone];
+  const numeric = countdown.tone === "overdue" || countdown.days >= 2;
+  return (
+    <span
+      className={cn(
+        "inline-flex h-8 w-fit shrink-0 items-center gap-1.5 rounded-full pr-3 pl-2.5 text-sm font-medium whitespace-nowrap tabular-nums",
+        tone,
+        className,
+      )}
+    >
+      <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={2.25} />
+      {numeric ? (
+        <span>
+          <span className="text-base font-bold">{countdown.days}</span> {countdown.unit}
+        </span>
+      ) : (
+        <span className="font-semibold">{countdown.label}</span>
+      )}
     </span>
   );
 }

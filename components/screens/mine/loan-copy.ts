@@ -5,36 +5,75 @@ import { personName } from "../../../lib/people";
 type Display = "available" | "requested" | "approved" | "on_loan" | "overdue" | "returned" | "declined" | "cancelled";
 
 export type CopyLoan = {
+  note?: string;
   startDate: string;
   endDate: string;
   counterpart: { firstName: string };
   cancelReason?: "borrower" | "owner" | "listing_removed" | "expired";
 };
 
-function inDays(fromIso: string, toIso: string): string {
-  const n = daysBetween(fromIso, toIso);
-  if (n <= 0) return "today";
-  if (n === 1) return "tomorrow";
-  return `in ${plural(n, "day")}`;
-}
-
 export function overdueDays(endDate: string, today = todayUtc()): number {
   return Math.max(0, daysBetween(endDate, today));
 }
 
+export type CountdownTone = "normal" | "soon" | "today" | "overdue";
+
+/**
+ * How close the next date on a live loan is: the start date for a booking, the return date once
+ * it's out. `label` changes wording with the tone, so the chip never relies on colour alone.
+ */
+export type Countdown = {
+  kind: "start" | "due";
+  tone: CountdownTone;
+  /** Whole days until the date, or days past it when overdue. 0 means today. */
+  days: number;
+  label: string;
+  /** Unit under the big number on the loan page: "days left", "days to go", "days overdue". */
+  unit: string;
+  iso: string;
+  /** "Starts Fri, 15 Jan", "Due back Sun, 27 Dec" or "Was due back Sun, 13 Dec". */
+  dateLine: string;
+};
+
+export function loanCountdown(loan: Pick<CopyLoan, "startDate" | "endDate">, display: Display, today = todayUtc()): Countdown | null {
+  if (display === "overdue") {
+    const days = Math.max(1, overdueDays(loan.endDate, today));
+    return {
+      kind: "due",
+      tone: "overdue",
+      days,
+      label: `Overdue by ${plural(days, "day")}`,
+      unit: days === 1 ? "day overdue" : "days overdue",
+      iso: loan.endDate,
+      dateLine: `Was due back ${formatDay(loan.endDate, true)}`,
+    };
+  }
+  if (display !== "approved" && display !== "on_loan") return null;
+  const kind = display === "approved" ? "start" : "due";
+  const iso = kind === "start" ? loan.startDate : loan.endDate;
+  const days = Math.max(0, daysBetween(today, iso));
+  const tone: CountdownTone = days === 0 ? "today" : days <= 2 ? "soon" : "normal";
+  const unit = kind === "start" ? (days === 1 ? "day to go" : "days to go") : days === 1 ? "day left" : "days left";
+  let label: string;
+  if (kind === "start") label = days === 0 ? "Starts today" : days === 1 ? "Starts tomorrow" : `${plural(days, "day")} to go`;
+  else label = days === 0 ? "Due back today" : days === 1 ? "Due back tomorrow" : `${plural(days, "day")} left`;
+  const dateLine = `${kind === "start" ? "Starts" : "Due back"} ${formatDay(iso, true)}`;
+  return { kind, tone, days, label, unit, iso, dateLine };
+}
+
 /** One line telling the borrower what happens next. Null when the status badge already says it all. */
-export function borrowerNextStep(loan: CopyLoan, display: Display, today = todayUtc()): string | null {
+export function borrowerNextStep(loan: CopyLoan, display: Display): string | null {
   const lender = personName(loan.counterpart, "lender");
   const Lender = personName(loan.counterpart, "lender", { capitalize: true });
   switch (display) {
     case "requested":
       return `Waiting for ${lender} to reply`;
     case "approved":
-      return `Pick it up from ${lender} on ${formatDay(loan.startDate, true)}`;
+      return `Collect it from ${lender} on ${formatDay(loan.startDate, true)}`;
     case "on_loan":
-      return `Due back to ${lender} on ${formatDay(loan.endDate, true)}, ${inDays(today, loan.endDate)}`;
+      return `Bring it back to ${lender} by ${formatDay(loan.endDate, true)}`;
     case "overdue":
-      return `Was due back ${plural(overdueDays(loan.endDate, today), "day")} ago. Please drop it back to ${lender} when you can.`;
+      return `Was due back on ${formatDay(loan.endDate, true)}. Please bring it back to ${lender} when you can.`;
     case "declined":
       return `${Lender} couldn’t lend it this time.`;
     case "cancelled":
@@ -48,15 +87,15 @@ export function borrowerNextStep(loan: CopyLoan, display: Display, today = today
 }
 
 /** One line telling the lender what happens next. */
-export function lenderNextStep(loan: CopyLoan, display: Display, today = todayUtc()): string | null {
+export function lenderNextStep(loan: CopyLoan, display: Display): string | null {
   const Borrower = personName(loan.counterpart, "borrower", { capitalize: true });
   switch (display) {
     case "approved":
-      return `${Borrower} picks it up on ${formatDay(loan.startDate, true)}, ${inDays(today, loan.startDate)}`;
+      return `${Borrower} collects it on ${formatDay(loan.startDate, true)}`;
     case "on_loan":
-      return `Due back on ${formatDay(loan.endDate, true)}, ${inDays(today, loan.endDate)}`;
+      return `Due back on ${formatDay(loan.endDate, true)}`;
     case "overdue":
-      return `${plural(overdueDays(loan.endDate, today), "day")} past the return date. We’re sending ${personName(loan.counterpart, "borrower")} a friendly reminder each day.`;
+      return `Was due back on ${formatDay(loan.endDate, true)}. We’re sending ${personName(loan.counterpart, "borrower")} a friendly reminder each day.`;
     case "cancelled":
       if (loan.cancelReason === "borrower") return `${Borrower} cancelled the request.`;
       if (loan.cancelReason === "expired") return "Expired before you replied.";
@@ -65,6 +104,38 @@ export function lenderNextStep(loan: CopyLoan, display: Display, today = todayUt
     default:
       return null;
   }
+}
+
+/**
+ * The plain next step under the due-date card on the loan page. The app has no messaging or
+ * addresses, so this never promises a way to get in touch beyond the request note.
+ */
+export function dueCardBody(loan: CopyLoan, display: Display, role: LoanRole): string | null {
+  if (role === "admin") return null;
+  const lender = personName(loan.counterpart, "lender");
+  const Lender = personName(loan.counterpart, "lender", { capitalize: true });
+  const borrower = personName(loan.counterpart, "borrower");
+  const Borrower = personName(loan.counterpart, "borrower", { capitalize: true });
+  const start = formatDay(loan.startDate, true);
+  const end = formatDay(loan.endDate, true);
+  if (display === "approved") {
+    if (role === "borrower") {
+      const note = loan.note?.trim() ? " Use your request note to agree a time." : "";
+      return `${Lender} has said yes. Collect it from ${lender} on ${start} and bring it back by ${end}.${note}`;
+    }
+    return `You said yes. ${Borrower} collects it on ${start} and brings it back by ${end}. You can still cancel the booking before then.`;
+  }
+  if (display === "on_loan") {
+    return role === "borrower"
+      ? `Bring it back to ${lender} by ${end}. ${Lender} marks it returned once it’s home.`
+      : `${Borrower} brings it back by ${end}. Mark it returned once it’s home.`;
+  }
+  if (display === "overdue") {
+    return role === "borrower"
+      ? `It was due back on ${end}. Please bring it back to ${lender} when you can.`
+      : `We send ${borrower} a friendly reminder each day until it’s back. Mark it returned once you have it.`;
+  }
+  return null;
 }
 
 export type ListingStats = { listed: number; onLoan: number; waiting: number };
@@ -98,13 +169,13 @@ export type LoanRole = "owner" | "borrower" | "admin";
 export function journeyHints(role: LoanRole, counterpart: { firstName: string }): readonly [string, string, string, string] {
   if (role === "borrower") {
     const Lender = personName(counterpart, "lender", { capitalize: true });
-    return ["You ask", `${Lender} approves`, "Pick it up", "Bring it back"];
+    return ["You ask", `${Lender} approves`, "Collect it", "Bring it back"];
   }
   if (role === "owner") {
     const Borrower = personName(counterpart, "borrower", { capitalize: true });
-    return [`${Borrower} asks`, "You approve", `${Borrower} picks it up`, "You mark it returned"];
+    return [`${Borrower} asks`, "You approve", `${Borrower} collects it`, "You mark it returned"];
   }
-  return ["Borrower asks", "Lender approves", "Borrower picks it up", "Lender marks it returned"];
+  return ["Borrower asks", "Lender approves", "Borrower collects it", "Lender marks it returned"];
 }
 
 // Long enough to cover sending the request and opening it from the tool page, short enough that a

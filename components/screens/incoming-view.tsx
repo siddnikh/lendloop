@@ -4,19 +4,20 @@ import { ApproveButton, CancelBookingButton, DeclineButton, MarkReturnedButton }
 import { PageHeader } from "@/components/app/page-header";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
-import { UrlTabs, useUrlTab } from "@/components/app/url-tabs";
 import { LoanRow } from "@/components/screens/loan-row";
 import { EmptyGuide } from "@/components/screens/mine/empty-guide";
-import { lenderNextStep, lentOutOrder, noteOf } from "@/components/screens/mine/loan-copy";
+import { lenderNextStep, loanCountdown, noteOf } from "@/components/screens/mine/loan-copy";
+import { LoanSection, useLinkedSection } from "@/components/screens/mine/loan-section";
 import { LoanListSkeleton, PlainTime, RowLastActivity } from "@/components/screens/mine/row-bits";
 import { EXITING_ROW_CLASS, useExitingRows } from "@/components/screens/mine/use-exiting-rows";
 import { api, type LoanView } from "@/lib/convex-api";
 import { useAppQuery } from "@/lib/convex-hooks";
 import { loanDisplayStatus } from "@/lib/labels";
+import { plural } from "@/lib/format";
 import { personName } from "@/lib/people";
 
-const TABS = ["pending", "out", "history"] as const;
-type Tab = (typeof TABS)[number];
+/** `?status=` values from when Lending had tabs, mapped to the section that replaced each one. */
+const LEGACY_STATUS: Record<string, string> = { pending: "reply", out: "out", history: "history" };
 
 const FULL = "w-full sm:w-auto";
 
@@ -59,9 +60,7 @@ function rowActions(loan: LoanView, display: ReturnType<typeof loanDisplayStatus
     );
   }
   if (display === "approved") return <CancelBookingButton loan={loan} variant="outline" className={FULL} />;
-  if (display === "on_loan" || display === "overdue") {
-    return <MarkReturnedButton loan={loan} variant={display === "overdue" ? "default" : "outline"} className={FULL} />;
-  }
+  if (display === "on_loan" || display === "overdue") return <MarkReturnedButton loan={loan} className={FULL} />;
   return null;
 }
 
@@ -86,6 +85,7 @@ function IncomingRow({ loan, exiting }: { loan: LoanView; exiting?: boolean }) {
           next
         )
       }
+      countdown={loanCountdown(loan, display)}
       urgent={display === "overdue"}
       actions={rowActions(loan, display, Boolean(note))}
       inert={exiting || undefined}
@@ -106,60 +106,21 @@ function IncomingRow({ loan, exiting }: { loan: LoanView; exiting?: boolean }) {
   );
 }
 
-type EmptyCopy = {
-  title: string;
-  body: string;
-  action: React.ReactNode;
-  secondaryAction?: React.ReactNode;
-  tips?: boolean;
-};
-
-const EMPTY: Record<Tab, EmptyCopy> = {
-  pending: {
-    title: "All caught up",
-    body: "New requests for your tools land here, and we’ll ping you on Discord too.",
-    action: <LinkButton href="/tools/new">List a tool</LinkButton>,
-    secondaryAction: (
-      <LinkButton href="/listings" variant="outline">
-        Go to My tools
-      </LinkButton>
-    ),
-    tips: true,
-  },
-  out: {
-    title: "Nothing lent out right now",
-    body: "Approved bookings and tools that are out with a neighbour show up here.",
-    action: (
-      <LinkButton href="/listings" variant="outline">
-        Go to My tools
-      </LinkButton>
-    ),
-  },
-  history: {
-    title: "No history yet",
-    body: "Returned, declined and cancelled requests end up here.",
-    action: (
-      <LinkButton href="/incoming" variant="outline">
-        See new requests
-      </LinkButton>
-    ),
-  },
-};
-
 function IncomingContent() {
-  const [tab, setTab] = useUrlTab<Tab>("status", TABS, "pending");
   const result = useAppQuery(api.loans.listIncoming, {});
   const loans = result.status === "success" ? result.data : null;
   const pending = loans ? loans.filter((l) => l.status === "requested") : [];
-  const out = loans
-    ? lentOutOrder(
-        loans.filter((l) => l.status === "approved"),
-        (l) => l.isOverdue,
-      )
-    : [];
+  const live = loans ? loans.filter((l) => l.status === "approved") : [];
+  const out = live
+    .filter((l) => loanDisplayStatus(l) !== "approved")
+    .sort((a, b) => Number(b.isOverdue) - Number(a.isOverdue) || a.endDate.localeCompare(b.endDate));
+  const booked = live.filter((l) => loanDisplayStatus(l) === "approved").sort((a, b) => a.startDate.localeCompare(b.startDate));
   const history = loans ? loans.filter((l) => l.status !== "requested" && l.status !== "approved") : [];
-  const visible = tab === "pending" ? pending : tab === "out" ? out : history;
-  const rows = useExitingRows(loans ? visible : null, tab);
+  const pendingRows = useExitingRows(loans ? pending : null, "reply");
+  const outRows = useExitingRows(loans ? out : null, "out");
+  const bookedRows = useExitingRows(loans ? booked : null, "booked");
+  const historyRows = useExitingRows(loans ? history : null, "history");
+  const linked = useLinkedSection(Boolean(loans && loans.length > 0), LEGACY_STATUS);
 
   if (result.status === "pending") {
     return (
@@ -198,39 +159,34 @@ function IncomingContent() {
     );
   }
 
-  const empty = EMPTY[tab];
+  const rows = (list: typeof pendingRows) =>
+    list.map(({ item, exiting }) => <IncomingRow key={item.id} loan={item} exiting={exiting} />);
   return (
     <>
       <PageHeader title="Lending" />
-      <UrlTabs
-        label="Request status"
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: "pending", label: "Needs reply", count: pending.length },
-          { value: "out", label: "Lent out", count: out.length },
-          { value: "history", label: "History", count: history.length },
-        ]}
-      />
-      {rows.length === 0 ? (
-        <>
-          <EmptyState
-            size="compact"
-            illustration="empty-incoming"
-            title={empty.title}
-            body={empty.body}
-            action={empty.action}
-            secondaryAction={empty.secondaryAction}
-          />
-          {empty.tips ? <EmptyGuide kind="get-requests" /> : null}
-        </>
-      ) : (
-        <ul className="max-w-3xl space-y-3">
-          {rows.map(({ item, exiting }) => (
-            <IncomingRow key={item.id} loan={item} exiting={exiting} />
-          ))}
-        </ul>
-      )}
+      <div className="space-y-10">
+        <LoanSection id="reply" title="Needs your reply" count={pending.length} empty="All caught up. New requests land here, and we’ll ping you on Discord too.">
+          {rows(pendingRows)}
+        </LoanSection>
+        <LoanSection id="out" title="Out with neighbours" count={out.length} empty="Nothing is out with a neighbour right now.">
+          {rows(outRows)}
+        </LoanSection>
+        <LoanSection id="booked" title="Booked" count={booked.length} empty="No bookings coming up.">
+          {rows(bookedRows)}
+        </LoanSection>
+        <LoanSection
+          id="history"
+          title="History"
+          count={history.length}
+          empty="Returned, declined and cancelled requests end up here."
+          collapsible
+          linked={linked === "history"}
+          hideLabel="Hide past loans"
+          showLabel={`Show ${plural(history.length, "past loan")}`}
+        >
+          {rows(historyRows)}
+        </LoanSection>
+      </div>
     </>
   );
 }

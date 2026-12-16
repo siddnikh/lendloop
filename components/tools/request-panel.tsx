@@ -18,7 +18,7 @@ import { api, type ToolDetail } from "@/lib/convex-api";
 import { useAppMutation } from "@/lib/convex-hooks";
 import type { IsoRange } from "@/lib/blocked-dates";
 import { errorInfo } from "@/lib/errors";
-import { formatRange, loanDays, plural } from "@/lib/format";
+import { formatDay, formatRange, loanDays, plural } from "@/lib/format";
 import { hasRealName, personName } from "@/lib/people";
 import { cn } from "@/lib/utils";
 
@@ -63,7 +63,7 @@ export function PendingPanel({ tool }: { tool: ToolDetail }) {
           <LoopRings state="linked" size={44} className="text-foreground" />
           <h2 className="text-lg font-semibold text-balance">You’re booked</h2>
           <p className="text-pretty tabular-nums">
-            {`${named ? owner : "The lender"} approved ${range}. Pop round to pick it up on the first day.`}
+            {`${named ? owner : "The lender"} has said yes. Collect it on ${formatDay(loan.startDate, true)} and bring it back by ${formatDay(loan.endDate, true)}.`}
           </p>
         </div>
       ) : (

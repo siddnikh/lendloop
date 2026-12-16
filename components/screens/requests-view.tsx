@@ -5,19 +5,20 @@ import { PageHeader } from "@/components/app/page-header";
 import { CancelRequestButton } from "@/components/app/loan-actions";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
-import { UrlTabs, useUrlTab } from "@/components/app/url-tabs";
 import { LoanRow } from "@/components/screens/loan-row";
 import { EmptyGuide } from "@/components/screens/mine/empty-guide";
-import { borrowerNextStep, isFreshRequest, lentOutOrder } from "@/components/screens/mine/loan-copy";
+import { borrowerNextStep, isFreshRequest, loanCountdown } from "@/components/screens/mine/loan-copy";
+import { LoanSection, useLinkedSection } from "@/components/screens/mine/loan-section";
 import { LoanListSkeleton, RowLastActivity } from "@/components/screens/mine/row-bits";
 import { EXITING_ROW_CLASS, useExitingRows } from "@/components/screens/mine/use-exiting-rows";
 import { api, type LoanView } from "@/lib/convex-api";
 import { useAppQuery } from "@/lib/convex-hooks";
+import { plural } from "@/lib/format";
 import { isActiveLoan, loanDisplayStatus } from "@/lib/labels";
 import { personName } from "@/lib/people";
 
-const TABS = ["active", "past"] as const;
-type Tab = (typeof TABS)[number];
+/** `?status=` values from when Borrowing had tabs, mapped to the section that replaced each one. */
+const LEGACY_STATUS: Record<string, string> = { active: "with-you", past: "history" };
 
 function ListSkeleton() {
   return <LoanListSkeleton count={3} label="Loading your requests" />;
@@ -75,6 +76,7 @@ function RequestRow({ loan, exiting }: { loan: LoanView; exiting?: boolean }) {
       loan={loan}
       counterpartRole="lender"
       nextStep={next}
+      countdown={loanCountdown(loan, display)}
       urgent={display === "overdue"}
       actions={actions}
       inert={exiting || undefined}
@@ -87,15 +89,23 @@ function RequestRow({ loan, exiting }: { loan: LoanView; exiting?: boolean }) {
 }
 
 function RequestsContent() {
-  const [tab, setTab] = useUrlTab<Tab>("status", TABS, "active");
   const result = useAppQuery(api.loans.listMyRequests, {});
   const loans = result.status === "success" ? result.data : null;
-  const active = loans
-    ? lentOutOrder(loans.filter(isActiveLoan), (l) => loanDisplayStatus(l) === "overdue")
+  const withYou = loans
+    ? loans
+        .filter((l) => l.status === "approved" && loanDisplayStatus(l) !== "approved")
+        .sort((a, b) => Number(b.isOverdue) - Number(a.isOverdue) || a.endDate.localeCompare(b.endDate))
     : [];
+  const booked = loans
+    ? loans.filter((l) => loanDisplayStatus(l) === "approved").sort((a, b) => a.startDate.localeCompare(b.startDate))
+    : [];
+  const waiting = loans ? loans.filter((l) => l.status === "requested") : [];
   const past = loans ? loans.filter((l) => !isActiveLoan(l)) : [];
-  const visible = tab === "active" ? active : past;
-  const rows = useExitingRows(loans ? visible : null, tab);
+  const withYouRows = useExitingRows(loans ? withYou : null, "with-you");
+  const bookedRows = useExitingRows(loans ? booked : null, "booked");
+  const waitingRows = useExitingRows(loans ? waiting : null, "waiting");
+  const pastRows = useExitingRows(loans ? past : null, "history");
+  const linked = useLinkedSection(Boolean(loans && loans.length > 0), LEGACY_STATUS);
 
   if (result.status === "pending") {
     return (
@@ -129,50 +139,34 @@ function RequestsContent() {
     );
   }
 
+  const rows = (list: typeof waitingRows) =>
+    list.map(({ item, exiting }) => <RequestRow key={item.id} loan={item} exiting={exiting} />);
   return (
     <>
       <PageHeader title="Borrowing" />
-      <UrlTabs
-        label="Request status"
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: "active", label: "Active", count: active.length },
-          { value: "past", label: "Past", count: past.length },
-        ]}
-      />
-      {rows.length === 0 ? (
-        tab === "active" ? (
-          <>
-            <EmptyState
-              size="compact"
-              illustration="empty-requests"
-              title="Nothing on the go"
-              body="Find something to borrow. Requests you send show up here until the tool is back home."
-              action={<LinkButton href="/tools">Browse tools</LinkButton>}
-            />
-            <EmptyGuide kind="how-borrowing-works" />
-          </>
-        ) : (
-          <EmptyState
-            size="compact"
-            illustration="empty-requests"
-            title="No past requests yet"
-            body="Finished, declined and cancelled requests end up here."
-            action={
-              <LinkButton href="/requests" variant="outline">
-                View active
-              </LinkButton>
-            }
-          />
-        )
-      ) : (
-        <ul className="max-w-3xl space-y-3">
-          {rows.map(({ item, exiting }) => (
-            <RequestRow key={item.id} loan={item} exiting={exiting} />
-          ))}
-        </ul>
-      )}
+      <div className="space-y-10">
+        <LoanSection id="with-you" title="With you" count={withYou.length} empty="Nothing borrowed right now.">
+          {rows(withYouRows)}
+        </LoanSection>
+        <LoanSection id="booked" title="Booked" count={booked.length} empty="No bookings coming up.">
+          {rows(bookedRows)}
+        </LoanSection>
+        <LoanSection id="waiting" title="Waiting for a reply" count={waiting.length} empty="No requests waiting. Find something to borrow in Browse.">
+          {rows(waitingRows)}
+        </LoanSection>
+        <LoanSection
+          id="history"
+          title="History"
+          count={past.length}
+          empty="Returned, declined and cancelled requests end up here."
+          collapsible
+          linked={linked === "history"}
+          hideLabel="Hide past requests"
+          showLabel={`Show ${plural(past.length, "past request")}`}
+        >
+          {rows(pastRows)}
+        </LoanSection>
+      </div>
     </>
   );
 }
