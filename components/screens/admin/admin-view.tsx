@@ -20,6 +20,7 @@ import { IntegrationTab } from "@/components/screens/admin/integration-tab";
 import { LendersTab } from "@/components/screens/admin/lenders-tab";
 import { ListingsTab } from "@/components/screens/admin/listings-tab";
 import { LoansTab } from "@/components/screens/admin/loans-tab";
+import { StatsSection } from "@/components/screens/admin/stats";
 import { TabsContent } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/convex-api";
@@ -224,9 +225,12 @@ export function AdminView() {
 
   return (
     <div className="space-y-10">
-      <PageHeader title="Admin" description="What needs you first, then how things are running, then every record." />
+      <PageHeader title="Admin" description="What needs you first, then how things are running, then the numbers, then every record." />
       <Retryable>
         <Overview onOpen={onOpen} />
+      </Retryable>
+      <Retryable>
+        <StatsSection />
       </Retryable>
       <Records tab={tab} onTab={onTab} />
     </div>
