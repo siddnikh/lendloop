@@ -41,10 +41,57 @@ This changes the product as much as the code. Disputes, refunds, damage and trus
 
 ## 6. Location: who's near you, privately
 
-Lending only works if the drill is a short walk away. I'd add optional location so Browse can show how far each listing is ("about 600 m away") and sort by distance:
+Lending only works if the drill is a short walk away. I'd add optional location so Browse can show how far away each listing is, in rough bands ("under 1 km away") and sort by distance:
 
 - **Off until you turn it on.** The browser only asks for location when the person taps "Show what's near me", never on first load.
 - **Approximate by default.** The app stores a coarse area (for example a ~500 m grid cell or a geohash cut to a few characters), never an exact point. Other people only see a rounded distance band ("under 1 km"), never a pin, an address or a direction.
 - **Settings you control.** Show my distance to others: on, approximate only, or off. Hide me from "near me" entirely. Clear my location. Changing these takes effect at once.
 - **Exact pickup details stay between two people.** They're shared only after the lender approves, and only with that borrower.
 - **Kept out of the pipeline.** Location never goes to n8n, Discord, analytics or logs, and it's deleted with the account.
+
+## 7. Stop bots at the door: passkeys and sign-up protection
+
+Most attacks on small apps are automated now, and AI makes them cheaper. The front door is where I'd spend first:
+
+- **A challenge on sign-up.** Turn on Clerk's bot protection (Cloudflare Turnstile) on the production instance. The CSP already allows it.
+- **Passkeys as the main sign-in.** No password to leak, reuse or phish. Once most people have one, limit the email-link fallback, because a phishable fallback keeps the old risk.
+- **Rate limits by person and by network.** Per-user limits in Convex on listing, requesting and searching, and per-IP limits at Vercel's firewall on sign-up and public pages.
+
+## 8. Trust between neighbours
+
+Lending a good drill to a stranger needs more than a first name. In the order I'd build it:
+
+- **Verified neighbours.** A verified email to borrow, a light check that someone lives in the area (a one-time code by post, or an invite from an existing neighbour), and lower limits for brand-new accounts.
+- **Report and block.** Block a person so they can't see or request your tools. Report a person or listing into an admin review queue with clear outcomes.
+- **Reviews after each loan.** Both sides rate the loan once it's returned. Reviews are shown only after both have rated or a week has passed, so nobody rates in retaliation.
+- **Abuse signals.** Flag many accounts from one network, bursts of near-identical listings, or one person requesting from every lender at once, for an admin to review.
+
+## 9. Notifications that belong to each person
+
+The shared Discord channel goes away. Each person gets their own notifications:
+
+- **Email or push, their choice**, with a switch per type (requests, approvals, reminders, "it's free again").
+- **Quiet hours in their own timezone**, so a 2 am request waits until morning. Reminders respect them too.
+- **A daily digest option** for busy lenders, instead of one message per request.
+
+## 10. Your data: export and delete
+
+- **Download my data.** One button that gives a person their listings, loans and notes as a file.
+- **Delete my account.** It removes their profile, photos and location, and anonymises their side of past loans so the other person's history still makes sense. A signed Clerk webhook makes sure deleting the sign-in account deletes the LendLoop data too.
+- **A plain-language privacy page** that matches what the code actually does, written from the data inventory in [PRIVACY_AND_SECURITY.md](./PRIVACY_AND_SECURITY.md).
+
+## 11. Know it's working: observability and SLOs
+
+- **A few promises, measured.** For example: 99.9% of pages load, 99% of notifications reach the person within 2 minutes, and no reminder is ever more than a day late.
+- **Alerts on those promises**, not on every error, sent to a paging tool rather than a chat channel.
+- **Security signals alongside them.** Spikes in rejected webhook signatures, failed sign-ins, `LIMIT` errors and new sign-ups are what an automated attacker looks like.
+
+## 12. Safe places to try things: staging and preview deployments
+
+- **A preview for every pull request**, on its own Convex deployment seeded with the demo neighbourhood, so a reviewer can click through a change without touching real data.
+- **A staging environment** that mirrors production (its own Clerk instance, n8n or queue, and secrets) for the end-to-end test before each release.
+- **Demo and reviewer accounts live only there**, never in the production database.
+
+## 13. An accessibility audit with real people
+
+The UI rules cover a lot, but I haven't tested with assistive technology. I'd run an audit against WCAG 2.2 AA: screen readers on iOS and Android, keyboard-only use, 200% text and reduced motion. Then I'd ask a few neighbours who rely on these tools to borrow something end to end, and fix what they get stuck on.
