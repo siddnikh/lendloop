@@ -5,7 +5,7 @@ import { upsertAutomationEvent } from "./lib/automation";
 import type { OverdueLoansResponse } from "./lib/contracts";
 import { daysBetween, isValidIsoDate, todayUtc } from "./lib/dates";
 import { sanitizeOutbound } from "./lib/sanitize";
-import { appLink, flagUnconfirmed, notifyKey, unconfirmedKey } from "./outbox";
+import { activityLoanId, appLink, flagUnconfirmed, notifyKey, unconfirmedKey } from "./outbox";
 import { automationStatusValidator } from "./schema";
 
 export const OVERDUE_BATCH_LIMIT = 100;
@@ -149,7 +149,10 @@ export const recordAutomationEvent = internalMutation({
     }
     const row = args.eventId ? await outboxRowFor(ctx, args.eventId, args.loanId) : null;
     if (!row) return { ok: false as const };
-    const result = await upsertAutomationEvent(ctx, { ...args, loanId });
+    const result = await upsertAutomationEvent(ctx, {
+      ...args,
+      loanId: loanId && activityLoanId(row),
+    });
     if (args.status === "sent") {
       const flagged = await ctx.db
         .query("automationEvents")

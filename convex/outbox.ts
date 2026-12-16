@@ -37,8 +37,24 @@ export function backoffWithJitter(attempt: number): number {
   return Math.round(base * (0.8 + Math.random() * 0.4));
 }
 
+function appBase(): string {
+  return env.APP_URL.replace(/\/+$/, "");
+}
+
 export function appLink(loanId: Id<"loans">): string {
-  return `${env.APP_URL.replace(/\/+$/, "")}/loans/${loanId}`;
+  return `${appBase()}/loans/${loanId}`;
+}
+
+export function toolLink(toolId: Id<"tools">): string {
+  return `${appBase()}/tools/${toolId}`;
+}
+
+// A tool.available row carries the loan whose return or cancellation freed the tool, because
+// the n8n write-back and pre-send check are keyed on a loan id. Its delivery records are kept
+// off that loan, so the loan's owner and borrower never see a watcher's notification in
+// their activity.
+export function activityLoanId(row: Doc<"webhookOutbox">): Id<"loans"> | undefined {
+  return row.eventType === "tool.available" ? undefined : row.loanId;
 }
 
 async function findEvent(ctx: MutationCtx, idempotencyKey: string) {
@@ -66,7 +82,7 @@ async function markDead(
       kind: "delivery_failure",
       status: "failed",
       channel: "n8n",
-      loanId: row.loanId,
+      loanId: activityLoanId(row),
       eventId: row.eventId,
       error: `${row.eventType} undeliverable after ${row.attempts} attempt(s): ${failure.lastError}`,
     },
@@ -88,7 +104,7 @@ export async function flagUnconfirmed(
     kind: "delivery_failure" as const,
     status: "failed" as const,
     channel: "discord" as const,
-    loanId: row.loanId,
+    loanId: activityLoanId(row),
     eventId: row.eventId,
     error: `${row.eventType} ${opts.reason}`,
   };
@@ -114,10 +130,9 @@ export async function enqueue(
     event.recipientRole === "owner" ? loan.ownerId : loan.borrowerId,
   );
   const now = Date.now();
-  const eventId = crypto.randomUUID();
   const payload: OutboxPayload = {
     v: 1,
-    eventId,
+    eventId: crypto.randomUUID(),
     type: event.type,
     occurredAt: new Date(now).toISOString(),
     loanId: loan._id,
@@ -129,10 +144,19 @@ export async function enqueue(
     dates: { start: loan.startDate, end: loan.endDate },
     link: appLink(loan._id),
   };
+  return insertOutbox(ctx, payload, loan._id);
+}
+
+async function insertOutbox(
+  ctx: MutationCtx,
+  payload: OutboxPayload,
+  loanId: Id<"loans">,
+): Promise<Id<"webhookOutbox">> {
+  const now = Date.now();
   const outboxId = await ctx.db.insert("webhookOutbox", {
-    eventId,
-    eventType: event.type,
-    loanId: loan._id,
+    eventId: payload.eventId,
+    eventType: payload.type,
+    loanId,
     payload,
     status: "pending",
     attempts: 0,
@@ -142,6 +166,29 @@ export async function enqueue(
   });
   await ctx.scheduler.runAfter(0, internal.outbox.deliver, { outboxId });
   return outboxId;
+}
+
+// The v1 payload requires dates; for this event both are the day the tool became free.
+export async function enqueueToolAvailable(
+  ctx: MutationCtx,
+  event: { tool: Doc<"tools">; recipient: Doc<"users">; freedByLoanId: Id<"loans">; day: string },
+): Promise<Id<"webhookOutbox">> {
+  const now = Date.now();
+  const payload: OutboxPayload = {
+    v: 1,
+    eventId: crypto.randomUUID(),
+    type: "tool.available",
+    occurredAt: new Date(now).toISOString(),
+    loanId: event.freedByLoanId,
+    recipient: {
+      role: "watcher",
+      firstName: sanitizeOutbound(event.recipient.firstName, 40),
+    },
+    tool: { name: sanitizeOutbound(event.tool.name, 60) },
+    dates: { start: event.day, end: event.day },
+    link: toolLink(event.tool._id),
+  };
+  return insertOutbox(ctx, payload, event.freedByLoanId);
 }
 
 export const claim = internalMutation({

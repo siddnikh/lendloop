@@ -34,6 +34,7 @@ export const eventTypeValidator = v.union(
   v.literal("loan.declined"),
   v.literal("loan.cancelled"),
   v.literal("loan.returned"),
+  v.literal("tool.available"),
 );
 
 export const automationKindValidator = v.union(
@@ -62,13 +63,15 @@ export const outboxPayloadValidator = v.object({
   occurredAt: v.string(),
   loanId: v.string(),
   recipient: v.object({
-    role: v.union(v.literal("owner"), v.literal("borrower")),
+    role: v.union(v.literal("owner"), v.literal("borrower"), v.literal("watcher")),
     firstName: v.string(),
   }),
   tool: v.object({ name: v.string() }),
   dates: v.object({ start: v.string(), end: v.string() }),
   link: v.string(),
 });
+
+export const notificationKindValidator = v.union(v.literal("tool_available"));
 
 export default defineSchema({
   users: defineTable({
@@ -98,11 +101,44 @@ export default defineSchema({
       v.union(v.literal("owner_deleted"), v.literal("admin_removed")),
     ),
     removalNote: v.optional(v.string()),
+    photoStorageId: v.optional(v.id("_storage")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_owner", ["ownerId", "listingStatus"])
-    .index("by_status_category", ["listingStatus", "category"]),
+    .index("by_status_category", ["listingStatus", "category"])
+    .index("by_photo", ["photoStorageId"]),
+
+  // One row per upload URL handed out, so a user can't mint unlimited upload URLs.
+  photoUploadGrants: defineTable({
+    userId: v.id("users"),
+    createdAt: v.number(),
+  })
+    .index("by_user", ["userId", "createdAt"])
+    .index("by_createdAt", ["createdAt"]),
+
+  toolWatches: defineTable({
+    toolId: v.id("tools"),
+    userId: v.id("users"),
+    createdAt: v.number(),
+    notifiedAt: v.optional(v.number()),
+  })
+    .index("by_user_tool", ["userId", "toolId"])
+    .index("by_tool_notified", ["toolId", "notifiedAt"])
+    .index("by_user_notified", ["userId", "notifiedAt"]),
+
+  notifications: defineTable({
+    userId: v.id("users"),
+    kind: notificationKindValidator,
+    toolId: v.id("tools"),
+    title: v.string(),
+    body: v.string(),
+    link: v.string(),
+    createdAt: v.number(),
+    readAt: v.optional(v.number()),
+  })
+    .index("by_user", ["userId", "createdAt"])
+    .index("by_user_read", ["userId", "readAt"]),
 
   loans: defineTable({
     toolId: v.id("tools"),

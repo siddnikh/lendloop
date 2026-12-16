@@ -405,6 +405,33 @@ describe("notification pre-send check", () => {
     expect(res.status).toBe(401);
   });
 
+  test("a tool.available event is checked and confirmed like a loan event, off the loan's activity", async () => {
+    const alice = await signIn(t, "Alice");
+    const bob = await signIn(t, "Bob");
+    const carol = await signIn(t, "Carol");
+    const toolId = await createTool(alice.client);
+    const loanId = await bob.client.mutation(api.loans.request, {
+      toolId,
+      startDate: "2026-12-15",
+      endDate: "2026-12-15",
+    });
+    await alice.client.mutation(api.loans.approve, { loanId });
+    await carol.client.mutation(api.watches.watch, { toolId });
+    await alice.client.mutation(api.loans.markReturned, { loanId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const row = (await t.run((ctx) => ctx.db.query("webhookOutbox").collect())).find(
+      (r) => r.eventType === "tool.available",
+    )!;
+    expect(await (await check(row.eventId, loanId)).json()).toEqual({ send: true });
+    expect((await notify(row.eventId, loanId, "sent")).status).toBe(200);
+    expect(await (await check(row.eventId, loanId)).json()).toEqual({ send: false });
+    const [event] = await eventsFor(t, `notify:${row.eventId}`);
+    expect(event.status).toBe("sent");
+    expect(event.loanId).toBeUndefined();
+    const activity = await bob.client.query(api.activity.forLoan, { loanId });
+    expect(activity.filter((a) => a.kind === "notification")).toEqual([]);
+  });
+
   test("a notification write-back must match an outbox event and its loan", async () => {
     const { loanId, eventId } = await eventSetup();
     const second = await t.run((ctx) => ctx.db.query("loans").first());

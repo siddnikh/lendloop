@@ -1,17 +1,21 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 // eslint-disable-next-line no-restricted-imports -- listPublic is the one unauthenticated query here.
-import { query, type MutationCtx } from "./_generated/server";
+import { internalMutation, query, type MutationCtx } from "./_generated/server";
 import { writeAudit } from "./lib/audit";
 import { requireToolOwner } from "./lib/auth";
 import { isExpiredRequest, todayUtc } from "./lib/dates";
 import { appError } from "./lib/errors";
 import { userMutation, userQuery } from "./lib/functions";
+import { grantUploadUrl, requirePhoto, setToolPhoto } from "./lib/photos";
 import { cleanSingleLine, cleanText, requireLength } from "./lib/sanitize";
 import {
+  approvedLoans,
+  blockedRangesFrom,
   currentDay,
   toLoanView,
   toToolCard,
+  toolPhotoUrl,
   upcomingApprovedRanges,
   availabilityFrom,
   type Category,
@@ -33,9 +37,11 @@ function validDescription(description: string) {
   return requireLength(cleanText(description), "Description", 0, 500);
 }
 
+export type PublicToolCard = { name: string; category: Category; photoUrl: string | null };
+
 export const listPublic = query({
   args: { category: v.optional(categoryValidator) },
-  handler: async (ctx, { category }): Promise<{ name: string; category: Category }[]> => {
+  handler: async (ctx, { category }): Promise<PublicToolCard[]> => {
     const today = await currentDay(ctx);
     const tools = await ctx.db
       .query("tools")
@@ -46,11 +52,11 @@ export const listPublic = query({
       )
       .order("desc")
       .take(PUBLIC_LIMIT);
-    const out: { name: string; category: Category }[] = [];
+    const out: PublicToolCard[] = [];
     for (const tool of tools) {
       const ranges = await upcomingApprovedRanges(ctx, tool._id, today);
       if (availabilityFrom(ranges, today) === "on_loan") continue;
-      out.push({ name: tool.name, category: tool.category });
+      out.push({ name: tool.name, category: tool.category, photoUrl: await toolPhotoUrl(ctx, tool) });
     }
     return out;
   },
@@ -95,6 +101,7 @@ export const get = userQuery({
       ...card,
       removed,
       bookedRanges: await upcomingApprovedRanges(ctx, toolId, today),
+      blockedRanges: blockedRangesFrom(await approvedLoans(ctx, toolId), myLoans, today),
       myOpenRequest: open ? await toLoanView(ctx, open, ctx.user._id, { today }) : null,
     };
   },
@@ -124,16 +131,25 @@ export const listMine = userQuery({
   },
 });
 
+// Any signed-in user may ask: they are about to become an owner when they list a tool.
+export const generatePhotoUploadUrl = userMutation({
+  args: {},
+  handler: async (ctx): Promise<string> => grantUploadUrl(ctx, ctx.user._id),
+});
+
 export const create = userMutation({
   args: {
     name: v.string(),
     category: categoryValidator,
     condition: conditionValidator,
     description: v.string(),
+    photoStorageId: v.optional(v.id("_storage")),
   },
   handler: async (ctx, args): Promise<Id<"tools">> => {
     const name = validName(args.name);
     const description = validDescription(args.description);
+    const photoStorageId =
+      args.photoStorageId === undefined ? undefined : await requirePhoto(ctx, args.photoStorageId);
     const active = await ctx.db
       .query("tools")
       .withIndex("by_owner", (q) => q.eq("ownerId", ctx.user._id).eq("listingStatus", "active"))
@@ -149,6 +165,7 @@ export const create = userMutation({
       condition: args.condition,
       description,
       listingStatus: "active",
+      photoStorageId,
       createdAt: now,
       updatedAt: now,
     });
@@ -169,9 +186,11 @@ export const update = userMutation({
     category: v.optional(categoryValidator),
     condition: v.optional(conditionValidator),
     description: v.optional(v.string()),
+    photoStorageId: v.optional(v.union(v.id("_storage"), v.null())),
   },
-  handler: async (ctx, { toolId, ...fields }): Promise<null> => {
-    await requireToolOwner(ctx, ctx.user, toolId);
+  handler: async (ctx, { toolId, photoStorageId, ...fields }): Promise<null> => {
+    const tool = await requireToolOwner(ctx, ctx.user, toolId);
+    if (photoStorageId !== undefined) await setToolPhoto(ctx, tool, photoStorageId);
     const patch: Partial<Doc<"tools">> = { updatedAt: Date.now() };
     if (fields.name !== undefined) patch.name = validName(fields.name);
     if (fields.description !== undefined) patch.description = validDescription(fields.description);
@@ -183,7 +202,33 @@ export const update = userMutation({
       action: "tool.update",
       targetTable: "tools",
       targetId: toolId,
-      details: { fields: Object.keys(fields).sort().join(",") },
+      details: {
+        fields: [...Object.keys(fields), ...(photoStorageId === undefined ? [] : ["photoStorageId"])]
+          .sort()
+          .join(","),
+      },
+    });
+    return null;
+  },
+});
+
+// For seed scripts (`convex run`): no user is involved, so these are internal only.
+export const generatePhotoUploadUrlInternal = internalMutation({
+  args: {},
+  handler: async (ctx): Promise<string> => ctx.storage.generateUploadUrl(),
+});
+
+export const attachPhotoInternal = internalMutation({
+  args: { toolId: v.id("tools"), storageId: v.union(v.id("_storage"), v.null()) },
+  handler: async (ctx, { toolId, storageId }): Promise<null> => {
+    const tool = await ctx.db.get(toolId);
+    if (!tool) throw appError("NOT_FOUND", "That tool doesn't exist.");
+    await setToolPhoto(ctx, tool, storageId);
+    await writeAudit(ctx, {
+      actorId: null,
+      action: "tool.photo_seed",
+      targetTable: "tools",
+      targetId: toolId,
     });
     return null;
   },

@@ -21,6 +21,7 @@ import { userMutation, userQuery } from "./lib/functions";
 import { cleanText, requireLength } from "./lib/sanitize";
 import { currentDay, toLoanView, type LoanStatus, type LoanView } from "./lib/views";
 import { enqueue } from "./outbox";
+import { scheduleWatchNotifications } from "./watches";
 import { loanStatusValidator } from "./schema";
 
 export const MAX_OPEN_REQUESTS = 10;
@@ -247,6 +248,7 @@ export const cancel = userMutation({
       toolName: await toolNameFor(ctx, loan),
       recipientRole: as === "owner" ? "borrower" : "owner",
     });
+    if (loan.status === "approved") await scheduleWatchNotifications(ctx, loan);
     return null;
   },
 });
@@ -279,6 +281,7 @@ export const markReturned = userMutation({
       toolName: await toolNameFor(ctx, loan),
       recipientRole: "borrower",
     });
+    await scheduleWatchNotifications(ctx, loan);
     return null;
   },
 });

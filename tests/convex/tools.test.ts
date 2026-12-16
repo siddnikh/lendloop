@@ -22,14 +22,14 @@ async function outbox(t: T) {
   return t.run((ctx) => ctx.db.query("webhookOutbox").collect());
 }
 
-test("listPublic works signed out and exposes exactly name and category", async () => {
+test("listPublic works signed out and exposes exactly name, category and photo", async () => {
   const { t } = setupTest();
   const alice = await signIn(t, "Alice");
   await createTool(alice.client);
   await createTool(alice.client, { name: "Rake", category: "garden" });
   const rows = await t.query(api.tools.listPublic, {});
   expect(rows).toHaveLength(2);
-  for (const row of rows) expect(Object.keys(row).sort()).toEqual(["category", "name"]);
+  for (const row of rows) expect(Object.keys(row).sort()).toEqual(["category", "name", "photoUrl"]);
 });
 
 test("listPublic filters by category and excludes removed tools", async () => {
@@ -41,7 +41,7 @@ test("listPublic filters by category and excludes removed tools", async () => {
   expect(await t.query(api.tools.listPublic, { category: "garden" })).toHaveLength(2);
   await alice.client.mutation(api.tools.remove, { toolId: rake });
   const garden = await t.query(api.tools.listPublic, { category: "garden" });
-  expect(garden).toEqual([{ name: "Hoe", category: "garden" }]);
+  expect(garden).toEqual([{ name: "Hoe", category: "garden", photoUrl: null }]);
   expect(await t.query(api.tools.listPublic, {})).toHaveLength(2);
 });
 
@@ -55,7 +55,9 @@ test("listPublic excludes a tool that is on loan today but not one merely booked
   await alice.client.mutation(api.loans.approve, { loanId: l1 });
   const l2 = await loanOn(bob.client, rake, "2026-12-20", "2026-12-21");
   await alice.client.mutation(api.loans.approve, { loanId: l2 });
-  expect(await t.query(api.tools.listPublic, {})).toEqual([{ name: "Rake", category: "garden" }]);
+  expect(await t.query(api.tools.listPublic, {})).toEqual([
+    { name: "Rake", category: "garden", photoUrl: null },
+  ]);
 });
 
 test("availability is available, booked or on_loan", async () => {
