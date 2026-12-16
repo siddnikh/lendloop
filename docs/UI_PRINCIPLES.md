@@ -19,9 +19,9 @@ LendLoop's first version was tested hands-on by its founder in December 2026. Ev
 
 These sit on top of the existing feedback rules: every action responds instantly, failures say how to fix them, successes are confirmed, and loading never looks like emptiness.
 
-## What we heard, and what we changed
+## What we heard, and what we are changing
 
-| # | What the tester noticed | The lesson | What we changed |
+| # | What the tester noticed | The lesson | What we are changing |
 |---|---|---|---|
 | 1 | The admin dashboard didn't make it clear where to look | Rule 10 | Admin now opens with a "needs attention" area, then system health, then the full tables, each clearly separated |
 | 2 | Empty pages showed a picture but nothing to do | Rule 1 | Empty states now give next steps and tips, such as how to get more requests |
