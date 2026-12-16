@@ -11,7 +11,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "check:n8n": "bun n8n/scripts/check-no-secrets.ts",
-    "gate": "bun n8n/scripts/webhook-gate.ts",
+    "gate": "bun --env-file=n8n/.env.gate n8n/scripts/webhook-gate.ts",
     "convex:dev": "convex dev"
   },
   "dependencies": {

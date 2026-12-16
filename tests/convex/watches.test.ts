@@ -184,10 +184,10 @@ describe("telling watchers a tool is free again", () => {
       type: "tool.available",
       loanId,
       recipient: { role: "watcher", firstName: "Carol" },
-      tool: { name: "Hedge trimmer" },
-      dates: { start: TODAY, end: TODAY },
       link: `https://lendloop.test/tools/${toolId}`,
     });
+    expect(row.payload).not.toHaveProperty("tool");
+    expect(row.payload).not.toHaveProperty("dates");
     expect(row.status).toBe("delivered");
     expect((await carol.client.query(api.tools.get, { toolId })).watching).toBe(false);
 

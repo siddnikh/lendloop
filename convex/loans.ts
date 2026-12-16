@@ -136,7 +136,6 @@ export const request = userMutation({
     await enqueue(ctx, {
       type: "loan.requested",
       loan,
-      toolName: tool.name,
       recipientRole: "owner",
     });
     await notifyLoanEvent(ctx, loan, { kind: "loan_requested" }, tool.name);
@@ -174,7 +173,6 @@ export const approve = userMutation({
     await enqueue(ctx, {
       type: "loan.approved",
       loan: { ...loan, status: "approved" },
-      toolName: tool.name,
       recipientRole: "borrower",
     });
     await notifyLoanEvent(ctx, loan, { kind: "loan_approved" }, tool.name);
@@ -205,7 +203,6 @@ export const decline = userMutation({
     await enqueue(ctx, {
       type: "loan.declined",
       loan: { ...loan, status: "declined" },
-      toolName,
       recipientRole: "borrower",
     });
     await notifyLoanEvent(ctx, loan, { kind: "loan_declined", reason: declineReason || undefined }, toolName);
@@ -251,7 +248,6 @@ export const cancel = userMutation({
     await enqueue(ctx, {
       type: "loan.cancelled",
       loan: { ...loan, status: "cancelled" },
-      toolName,
       recipientRole: as === "owner" ? "borrower" : "owner",
     });
     await notifyLoanEvent(
@@ -291,7 +287,6 @@ export const markReturned = userMutation({
     await enqueue(ctx, {
       type: "loan.returned",
       loan: { ...loan, status: "returned" },
-      toolName,
       recipientRole: "borrower",
     });
     await notifyLoanEvent(ctx, loan, { kind: "loan_returned" }, toolName);

@@ -272,7 +272,6 @@ export async function cancelOpenLoansForRemovedTool(
     await enqueue(ctx, {
       type: "loan.cancelled",
       loan: { ...loan, status: "cancelled" },
-      toolName: tool.name,
       recipientRole: "borrower",
     });
   }

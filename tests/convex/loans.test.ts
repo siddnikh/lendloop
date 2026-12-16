@@ -190,7 +190,7 @@ describe("state machine", () => {
 });
 
 describe("outbox", () => {
-  const PAYLOAD_KEYS = ["dates", "eventId", "link", "loanId", "occurredAt", "recipient", "tool", "type", "v"];
+  const PAYLOAD_KEYS = ["eventId", "link", "loanId", "occurredAt", "recipient", "type", "v"];
 
   test("each transition inserts one correctly shaped row", async () => {
     const { t, a, b, toolId } = await world();
@@ -233,23 +233,23 @@ describe("outbox", () => {
       const p = row.payload;
       expect(Object.keys(p).sort()).toEqual(PAYLOAD_KEYS);
       expect(Object.keys(p.recipient).sort()).toEqual(["firstName", "role"]);
-      expect(Object.keys(p.tool)).toEqual(["name"]);
       expect(p.link).toBe(`https://lendloop.test/loans/${row.loanId}`);
       expect(p.loanId).toBe(row.loanId);
       expect(p.eventId).toBe(row.eventId);
       const json = JSON.stringify(p);
       expect(json).not.toContain(NOTE);
+      expect(json).not.toMatch(/Saw|\d{4}-\d{2}-\d{2}"/);
       expect(json).not.toContain("secret reason");
     }
   });
 
-  test("tool names are neutralised for Discord", async () => {
+  test("the tool name and dates never leave for n8n", async () => {
     const { t, b, toolId } = await world("@everyone `x`");
     await request(b.client, toolId, "2026-12-20", "2026-12-21");
     const [row] = await outbox(t);
-    expect(row.payload.tool.name).not.toContain("@");
-    expect(row.payload.tool.name).not.toContain("`");
-    expect(row.payload.tool.name).toContain("everyone");
+    const json = JSON.stringify(row.payload);
+    expect(json).not.toContain("everyone");
+    expect(json).not.toMatch(/"2026-12-2[01]"/);
   });
 });
 

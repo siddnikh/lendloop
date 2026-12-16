@@ -72,9 +72,10 @@ You need bun, Docker, and free accounts for Clerk, Convex and a Discord server (
 
 8. Configure and publish the workflows. In the "Config" node of each of the three workflows, set `convexSiteUrl` to your `https://<deployment>.convex.site` URL (the `.site` host, not `.cloud`). In Request Notification and Overdue Reminders, set Settings, Error Workflow to "LendLoop Error Handler". Publish all three, error handler included, from the editor or with `n8n publish:workflow --id=...` followed by `docker compose restart n8n` (the commands are in `n8n/README.md`).
 
-9. Expose the webhook. Convex cloud has to reach n8n, and n8n blocks calls to private addresses (`N8N_SSRF_PROTECTION_ENABLED=true`), so `localhost` only works for the unit tests. Never expose n8n itself. Run the webhook gate, which forwards only signed POSTs to the one webhook path, with a 64 KB body limit and an 8 second timeout, and returns 404 for everything else:
+9. Expose the webhook. Convex cloud has to reach n8n, and n8n blocks calls to private addresses (`N8N_SSRF_PROTECTION_ENABLED=true`), so `localhost` only works for the unit tests. Never expose n8n itself. Run the webhook gate, which verifies the Convex signature and forwards only correctly signed POSTs to the one webhook path, with a 64 KB body limit and an 8 second timeout, and returns 404 for everything else. It reads the signing secret from `n8n/.env.gate` and refuses to start without it:
 
    ```sh
+   (umask 077; printf 'GATE_HMAC_SECRET=%s\n' "$(bunx convex env get CONVEX_TO_N8N_HMAC_SECRET)" > n8n/.env.gate)
    bun run gate      # listens on 127.0.0.1:5690
    ```
 
@@ -132,7 +133,7 @@ All four pass: `bun run test` runs 23 files and 339 tests, and typecheck, lint a
 | `outbox` | Signed bytes equal stored payload; retries ending delivered; 401 going dead after one attempt; attempt cap; double deliver sends once; admin retry; sweeper recovery; missed-run check; retention |
 | `check-no-secrets` | Committed workflows pass; fixtures containing a Discord URL, credential data, `pinData`, a hex secret or a real `convexSiteUrl` all fail |
 | `security-headers` | The CSP, frame, sniffing, referrer, permissions and HSTS headers; the Clerk host decoded from the publishable key; Convex https and wss origins; no https upgrade against a local http backend |
-| `webhook-gate` | Only signed POSTs to the one path pass; 404, 405 and 413 (by header and while streaming); upstream timeout and unreachable n8n |
+| `webhook-gate` | Only correctly signed POSTs to the one path pass (bad, stale and missing signatures get 401 without reaching n8n); the gate will not start without its secret; 404, 405 and 413 (by header and while streaming); upstream timeout and unreachable n8n |
 | UI helpers | Display-name fallbacks, avatar tones, loan next-step copy, celebrations off under reduced motion, first bookable day across timezones |
 | `smoke` | Typed env is filled in tests, an admin and a user can sign in, and the public list returns only name and category |
 

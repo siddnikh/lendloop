@@ -173,13 +173,11 @@ describe("overdue loans and reminder write-backs", () => {
           loanId,
           reminderKey: `${loanId}:2026-12-19`,
           borrowerFirstName: "Bob",
-          toolName: "Hedge trimmer",
-          endDate: "2026-12-16",
-          daysOverdue: 3,
           link: `https://lendloop.test/loans/${loanId}`,
         },
       ],
     });
+    expect(JSON.stringify(body)).not.toMatch(/Hedge trimmer|2026-12-16/);
     const state = await t.run((ctx) => ctx.db.query("integrationState").unique());
     expect(state?.lastOverdueFetchAt).toBe(Date.now());
   });

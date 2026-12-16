@@ -108,7 +108,7 @@ Following one request from start to finish:
 3. **The request is saved safely.** Saving the loan, its audit entry and an "outbox" row for the notification happens in one transaction. If n8n is down, nothing is lost: delivery retries with backoff, then lands in a dead-letter list that an admin can retry.
 4. **Signed in both directions.** Convex signs each webhook to n8n with HMAC, and n8n signs its calls back with a separate secret. Each signature covers the timestamp, method, path and body, inside a 5-minute window.
 5. **Nothing is posted twice.** Idempotency keys mean a retry or replay can't double-post to Discord.
-6. **Minimal data leaves the app.** n8n gets first names, the tool name, dates and a link. It never gets emails, IDs, notes or descriptions. Mentions like `@everyone` are neutralised.
+6. **Minimal data leaves the app.** n8n gets first names and a link, not the tool or the dates. It never gets emails, IDs, notes or descriptions. Mentions like `@everyone` are neutralised.
 7. **Secrets stay out of the repo.** Secrets live in Convex env and n8n credentials. A check fails the build if an exported workflow contains a secret.
 8. **Browser hardening.** The app sends a strict Content-Security-Policy, HSTS and anti-framing headers.
 

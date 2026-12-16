@@ -69,8 +69,10 @@ export const outboxPayloadValidator = v.object({
     role: v.union(v.literal("owner"), v.literal("borrower"), v.literal("watcher")),
     firstName: v.string(),
   }),
-  tool: v.object({ name: v.string() }),
-  dates: v.object({ start: v.string(), end: v.string() }),
+  // No longer sent. Optional only so outbox rows written before the change still validate;
+  // retention deletes the last of them within 90 days, and then both fields can go.
+  tool: v.optional(v.object({ name: v.string() })),
+  dates: v.optional(v.object({ start: v.string(), end: v.string() })),
   link: v.string(),
 });
 

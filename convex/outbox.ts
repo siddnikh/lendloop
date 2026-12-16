@@ -121,7 +121,6 @@ export async function enqueue(
   event: {
     type: OutboxEventType;
     loan: Doc<"loans">;
-    toolName: string;
     recipientRole: "owner" | "borrower";
   },
 ): Promise<Id<"webhookOutbox">> {
@@ -140,8 +139,6 @@ export async function enqueue(
       role: event.recipientRole,
       firstName: sanitizeOutbound(recipient?.firstName ?? "Neighbour", 40),
     },
-    tool: { name: sanitizeOutbound(event.toolName, 60) },
-    dates: { start: loan.startDate, end: loan.endDate },
     link: appLink(loan._id),
   };
   return insertOutbox(ctx, payload, loan._id);
@@ -168,10 +165,9 @@ async function insertOutbox(
   return outboxId;
 }
 
-// The v1 payload requires dates; for this event both are the day the tool became free.
 export async function enqueueToolAvailable(
   ctx: MutationCtx,
-  event: { tool: Doc<"tools">; recipient: Doc<"users">; freedByLoanId: Id<"loans">; day: string },
+  event: { tool: Doc<"tools">; recipient: Doc<"users">; freedByLoanId: Id<"loans"> },
 ): Promise<Id<"webhookOutbox">> {
   const now = Date.now();
   const payload: OutboxPayload = {
@@ -184,8 +180,6 @@ export async function enqueueToolAvailable(
       role: "watcher",
       firstName: sanitizeOutbound(event.recipient.firstName, 40),
     },
-    tool: { name: sanitizeOutbound(event.tool.name, 60) },
-    dates: { start: event.day, end: event.day },
     link: toolLink(event.tool._id),
   };
   return insertOutbox(ctx, payload, event.freedByLoanId);

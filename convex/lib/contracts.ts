@@ -52,9 +52,6 @@ export type OverdueLoansResponse = {
     loanId: string;
     reminderKey: string;
     borrowerFirstName: string;
-    toolName: string;
-    endDate: string;
-    daysOverdue: number;
     link: string;
   }[];
 };

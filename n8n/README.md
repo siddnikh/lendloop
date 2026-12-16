@@ -103,15 +103,25 @@ Convex ──HTTPS──▶ tunnel (cloudflared, ngrok or localhost.run) ──�
 The gate (`scripts/webhook-gate.ts`, logic in `scripts/webhook-gate-handler.ts`) is a small Bun server bound to loopback. It:
 
 - serves only `POST /webhook/lendloop/request-events` (any other path is 404, any other method 405), so the editor, the REST API and every other webhook stay unreachable;
-- answers 401 without calling n8n when `X-LendLoop-Timestamp` or `X-LendLoop-Signature` is missing, so unsigned traffic never becomes a saved execution;
+- verifies the Convex signature itself (`v1.<ts>.POST./webhook/lendloop/request-events.<raw body>`, 300 second window, constant-time compare, using `convex/lib/hmac.ts`) and answers `401 {"error":"unauthorized"}` without calling n8n when it is missing, stale, malformed or wrong, so forged traffic never becomes a saved execution. n8n still verifies again behind it. Only the reason (`missing_header`, `stale`, ...) is logged, never the secret, signature or body;
+- refuses to start (exit 1) when `GATE_HMAC_SECRET` is missing or shorter than 32 characters, so it can never run open;
 - refuses bodies over 64 KB with 413, by `Content-Length` before reading and by counting bytes while streaming (Bun's `maxRequestBodySize` is set to the same limit);
 - forwards only `Content-Type` and `X-LendLoop-*` headers and the raw body bytes, to the fixed path, with redirects refused;
 - gives n8n 8 seconds (under Convex's 10 second delivery timeout) and answers 504 on a timeout or 502 when n8n is unreachable. Convex retries both.
 
+The gate needs the Convex→n8n signing secret. It reads `n8n/.env.gate` (git-ignored), not `n8n/.env`, because docker compose passes all of `n8n/.env` into the n8n container:
+
+```
+# from the repo root; copies the value without it landing in shell history
+(umask 077; printf 'GATE_HMAC_SECRET=%s\n' "$(bunx convex env get CONVEX_TO_N8N_HMAC_SECRET)" > n8n/.env.gate)
+```
+
+When the secret is rotated in Convex and in the n8n credential, change it here too and restart the gate; until then every event gets 401 at the gate, which Convex treats as terminal (retry them from the admin health page afterwards).
+
 Start it next to n8n, then put a tunnel in front of it. Use any one of the three tunnels:
 
 ```
-bun run gate                                       # GATE_PORT (default 5690), N8N_INTERNAL_URL (default http://127.0.0.1:5678)
+bun run gate                                       # bun --env-file=n8n/.env.gate; GATE_PORT (default 5690), N8N_INTERNAL_URL (default http://127.0.0.1:5678)
 cloudflared tunnel --url http://127.0.0.1:5690     # prints https://<random>.trycloudflare.com
 ngrok http 5690                                    # prints https://<random>.ngrok-free.app
 ssh -R 80:127.0.0.1:5690 nokey@localhost.run       # prints https://<random>.lhr.life
@@ -130,7 +140,7 @@ Optionally set `N8N_PUBLIC_WEBHOOK_BASE=https://<tunnel-host>/` in `n8n/.env` so
 - Tailscale Funnel was the original plan, but the tailnet policy does not allow Funnel, so it is not used.
 - In production, run n8n on a stable host (see `docs/PRODUCTION.md`) with the same rule at its reverse proxy or WAF: only this path and method are public, with a body limit and rate limits.
 
-What was run: the gate's behaviour is covered by `tests/node/webhook-gate.test.ts`, and `bun run gate` was started in front of a stub upstream and checked with curl (a POST carrying the signature headers was passed through with other headers stripped; GET 405; another path 404; a 70 KB body 413, with and without chunked encoding). A full round trip from a cloud Convex deployment through a tunnel has not been run.
+What was run: the gate's behaviour is covered by `tests/node/webhook-gate.test.ts` (a correctly signed request is forwarded; a wrong secret, stale or future timestamp, another path or body, malformed signature, missing header or non-UTF-8 body gets 401 without reaching n8n; the process exits without a secret). Earlier, `bun run gate` was started in front of a stub upstream and checked with curl (GET 405; another path 404; a 70 KB body 413, with and without chunked encoding). With signature checking added, `bun run gate` was started again: without `n8n/.env.gate` it exits with an error, and with one it starts and answers a stale signature with 401. A full round trip from a cloud Convex deployment through a tunnel has not been run.
 
 ## Container hardening
 
@@ -139,7 +149,8 @@ Both containers run as their images' non-root users (`node`, `runner`) with `no-
 ## Operational notes
 
 - The error handler records `n8n-error:<executionId>`. A trigger-level failure has no execution, so it uses `trigger-<epoch ms>` as the id and the trigger's error message, and each occurrence is recorded separately.
-- The webhook replies 202 as soon as the signature checks out. A bad or stale signature gets `401 {"error":"unauthorized"}` without raising an error, so forged requests cannot flood the ops channel. Each one is still saved as an execution; look in the editor's execution list for "Respond 401" runs.
+- The webhook replies 202 as soon as the signature checks out. A bad or stale signature gets `401 {"error":"unauthorized"}` without raising an error, so forged requests cannot flood the ops channel. Through the gate, such requests never reach n8n; a "Respond 401" run in the editor's execution list therefore means the gate and n8n disagree on the secret, or a request came from inside the Mac.
+- The "Verify" node requires `v`, `eventId`, `type`, `loanId`, `recipient.firstName` and `link`. It no longer requires `tool` or `dates`, which Convex stopped sending; older outbox rows that still carry them are accepted too.
 - After the 202, the workflow asks Convex (`POST /n8n/notification-check`) whether `notify:<eventId>` is already `sent` and posts only if it is not. There is no local Remove Duplicates node: it recorded the event as seen before the Discord post, so a failed post could never be retried. Convex keeps the truth, and an admin can resend an unconfirmed notification from the Integration health tab.
 - If the check itself fails (Convex unreachable), the execution fails, the Error Handler alerts ops, and Convex flags the event as unconfirmed after 15 minutes.
 - Channel messages carry only the recipient's first name, a generic sentence and the sign-in link; see `docs/BACKEND.md` section 4.3 for the reasoning.

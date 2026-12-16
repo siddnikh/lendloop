@@ -5,7 +5,7 @@ The take-home runs n8n in Docker on one machine and posts to a shared Discord ch
 ## Automation platform
 
 - **n8n hosting.** Run n8n on managed infrastructure with Postgres and queue mode instead of a single container with SQLite. Back up `N8N_ENCRYPTION_KEY` in a secrets manager; without it stored credentials are lost.
-- **Network exposure.** Today the only public route is a free tunnel to the local webhook gate (`n8n/README.md`), whose URL changes on restart. In production, run n8n on a stable host and keep the editor private (VPN or private network). Apply the gate's rule at the reverse proxy or WAF: only `POST /webhook/lendloop/request-events` is public, with a body limit, rate limits and, if possible, an IP allowlist for Convex egress. The HMAC check already rejects unsigned traffic, but it should not be the only layer.
+- **Network exposure.** Today the only public route is a free tunnel to the local webhook gate (`n8n/README.md`), whose URL changes on restart. In production, run n8n on a stable host and keep the editor private (VPN or private network). Apply the gate's rule at the reverse proxy or WAF: only `POST /webhook/lendloop/request-events` is public, with a body limit, rate limits and, if possible, an IP allowlist for Convex egress. The gate and n8n already reject anything without a valid signature, but that should not be the only layer.
 - **Reminder double-sends.** If the write-back is lost after a Discord message is sent, a manual re-run can send it again. Add a claim step before sending (a signed call that marks the `reminderKey` as in progress) so the send happens at most once per key.
 
 ## Secrets and signing
@@ -29,7 +29,7 @@ The take-home runs n8n in Docker on one machine and posts to a shared Discord ch
 ## Observability and delivery
 
 - **Logging and alerts.** Convex already posts dead deliveries, unconfirmed notifications and missed runs to the ops Discord channel when `OPS_DISCORD_WEBHOOK_URL` is set, and n8n's error workflow posts `workflow_error`. Stream Convex logs to a service such as Datadog or Axiom, and move these alerts to a paging tool with escalation rather than a chat channel.
-- **CI.** `.github/workflows/ci.yml` already runs `typecheck`, `lint`, `test`, `check:n8n` and `build` on every push and pull request. Make it a required check through branch protection so merges are blocked when it fails, including the secret check.
+- **CI.** `.github/workflows/ci.yml` already runs `typecheck`, `lint`, `test`, `check:n8n` and `build`, a gitleaks scan of the full history and an osv-scanner scan of `bun.lock` on every push and pull request, with every action pinned to a commit SHA, and Dependabot opens weekly update PRs. Make it a required check through branch protection so merges are blocked when it fails, including the secret check.
 - **Deploy.** Configure the Vercel build to deploy Convex functions with the deploy key, with separate dev and production deployments and separate n8n workflow copies and secrets for each.
 - **Real end-to-end test.** The full path has only been exercised against a mock Discord, local Convex and local n8n. Run it against real Clerk, a cloud Convex deployment and the public webhook route before launch.
 

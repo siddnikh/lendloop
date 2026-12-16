@@ -1,0 +1,35 @@
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 5
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # Keeps the SHA-pinned actions in ci.yml from going stale; the version comment is updated too.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 5
+
+  # The n8n images are pinned by digest in docker-compose.yml. The runners image must match
+  # n8n's version, so both are bumped in one PR.
+  - package-ecosystem: docker-compose
+    directory: /n8n
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 5
+    groups:
+      n8n:
+        patterns: ["n8nio/*"]

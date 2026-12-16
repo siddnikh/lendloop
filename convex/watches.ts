@@ -66,7 +66,6 @@ async function notifyWatcher(
   watch: Doc<"toolWatches">,
   tool: Doc<"tools">,
   freedByLoanId: Id<"loans">,
-  day: string,
 ) {
   const now = Date.now();
   await ctx.db.patch(watch._id, { notifiedAt: now });
@@ -81,7 +80,7 @@ async function notifyWatcher(
     link: `/tools/${tool._id}`,
     createdAt: now,
   });
-  await enqueueToolAvailable(ctx, { tool, recipient: user, freedByLoanId, day });
+  await enqueueToolAvailable(ctx, { tool, recipient: user, freedByLoanId });
 }
 
 // Idempotent: each watch is marked notified in the same transaction that notifies it, so a
@@ -100,7 +99,7 @@ export const notifyAvailable = internalMutation({
       .query("toolWatches")
       .withIndex("by_tool_notified", (q) => q.eq("toolId", toolId).eq("notifiedAt", undefined))
       .take(NOTIFY_BATCH);
-    for (const w of pending) await notifyWatcher(ctx, w, tool, freedByLoanId, today);
+    for (const w of pending) await notifyWatcher(ctx, w, tool, freedByLoanId);
     if (pending.length === NOTIFY_BATCH) {
       await ctx.scheduler.runAfter(0, internal.watches.notifyAvailable, { toolId, freedByLoanId });
     }

@@ -180,9 +180,7 @@ describe("signature canonicalisation matches Convex byte for byte", () => {
     type: "loan.requested",
     occurredAt: "2026-12-15T10:00:00.000Z",
     loanId: "loan1",
-    recipient: { role: "owner", firstName: "Zoë" },
-    tool: { name: "Zoë's ＠drill （big） 🔧" },
-    dates: { start: "2026-12-16", end: "2026-12-17" },
+    recipient: { role: "owner", firstName: "Zoë ＠（big） 🔧" },
     link: "https://lendloop.test/loans/loan1",
   };
 
@@ -215,7 +213,27 @@ describe("signature canonicalisation matches Convex byte for byte", () => {
   test("a non-ASCII payload signed by Convex verifies in n8n", async () => {
     const out = await n8nVerifies(JSON.stringify(payload), (b) => b.toString("utf8"));
     expect(out.valid).toBe(true);
-    expect(out.event.tool.name).toBe(payload.tool.name);
+    expect(out.event.recipient.firstName).toBe(payload.recipient.firstName);
+  });
+
+  test("an older payload that still carries the tool name and dates verifies too", async () => {
+    const older = {
+      ...payload,
+      tool: { name: "Zoë's drill" },
+      dates: { start: "2026-12-16", end: "2026-12-17" },
+    };
+    const out = await n8nVerifies(JSON.stringify(older), (b) => b.toString("utf8"));
+    expect(out.valid).toBe(true);
+  });
+
+  test("a payload without a first name or link is rejected", async () => {
+    for (const broken of [
+      { ...payload, link: "" },
+      { ...payload, recipient: { role: "owner" } },
+    ]) {
+      const out = await n8nVerifies(JSON.stringify(broken), (b) => b.toString("utf8"));
+      expect(out.valid).toBe(false);
+    }
   });
 
   test("a tool.available payload signed by Convex verifies in n8n", async () => {
@@ -223,7 +241,6 @@ describe("signature canonicalisation matches Convex byte for byte", () => {
       ...payload,
       type: "tool.available",
       recipient: { role: "watcher", firstName: "Zoë" },
-      dates: { start: "2026-12-15", end: "2026-12-15" },
       link: "https://lendloop.test/tools/tool1",
     };
     const out = await n8nVerifies(JSON.stringify(available), (b) => b.toString("utf8"));

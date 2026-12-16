@@ -3,13 +3,13 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { upsertAutomationEvent } from "./lib/automation";
 import type { OverdueLoansResponse } from "./lib/contracts";
-import { daysBetween, isValidIsoDate, todayUtc } from "./lib/dates";
+import { isValidIsoDate, todayUtc } from "./lib/dates";
 import { sanitizeOutbound } from "./lib/sanitize";
 import { activityLoanId, appLink, flagUnconfirmed, notifyKey, unconfirmedKey } from "./outbox";
 import { automationStatusValidator } from "./schema";
 
 export const OVERDUE_BATCH_LIMIT = 100;
-// One index query per scanned loan plus two gets per returned loan keeps this near 2,200 of
+// One index query per scanned loan plus one get per returned loan keeps this near 2,100 of
 // Convex's 4,096 index ranges per transaction (and about 12,000 of 32,000 scanned documents).
 const OVERDUE_SCAN_LIMIT = 2_000;
 // A run that fetched just before midnight UTC may write back just after it.
@@ -55,14 +55,10 @@ export const overdueLoans = internalMutation({
     for (const { loan } of candidates.slice(0, OVERDUE_BATCH_LIMIT)) {
       const reminderKey = `${loan._id}:${today}`;
       const borrower = await ctx.db.get(loan.borrowerId);
-      const tool = await ctx.db.get(loan.toolId);
       loans.push({
         loanId: loan._id,
         reminderKey,
         borrowerFirstName: sanitizeOutbound(borrower?.firstName ?? "Neighbour", 40),
-        toolName: sanitizeOutbound(tool?.name ?? "a tool", 60),
-        endDate: loan.endDate,
-        daysOverdue: daysBetween(loan.endDate, today),
         link: appLink(loan._id),
       });
     }
