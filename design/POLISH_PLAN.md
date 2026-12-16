@@ -1,6 +1,6 @@
 # LendLoop polish plan: cute, but grown-up
 
-> **Superseded on casing:** this plan moved headings to Title Case. LendLoop now uses sentence case everywhere (see `design/DESIGN.md` §3 rule 2). The rest of the plan is kept as written.
+> **Superseded on casing:** this plan moved headings to Title Case. LendLoop now uses sentence case everywhere (see `design/DESIGN.md` §3 rule 2). The navigation has also been renamed since: "My Listings", "My Requests" and "Incoming Requests" are now "My tools", "Borrowing" and "Lending". The rest of the plan is kept as written, as a record of the work.
 
 This plan turns a clean but plain app into a warm consumer product without losing speed, accessibility or the one-yellow brand. It has five parts: the direction (§1), owner prerequisites that sit outside the code tracks (§2), per-screen findings with screenshots (§3), the shared primitives contract (§4), and three tracks with disjoint file ownership (§5–§7).
 
