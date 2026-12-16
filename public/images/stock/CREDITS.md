@@ -45,3 +45,5 @@ All photos are from Pexels and used under the [Pexels License](https://www.pexel
 | `appliances.jpg` | https://www.pexels.com/photo/19846397/ |
 | `events.jpg` | https://www.pexels.com/photo/20281151/ |
 | `sports.jpg` | https://www.pexels.com/photo/4412929/ |
+| `impact-driver.jpg` | https://www.pexels.com/photo/1249611/ |
+| `badminton-set.jpg` | https://www.pexels.com/photo/6307230/ |

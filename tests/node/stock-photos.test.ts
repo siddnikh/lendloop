@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { CATEGORY_STOCK, matchToolName, QUICK_PICKS, stockPhotoFor, stockPhotoForName, stockThumb } from "../../lib/stock-photos";
+import { CATEGORY_STOCK, matchToolName, QUICK_PICKS, RULES, stockPhotoFor, stockPhotoForName, stockThumb } from "../../lib/stock-photos";
 
 const file = (name: string) => stockPhotoForName(name)?.split("/").pop() ?? null;
 
@@ -15,7 +15,7 @@ test("every category has a stock photo", () => {
 });
 
 test("every referenced stock photo and its thumbnail exist on disk", () => {
-  const photos = [...Object.values(CATEGORY_STOCK), ...QUICK_PICKS.map((p) => p.photo)];
+  const photos = [...Object.values(CATEGORY_STOCK), ...QUICK_PICKS.map((p) => p.photo), ...RULES.map((r) => r.photo)];
   for (const photo of photos) {
     expect(existsSync(join("public", photo)), photo).toBe(true);
     expect(existsSync(join("public", stockThumb(photo))), stockThumb(photo)).toBe(true);
@@ -46,6 +46,8 @@ test.each([
   ["Pressure cooker", "kitchen"],
   ["Soldering iron", "power_tools"],
   ["Table saw", "power_tools"],
+  ["Impact driver", "power_tools"],
+  ["Badminton set", "sports"],
 ])("%s → %s category", (name, category) => {
   expect(matchToolName(name)?.category).toBe(category);
 });
@@ -85,7 +87,12 @@ test.each([
   ["Kayak", "kayak.jpg"],
   ["SUP board", "paddleboard.jpg"],
   ["Roof box", "roof-box.jpg"],
-  ["Badminton set", "tennis-rackets.jpg"],
+  ["Badminton set", "badminton-set.jpg"],
+  ["Badminton rackets", "badminton-set.jpg"],
+  ["Tennis racket", "tennis-rackets.jpg"],
+  ["Impact driver", "impact-driver.jpg"],
+  ["DeWalt 18V impact driver", "impact-driver.jpg"],
+  ["Hammer drill", "cordless-drill.jpg"],
   ["Golf bag", "golf-clubs.jpg"],
   ["Camping chair", "camping-chairs.jpg"],
   ["Coolbox", "cool-box.jpg"],
