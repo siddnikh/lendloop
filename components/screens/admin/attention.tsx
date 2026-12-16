@@ -394,7 +394,7 @@ export function AttentionSection({
   );
   const urgent = items.filter((i) => i.severity === "urgent").length;
   return (
-    <section aria-labelledby="attention-heading" className="space-y-4 rounded-4xl bg-secondary p-4 sm:p-6">
+    <section aria-labelledby="attention-heading" data-tour="admin-attention" className="space-y-4 rounded-4xl bg-secondary p-4 sm:p-6">
       <AdminSectionHeader
         id="attention-heading"
         title="Needs your attention"

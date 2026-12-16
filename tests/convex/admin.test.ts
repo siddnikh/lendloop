@@ -24,6 +24,7 @@ test("plain users get FORBIDDEN on every admin function", async () => {
     "FORBIDDEN",
   );
   await expectAppError(b.client.query(api.admin.listLenders, {}), "FORBIDDEN");
+  await expectAppError(b.client.query(api.admin.stats, {}), "FORBIDDEN");
   await expectAppError(
     b.client.mutation(api.admin.setTrustedLender, { userId: b.id, trusted: true }),
     "FORBIDDEN",
@@ -217,4 +218,28 @@ test("overview counts what needs attention: overdue, stale requests, removed-but
     loanStillOutId: overdueLoan,
   });
   expect(o.deliveries24h).toEqual({ sent: 1, failed: 1 });
+});
+
+test("listAllLoans shows each loan's newest public automation event", async () => {
+  const { t, b, c, admin, toolId } = await world();
+  const d = await signIn(t, "Dan");
+  const quiet = await b.client.mutation(api.loans.request, { toolId, startDate: "2026-12-20", endDate: "2026-12-21" });
+  const busy = await c.client.mutation(api.loans.request, { toolId, startDate: "2026-12-24", endDate: "2026-12-25" });
+  const internalOnly = await d.client.mutation(api.loans.request, { toolId, startDate: "2026-12-28", endDate: "2026-12-29" });
+  const at = Date.now();
+  await t.run(async (ctx) => {
+    const event = (loanId: typeof busy, key: string, kind: "notification" | "reminder" | "workflow_error", status: "sent" | "failed", occurredAt: number) =>
+      ctx.db.insert("automationEvents", { idempotencyKey: key, kind, status, channel: "discord", loanId, occurredAt, updatedAt: occurredAt });
+    await event(busy, "a", "notification", "sent", at - 3_600_000);
+    await event(busy, "b", "reminder", "failed", at - 60_000);
+    await event(busy, "c", "notification", "sent", at - 7_200_000);
+    await event(internalOnly, "d", "workflow_error", "failed", at);
+  });
+
+  const page = await admin.client.query(api.admin.listAllLoans, { paginationOpts: { numItems: 10, cursor: null } });
+  const byId = new Map(page.page.map((l) => [l.id, l.lastActivity]));
+  expect(byId.get(busy)).toEqual({ kind: "reminder", status: "failed", channel: "discord", occurredAt: at - 60_000 });
+  expect(byId.get(quiet)).toBeNull();
+  // Workflow errors are ops detail and stay off loan rows; they show in the notification log.
+  expect(byId.get(internalOnly)).toBeNull();
 });

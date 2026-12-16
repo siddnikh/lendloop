@@ -1,17 +1,20 @@
 "use client";
 
 import { usePaginatedQuery } from "convex/react";
+import { BellRing, CircleDashed, Send, TriangleAlert, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Component, type ReactNode } from "react";
 import { ActionButton } from "@/components/app/action-button";
-import { LastActivity, LoanDates, LoanStatusBadge } from "@/components/app/loan-bits";
+import { LoanDates, LoanStatusBadge } from "@/components/app/loan-bits";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { TrustedBadge } from "@/components/app/trusted-badge";
 import { AdminFooterNote, failIfForbidden, RowsSkeleton } from "@/components/screens/admin/common";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api, type AdminLoanView, type LoanStatus, type PublicPerson } from "@/lib/convex-api";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { api, type ActivityItem, type AdminLoanView, type LoanStatus, type PublicPerson } from "@/lib/convex-api";
+import { formatTimestamp } from "@/lib/format";
 import { useUrlParams } from "@/lib/use-url-param";
 import { cn } from "@/lib/utils";
 
@@ -62,12 +65,92 @@ function Person({ person }: { person: PublicPerson }) {
   );
 }
 
+// Mirrors EVENTS_RETENTION_DAYS in convex/maintenance.ts.
+const AUTOMATION_KEPT_DAYS = 180;
+
+function automationMeta(item: ActivityItem): { label: string; icon: LucideIcon; failed: boolean } {
+  if (item.kind === "delivery_failure") return { label: "Delivery failed", icon: TriangleAlert, failed: true };
+  if (item.kind === "reminder") {
+    return item.status === "failed"
+      ? { label: "Reminder failed", icon: TriangleAlert, failed: true }
+      : { label: "Reminder sent", icon: BellRing, failed: false };
+  }
+  return item.status === "failed"
+    ? { label: "Discord alert failed", icon: TriangleAlert, failed: true }
+    : { label: "Discord alert sent", icon: Send, failed: false };
+}
+
+const MINUTE_MS = 60_000;
+const shortDate = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+
+// Short on purpose so the chip fits the table column; the tooltip carries the exact time.
+function shortAgo(ms: number, now = Date.now()): string {
+  const diff = Math.max(0, now - ms);
+  if (diff < MINUTE_MS) return "just now";
+  if (diff < 60 * MINUTE_MS) return `${Math.floor(diff / MINUTE_MS)}m ago`;
+  if (diff < 24 * 60 * MINUTE_MS) return `${Math.floor(diff / (60 * MINUTE_MS))}h ago`;
+  if (diff < 7 * 24 * 60 * MINUTE_MS) return `${Math.floor(diff / (24 * 60 * MINUTE_MS))}d ago`;
+  return shortDate.format(ms);
+}
+
+function AutomationChip({ item }: { item: ActivityItem | null }) {
+  if (!item) {
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={<span tabIndex={0} />}
+          className="inline-flex h-6 items-center gap-1.5 rounded-full border border-dashed border-border px-2 text-xs whitespace-nowrap text-muted-foreground"
+        >
+          <CircleDashed aria-hidden="true" className="size-3.5" />
+          No alerts yet
+        </TooltipTrigger>
+        <TooltipContent className="max-w-64 text-pretty">
+          No Discord alert or reminder is on record for this loan. Demo loans, or loans made before alerts were
+          switched on, may have none, and records older than {AUTOMATION_KEPT_DAYS} days are cleared.
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
+  const { label, icon: Icon, failed } = automationMeta(item);
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<span tabIndex={0} />}
+        className={cn(
+          "inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap",
+          failed ? "bg-status-overdue text-warning" : "bg-muted text-foreground",
+        )}
+      >
+        <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+        {label}
+        <span aria-hidden="true" className="opacity-60">
+          ·
+        </span>
+        <time dateTime={new Date(item.occurredAt).toISOString()} className={cn("tabular-nums", !failed && "text-muted-foreground")}>
+          {shortAgo(item.occurredAt)}
+        </time>
+      </TooltipTrigger>
+      <TooltipContent>
+        {label}, {formatTimestamp(item.occurredAt)}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function RowNumber({ n }: { n: number }) {
+  return <span className="font-mono text-xs text-muted-foreground tabular-nums">{n}</span>;
+}
+
 function LoanTable({ loans }: { loans: AdminLoanView[] }) {
   return (
     <div className="hidden rounded-2xl bg-card shadow-sm md:block">
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead className="w-10 text-right">
+              <span aria-hidden="true">#</span>
+              <span className="sr-only">Row number</span>
+            </TableHead>
             <TableHead>Tool</TableHead>
             <TableHead>Lender</TableHead>
             <TableHead>Borrower</TableHead>
@@ -77,8 +160,11 @@ function LoanTable({ loans }: { loans: AdminLoanView[] }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {loans.map((loan) => (
+          {loans.map((loan, i) => (
             <TableRow key={loan.id}>
+              <TableCell className="w-10 text-right">
+                <RowNumber n={i + 1} />
+              </TableCell>
               <TableCell className="max-w-56">
                 <Link href={`/loans/${loan.id}`} className="block truncate font-medium hover:underline">
                   {loan.tool.name}
@@ -97,11 +183,7 @@ function LoanTable({ loans }: { loans: AdminLoanView[] }) {
                 <LoanStatusBadge loan={loan} />
               </TableCell>
               <TableCell>
-                {loan.lastActivity ? (
-                  <LastActivity item={loan.lastActivity} />
-                ) : (
-                  <span className="text-xs text-muted-foreground">None</span>
-                )}
+                <AutomationChip item={loan.lastActivity} />
               </TableCell>
             </TableRow>
           ))}
@@ -113,13 +195,19 @@ function LoanTable({ loans }: { loans: AdminLoanView[] }) {
 
 function LoanCards({ loans }: { loans: AdminLoanView[] }) {
   return (
-    <ul className="space-y-3 md:hidden">
-      {loans.map((loan) => (
+    <ol className="space-y-3 md:hidden">
+      {loans.map((loan, i) => (
         <li key={loan.id} className="space-y-2 rounded-2xl bg-card p-4 shadow-sm">
           <div className="flex items-start justify-between gap-2">
-            <Link href={`/loans/${loan.id}`} className="min-w-0 truncate text-base font-semibold hover:underline">
-              {loan.tool.name}
-            </Link>
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className="shrink-0">
+                <span className="sr-only">Row </span>
+                <RowNumber n={i + 1} />
+              </span>
+              <Link href={`/loans/${loan.id}`} className="min-w-0 truncate text-base font-semibold hover:underline">
+                {loan.tool.name}
+              </Link>
+            </span>
             <LoanStatusBadge loan={loan} />
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -133,16 +221,13 @@ function LoanCards({ loans }: { loans: AdminLoanView[] }) {
           <p className="text-sm text-muted-foreground tabular-nums">
             <LoanDates loan={loan} />
           </p>
-          <p>
-            {loan.lastActivity ? (
-              <LastActivity item={loan.lastActivity} />
-            ) : (
-              <span className="text-xs text-muted-foreground">No automation yet</span>
-            )}
-          </p>
+          <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            <span className="shrink-0">Last automation:</span>
+            <AutomationChip item={loan.lastActivity} />
+          </div>
         </li>
       ))}
-    </ul>
+    </ol>
   );
 }
 

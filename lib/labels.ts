@@ -1,17 +1,17 @@
 import type { Category, Condition, LoanView } from "@/lib/convex-api";
 import { daysBetween, todayUtc } from "@/lib/format";
 
-export const CATEGORIES: { value: Category; label: string }[] = [
-  { value: "power_tools", label: "Power tools" },
-  { value: "hand_tools", label: "Hand tools" },
-  { value: "garden", label: "Garden" },
-  { value: "kitchen", label: "Kitchen" },
-  { value: "camping", label: "Camping" },
-  { value: "cleaning", label: "Cleaning" },
-  { value: "appliances", label: "Home appliances" },
-  { value: "events", label: "Party & events" },
-  { value: "sports", label: "Sports & outdoors" },
-  { value: "other", label: "Other" },
+export const CATEGORIES: { value: Category; label: string; examples: string }[] = [
+  { value: "power_tools", label: "Power tools", examples: "Drills, saws, sanders, pressure washers" },
+  { value: "hand_tools", label: "Hand tools", examples: "Ladders, spanners, spirit levels, socket sets" },
+  { value: "garden", label: "Garden", examples: "Lawn mowers, hedge trimmers, wheelbarrows, rakes" },
+  { value: "kitchen", label: "Kitchen", examples: "Stand mixers, slow cookers, pasta makers, big stock pots" },
+  { value: "camping", label: "Camping", examples: "Tents, sleeping bags, camping stoves, cool boxes" },
+  { value: "cleaning", label: "Cleaning", examples: "Carpet cleaners, steam mops, wet vacs, window vacs" },
+  { value: "appliances", label: "Home appliances", examples: "Microwave, washing machine, sewing machine, air fryer" },
+  { value: "events", label: "Party & events", examples: "Projector, speaker, folding chairs, fairy lights, gazebo" },
+  { value: "sports", label: "Sports & outdoors", examples: "Bikes, kayaks, paddleboards, roof box, rackets" },
+  { value: "other", label: "Other", examples: "Anything useful that doesn’t fit above, like a luggage scale or a dog crate" },
 ];
 
 const CATEGORY_LABELS = Object.fromEntries(CATEGORIES.map((c) => [c.value, c.label])) as Record<
@@ -21,6 +21,15 @@ const CATEGORY_LABELS = Object.fromEntries(CATEGORIES.map((c) => [c.value, c.lab
 
 export function categoryLabel(category: Category): string {
   return CATEGORY_LABELS[category] ?? "Other";
+}
+
+const CATEGORY_EXAMPLES = Object.fromEntries(CATEGORIES.map((c) => [c.value, c.examples])) as Record<
+  Category,
+  string
+>;
+
+export function categoryExamples(category: Category): string {
+  return CATEGORY_EXAMPLES[category] ?? "";
 }
 
 export function isCategory(value: string | null | undefined): value is Category {

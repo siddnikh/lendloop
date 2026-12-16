@@ -4,11 +4,11 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { writeAudit } from "./lib/audit";
-import { daysBetween } from "./lib/dates";
+import { daysBetween, todayUtc } from "./lib/dates";
 import { appError } from "./lib/errors";
 import { adminMutation, adminQuery } from "./lib/functions";
 import { cleanSingleLine, requireLength } from "./lib/sanitize";
-import { currentDay, toLoanView, toPublicPerson, type AdminLoanView } from "./lib/views";
+import { currentDay, toLoanView, toolPhotoUrl, toPublicPerson, type AdminLoanView } from "./lib/views";
 import { deadKey, unconfirmedKey } from "./outbox";
 import { loanStatusValidator } from "./schema";
 import { cancelOpenLoansForRemovedTool } from "./tools";
@@ -405,6 +405,106 @@ export const overview = adminQuery({
         sent: delivered.filter((r) => (r.deliveredAt ?? r.updatedAt) >= dayCutoff).length,
         failed: dead.filter((r) => r.updatedAt >= dayCutoff).length,
       },
+    };
+  },
+});
+
+const STATS_CAP = 2000;
+const STATS_WEEKS = 8;
+const WEEK_MS = 7 * DAY_MS;
+const TOP_TOOLS = 5;
+
+// Each table read is capped at STATS_CAP (newest loans first); `capped` tells the UI the numbers
+// cover only that slice. Windows are rolling ("last 7 days"), not calendar weeks.
+// Definitions:
+// - approval rate: of requests the owner answered (decidedAt set), the share not declined.
+//   Expired or withdrawn requests were never answered, so they are left out.
+// - reply time: mean of decidedAt - requestedAt over the same answered requests.
+// - on time: returned on or before the end date, comparing UTC days.
+// - most borrowed: loans that were approved, including ones since returned.
+export const stats = adminQuery({
+  args: {},
+  handler: async (ctx) => {
+    await currentDay(ctx);
+    const now = Date.now();
+    const users = await ctx.db.query("users").order("desc").take(STATS_CAP + 1);
+    const tools = await ctx.db
+      .query("tools")
+      .withIndex("by_status_category", (q) => q.eq("listingStatus", "active"))
+      .order("desc")
+      .take(STATS_CAP + 1);
+    const loans = await ctx.db.query("loans").order("desc").take(STATS_CAP + 1);
+    const capped = [users, tools, loans].some((rows) => rows.length > STATS_CAP);
+    const people = users.slice(0, STATS_CAP);
+    const listings = tools.slice(0, STATS_CAP);
+    const loanRows = loans.slice(0, STATS_CAP);
+
+    const byCategory = new Map<Doc<"tools">["category"], number>();
+    for (const t of listings) byCategory.set(t.category, (byCategory.get(t.category) ?? 0) + 1);
+
+    const weekly = Array.from({ length: STATS_WEEKS }, (_, i) => {
+      const end = now - (STATS_WEEKS - 1 - i) * WEEK_MS;
+      return { start: end - WEEK_MS, end, count: 0 };
+    });
+    for (const loan of loanRows) {
+      const bucket = weekly.find((w) => loan.requestedAt > w.start && loan.requestedAt <= w.end);
+      if (bucket) bucket.count++;
+    }
+
+    const answered = loanRows.filter((l) => l.decidedAt !== undefined);
+    const approved = answered.filter((l) => l.status !== "declined");
+    const replyMs = answered.map((l) => Math.max(0, l.decidedAt! - l.requestedAt));
+    const returned = loanRows.filter((l) => l.status === "returned" && l.returnedAt !== undefined);
+    const onTime = returned.filter((l) => todayUtc(l.returnedAt!) <= l.endDate);
+
+    const borrowCounts = new Map<Id<"tools">, number>();
+    for (const l of loanRows) {
+      if (l.status === "approved" || l.status === "returned") {
+        borrowCounts.set(l.toolId, (borrowCounts.get(l.toolId) ?? 0) + 1);
+      }
+    }
+    const ranked = await Promise.all(
+      [...borrowCounts.entries()].map(async ([toolId, count]) => ({ tool: await ctx.db.get(toolId), count })),
+    );
+    const mostBorrowed = await Promise.all(
+      ranked
+        .filter((r): r is { tool: Doc<"tools">; count: number } => r.tool !== null)
+        .sort((a, b) => b.count - a.count || a.tool.name.localeCompare(b.tool.name))
+        .slice(0, TOP_TOOLS)
+        .map(async ({ tool, count }) => ({
+          id: tool._id,
+          name: tool.name,
+          category: tool.category,
+          photoUrl: await toolPhotoUrl(ctx, tool),
+          removed: tool.listingStatus === "removed",
+          timesBorrowed: count,
+        })),
+    );
+
+    return {
+      capped,
+      neighbours: {
+        total: people.length,
+        newLast7Days: people.filter((u) => u.createdAt > now - WEEK_MS).length,
+      },
+      listings: {
+        total: listings.length,
+        byCategory: [...byCategory.entries()]
+          .map(([category, count]) => ({ category, count }))
+          .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category)),
+      },
+      requests: {
+        last7Days: loanRows.filter((l) => l.requestedAt > now - WEEK_MS).length,
+        last30Days: loanRows.filter((l) => l.requestedAt > now - 30 * DAY_MS).length,
+        weekly: weekly.map(({ start, count }) => ({ weekStart: start, count })),
+      },
+      approval: { approved: approved.length, answered: answered.length },
+      replyTime: {
+        averageMs: replyMs.length ? Math.round(replyMs.reduce((s, ms) => s + ms, 0) / replyMs.length) : null,
+        answered: replyMs.length,
+      },
+      returns: { onTime: onTime.length, returned: returned.length },
+      mostBorrowed,
     };
   },
 });

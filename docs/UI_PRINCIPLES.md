@@ -38,6 +38,11 @@ These sit on top of the existing feedback rules: every action responds instantly
 | 13 | The loan timeline's future steps looked dead | Rule 9 | Upcoming steps glow softly and say what happens next |
 | 14 | Signing out left a broken page | Rule 12 | Sign-out goes to the sign-in page |
 | 15 | The landing page could be more distinctive | — | A new landing page in the "sticker" direction from the open-source Hallmark design skill, rebuilt with LendLoop's own yellow theme and fonts |
+| 16 | The four admin health tiles all looked the same, so a problem didn't stand out | Rules 9 and 10 | Each tile has its own icon, the number is the hero and the sub-line gives context. Every tile carries a status in words and an icon (All good, Needs a look, Problem), and only the ones that aren't all good change colour |
+| 17 | The "Last automation" column said "None" on every loan, which told me nothing | Rules 1 and 2 | Each loan shows its latest alert as a small chip with an icon and how long ago ("Discord alert sent · 4h ago"), failures in a warning tone. Loans with nothing on record say "No alerts yet", and hovering explains why: demo loans, or loans made before alerts were switched on, may have none, and old records are cleared |
+| 18 | In a long loans list I couldn't refer to "that row" or keep my place | — | Rows are numbered in the table and on the phone cards, in the order of the current filter |
+| 19 | I didn't know which category some tools belonged in | Rule 7 | Hovering or focusing a category shows examples ("Projector, speaker, folding chairs, fairy lights, gazebo"), and the picked category's examples show in a line under the grid, which also works on touch |
+| 20 | As admin I could see what needed fixing, but not how the neighbourhood was doing over time | Rule 10 | A Stats section sits after health and before the records: neighbours, listings by category, requests per week, approval rate, reply time, on-time returns and the five most borrowed tools with photos. Each number says what it counts |
 
 ## Two choices worth calling out
 
