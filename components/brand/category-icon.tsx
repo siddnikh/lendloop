@@ -1,10 +1,18 @@
-import { Hammer } from "lucide-react";
+import { Bike, Hammer, Microwave, PartyPopper, type LucideIcon } from "lucide-react";
 import { InlineSvg } from "@/components/brand/inline-svg";
 import { categoryIcons } from "@/components/brand/svg-assets";
 import type { Category } from "@/lib/convex-api";
 import { cn } from "@/lib/utils";
 
-const ASSET_FOR: Record<Exclude<Category, "hand_tools">, keyof typeof categoryIcons> = {
+// Lucide stands in where the custom set has no drawing yet; both share the 24px grid and stroke.
+const LUCIDE_FOR: Partial<Record<Category, LucideIcon>> = {
+  hand_tools: Hammer,
+  appliances: Microwave,
+  events: PartyPopper,
+  sports: Bike,
+};
+
+const ASSET_FOR: Partial<Record<Category, keyof typeof categoryIcons>> = {
   power_tools: "power-tools",
   garden: "garden",
   kitchen: "kitchen",
@@ -14,9 +22,8 @@ const ASSET_FOR: Record<Exclude<Category, "hand_tools">, keyof typeof categoryIc
 };
 
 export function CategoryIcon({ category, className }: { category: Category; className?: string }) {
-  if (category === "hand_tools") {
-    return <Hammer aria-hidden="true" className={cn("size-5", className)} />;
-  }
+  const Lucide = LUCIDE_FOR[category];
+  if (Lucide) return <Lucide aria-hidden="true" className={cn("size-5", className)} />;
   return (
     <InlineSvg strokeIcon asset={categoryIcons[ASSET_FOR[category] ?? "other"]} className={cn("size-5", className)} />
   );

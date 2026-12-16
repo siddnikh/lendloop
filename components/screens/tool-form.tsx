@@ -27,7 +27,6 @@ import { errorInfo, isInvalidId, isNotFound } from "@/lib/errors";
 import { celebrate } from "@/lib/celebrate";
 import { CATEGORIES, CONDITIONS, isCategory } from "@/lib/labels";
 import { personName } from "@/lib/people";
-import { cn } from "@/lib/utils";
 
 type Values = { name: string; category: Category | null; condition: Condition | null; description: string };
 type Errors = Partial<Record<"name" | "category" | "condition", string>>;
@@ -503,9 +502,9 @@ export function ToolFormSkeleton() {
       <div className="grid gap-10 lg:grid-cols-[minmax(0,40rem)_minmax(18rem,1fr)] xl:gap-16">
         <div className="space-y-8">
           <Skeleton className="h-11 w-full rounded-[14px]" />
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {Array.from({ length: 7 }, (_, i) => (
-              <Skeleton key={i} className={cn("h-[7.5rem] rounded-2xl sm:h-[8.5rem]", i === 6 && "max-sm:col-span-2")} />
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            {CATEGORIES.map((c) => (
+              <Skeleton key={c.value} className="h-[7.5rem] rounded-2xl sm:h-[8.5rem]" />
             ))}
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2">

@@ -123,6 +123,25 @@ export const categorySpots: Record<string, [string, string, string]> = {
     `<rect x="32" y="34" width="26" height="28" rx="7"/><path d="M38 34v-8h14v8"/><path d="M34 26V16h22l8 5v5z"/>` +
       `<path d="M44 26l-7 9"/><circle cx="74" cy="18" r="4"/><circle cx="82" cy="30" r="3"/><circle cx="71" cy="34" r="2"/>`,
   ],
+  appliances: [
+    "A front-loading washing machine",
+    `<circle cx="60" cy="42" r="19"/>`,
+    `<rect x="30" y="10" width="36" height="50" rx="5"/><path d="M30 21h36"/><circle cx="58" cy="15.5" r="2"/><path d="M36 15.5h8"/>` +
+      `<circle cx="48" cy="41" r="12"/><path d="M40 38a9 9 0 0 1 6-5"/><path d="M35 60v3M61 60v3"/><path d="M16 63h64"/>`,
+  ],
+  events: [
+    "A party popper under string lights",
+    `<circle cx="54" cy="44" r="18"/>`,
+    `<path d="M8 14c20 12 60 12 80 0"/><path d="M26 21v3M48 23v3M70 21v3"/>` +
+      `<circle cx="26" cy="27" r="2.5"/><circle cx="48" cy="29" r="2.5"/><circle cx="70" cy="27" r="2.5"/>` +
+      `<path d="M24 62l10-26 16 16z"/><path d="M29 49l8 8"/><path d="M54 40l5-5M58 48l6-2M37 30l-2-4"/><circle cx="66" cy="38" r="1.5"/>`,
+  ],
+  sports: [
+    "A bicycle",
+    `<circle cx="50" cy="28" r="18"/>`,
+    `<circle cx="26" cy="50" r="12"/><circle cx="70" cy="50" r="12"/><path d="M26 50h20L40 30z"/><path d="M40 30h22L46 50"/>` +
+      `<path d="M62 30l8 20"/><path d="M40 30v-4M35 26h9"/><path d="M62 30l-2-6h6"/><path d="M10 63h76"/>`,
+  ],
   other: [
     "An open cardboard box",
     `<circle cx="62" cy="24" r="17"/>`,

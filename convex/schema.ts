@@ -8,6 +8,9 @@ export const categoryValidator = v.union(
   v.literal("kitchen"),
   v.literal("camping"),
   v.literal("cleaning"),
+  v.literal("appliances"),
+  v.literal("events"),
+  v.literal("sports"),
   v.literal("other"),
 );
 

@@ -8,6 +8,9 @@ export const CATEGORIES: { value: Category; label: string }[] = [
   { value: "kitchen", label: "Kitchen" },
   { value: "camping", label: "Camping" },
   { value: "cleaning", label: "Cleaning" },
+  { value: "appliances", label: "Home Appliances" },
+  { value: "events", label: "Party & Events" },
+  { value: "sports", label: "Sports & Outdoors" },
   { value: "other", label: "Other" },
 ];
 

@@ -381,6 +381,9 @@ Motion explains what changed. It never decorates, with one exception: **three ea
 | Kitchen | `category/kitchen.svg` | Lidded pot with steam |
 | Camping | `category/camping.svg` | Tent beside a pine |
 | Cleaning | `category/cleaning.svg` | Spray bottle with bubbles |
+| Home Appliances | Lucide `Microwave` (small icon only) | Front-loading washing machine |
+| Party & Events | Lucide `PartyPopper` (small icon only) | Party popper under string lights |
+| Sports & Outdoors | Lucide `Bike` (small icon only) | Bicycle |
 | Other | `category/other.svg` | Open cardboard box |
 
 State icons (`icons/state/`): `available`, `requested`, `on-loan`, `overdue`, `returned`, `declined`, `trusted-lender`, `reminder-sent`. Each maps to a Lucide equivalent (see the status table), so the build can start with Lucide and swap in the custom set later.
@@ -418,7 +421,7 @@ A few common design guidelines pull in different directions here. These are the 
 | `ToolCard` | `CategoryArt` band, name (2-line clamp), category · condition, then a footer with the availability sticker and the owner (`NeighbourAvatar` xs + first name + Trusted badge) or a "Yours" sticker | Whole card is one `<Link>`; the footer never wraps (upcoming bookings are a calendar icon, not text). Below 480px the art sits left as an 88px square. `ToolCardPreview` shows dashed "Pick a category / condition" pills for unpicked fields |
 | `PublicToolCard` | Category tile, name, category. Nothing else. | Landing page; no owner, no status beyond "available" (the list only includes available tools) |
 | `StatusBadge` | `status` prop → token, icon and label | The only way to render status |
-| `CategoryFilter` | Horizontally scrolling `ToggleGroup` of chips with icons: All, Power Tools, Garden, Kitchen, Camping, Cleaning, Other | Single-select, synced to `?category=` |
+| `CategoryFilter` | Horizontally scrolling `ToggleGroup` of chips with icons: All, Power Tools, Hand Tools, Garden, Kitchen, Camping, Cleaning, Home Appliances, Party & Events, Sports & Outdoors, Other | Single-select, synced to `?category=` |
 | `AvailabilityToggle` | `Switch` "Available now only" | Synced to `?available=1` |
 | `DateRangeField` | Button showing "Fri 12 – Sun 14 Dec · 3 days" that opens `Calendar mode="range"` in a `Popover` (≥ md) or `Drawer` (< md) | Disabled: past dates, dates already booked, more than 14 days in range |
 | `RequestRow` | Tool, counterpart's first name, dates, status, actions | Used in My Requests, Incoming and Admin (mobile) |
@@ -553,7 +556,7 @@ A sticky bottom CTA bar appears on mobile after the hero scrolls out of view (sa
 | Field | Control | Rules | Copy |
 |---|---|---|---|
 | Name | `Input`, `name="name"`, `autocomplete="off"` | Required, 3–60 characters | Placeholder "e.g. Bosch cordless drill…" |
-| Category | `ToggleGroup` of 6 icon cards (2 columns on mobile, 3 on desktop) | Required | Label "Category" |
+| Category | Radio group of 10 stock-photo tiles (2 columns on mobile, 5 from `sm`) | Required | Label "Category" |
 | Condition | `Select`: Like new / Good / Well used | Required | Helper "Be honest. It saves awkward returns." |
 | Description | `Textarea`, 0–500 characters with counter | Optional | Placeholder "What's included, any quirks, pickup notes…" |
 

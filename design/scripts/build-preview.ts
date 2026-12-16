@@ -28,7 +28,7 @@ const statuses = ["available", "requested", "on-loan", "overdue", "returned", "d
 const badge = (k: (typeof statuses)[number], t: typeof light) =>
   `<span class="badge" style="background:${hex(t[`status-${k}`])};color:${hex(t[`status-${k}-foreground`])}">${icon(stateIcons[k].d, 14)}${stateIcons[k].label}</span>`;
 
-const spotNames = ["power-tools", "hand-tools", "garden", "kitchen", "camping", "cleaning", "other"];
+const spotNames = ["power-tools", "hand-tools", "garden", "kitchen", "camping", "cleaning", "appliances", "events", "sports", "other"];
 const spot = (n: string, surface: string, ink: string, accentOpacity: number) =>
   `<figure style="color:${ink}"><div style="background:${surface};border-radius:16px;padding:8px;width:144px;height:108px;display:flex;align-items:center;justify-content:center">` +
   readFileSync(join(import.meta.dir, "..", "assets", "illustrations", "category", `${n}.svg`), "utf8")

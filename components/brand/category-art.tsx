@@ -10,6 +10,9 @@ const ART_FOR: Record<Category, keyof typeof categoryArt> = {
   kitchen: "kitchen",
   camping: "camping",
   cleaning: "cleaning",
+  appliances: "appliances",
+  events: "events",
+  sports: "sports",
   other: "other",
 };
 

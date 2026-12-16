@@ -23,7 +23,7 @@ export function CategoryPicker({
   return (
     <fieldset className="space-y-2" aria-describedby={error ? "tool-category-help" : undefined}>
       <legend className="mb-2 text-sm font-medium">Category</legend>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
         {CATEGORIES.map((c) => {
           const checked = value === c.value;
           const hint = !checked && suggested === c.value;
@@ -34,7 +34,6 @@ export function CategoryPicker({
                 "group relative flex cursor-pointer flex-col gap-1.5 rounded-2xl bg-card p-1.5 shadow-xs",
                 "transition-[box-shadow,scale] duration-150 ease-[var(--ease-out-soft)] active:scale-[0.97] hover:shadow-md",
                 "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                c.value === "other" && "max-sm:col-span-2",
                 checked && "shadow-none ring-[3px] ring-primary hover:shadow-none",
                 hint && "ring-2 ring-primary/50",
               )}
@@ -55,7 +54,7 @@ export function CategoryPicker({
                   alt=""
                   fill
                   loading="eager"
-                  sizes="(min-width: 640px) 160px, 45vw"
+                  sizes="(min-width: 640px) 128px, 45vw"
                   className={cn(
                     "img-outline rounded-[inherit] object-cover transition-[opacity] duration-150",
                     value && !checked && "opacity-75 group-hover:opacity-100",
