@@ -1,0 +1,61 @@
+/* Hallmark · theme: sticker, translated into LendLoop's locked system (marigold for the fills that act, status washes for the fills that mark, ink for type) · deal: manual · genre: playful · redesign: full · signature: the loop as four stuck-down steps, each wearing its real status sticker */
+/* Hallmark · critique: one marigold, one display face, depth printed as a hard offset with no blur; the loop is shown with the app's own cards and stickers, never drawn */
+
+.page {
+  overflow-x: clip;
+}
+
+/* The die-cut: a raised surface gets a thick card-coloured edge and a hard ink offset. */
+.diecut {
+  border: 5px solid var(--card);
+  box-shadow: 4px 5px 0 var(--foreground);
+}
+
+/* On a near-black ground an ink offset vanishes, so the edge lifts toward paper and the offset goes black. */
+:global(.dark) .diecut {
+  border-color: color-mix(in oklch, var(--foreground) 24%, var(--card));
+  box-shadow: 4px 5px 0 oklch(0 0 0 / 0.85);
+}
+
+.diecutButton {
+  box-shadow:
+    0 0 0 4px var(--card),
+    4px 5px 0 4px var(--foreground);
+  transition-property: background-color, color, box-shadow, translate;
+}
+
+.diecutButton:active {
+  translate: 3px 4px;
+  box-shadow:
+    0 0 0 4px var(--card),
+    1px 1px 0 4px var(--foreground);
+}
+
+:global(.dark) .diecutButton {
+  box-shadow:
+    0 0 0 4px color-mix(in oklch, var(--foreground) 24%, var(--card)),
+    4px 5px 0 4px oklch(0 0 0 / 0.85);
+}
+
+:global(.dark) .diecutButton:active {
+  box-shadow:
+    0 0 0 4px color-mix(in oklch, var(--foreground) 24%, var(--card)),
+    1px 1px 0 4px oklch(0 0 0 / 0.85);
+}
+
+.dashedRule {
+  border-top: 2px dashed var(--input);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lift {
+    transition-property: translate, rotate;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out-soft);
+  }
+
+  .lift:hover {
+    translate: 0 -2px;
+    rotate: 0deg;
+  }
+}

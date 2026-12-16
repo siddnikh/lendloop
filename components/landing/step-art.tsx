@@ -1,19 +1,23 @@
 import { LoopRings } from "@/components/brand/loop-rings";
 import { cn } from "@/lib/utils";
 
-export type StepArtName = "list" | "request" | "return";
+export type StepArtName = "list" | "request" | "approve" | "return";
 
 // Same recipe as the brand illustrations: one offset marigold shape under a monoline ink drawing.
-const MARIGOLD = "#FDCD1D";
+const MARIGOLD = "var(--primary)";
 
 export function StepArt({ name, className }: { name: StepArtName; className?: string }) {
-  if (name === "return") {
+  if (name === "return" || name === "approve") {
     return (
       <span aria-hidden="true" className={cn("relative inline-flex h-16 w-24 items-center justify-center", className)}>
         <svg viewBox="0 0 96 64" className="absolute inset-0 size-full">
-          <ellipse cx="58" cy="38" rx="26" ry="22" fill={MARIGOLD} />
+          {name === "return" ? (
+            <ellipse cx="58" cy="38" rx="26" ry="22" fill={MARIGOLD} />
+          ) : (
+            <rect x="40" y="14" width="44" height="40" rx="20" fill={MARIGOLD} />
+          )}
         </svg>
-        <LoopRings state="linked" size={60} className="relative text-foreground" />
+        <LoopRings state={name === "return" ? "linked" : "half"} size={60} className="relative text-foreground" />
       </span>
     );
   }

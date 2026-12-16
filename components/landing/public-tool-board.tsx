@@ -3,6 +3,8 @@
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { Retryable } from "@/components/app/retryable";
 import { CategoryArt } from "@/components/brand/category-art";
+import { BrowseToolsLink } from "@/components/landing/browse-tools-link";
+import styles from "@/components/landing/landing.module.css";
 import { SignInCta } from "@/components/landing/sign-in-cta";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, type PublicTool } from "@/lib/convex-api";
@@ -15,13 +17,18 @@ import { cn } from "@/lib/utils";
 const PREVIEW_LIMIT = 12;
 // Phones get fewer stickers so "How It Works" isn't three screens down.
 const MOBILE_LIMIT = 8;
-const GRID = "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4";
-const BOARD = "space-y-3 rounded-[28px] bg-secondary p-3 sm:space-y-5 sm:rounded-[36px] sm:p-5";
-const STICKER = "flex min-w-0 flex-col gap-3 rounded-2xl bg-card p-3 shadow-xs sm:flex-row sm:items-center";
+const GRID = "grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-6 lg:grid-cols-4";
+const BOARD = "space-y-8 sm:space-y-10";
+const STICKER = cn(
+  styles.diecut,
+  "flex min-w-0 flex-col gap-3 rounded-[20px] bg-card p-3 sm:flex-row sm:items-center",
+);
+const TILTS = ["-rotate-2", "rotate-1", "rotate-2", "-rotate-1"];
 
 export function PublicToolBoard() {
   return (
-    <section aria-labelledby="board-heading" className="space-y-6">
+    <section id="board" aria-labelledby="board-heading" className="bg-secondary py-16 sm:py-24">
+      <div className="mx-auto w-full max-w-6xl space-y-8 px-4 sm:px-6">
       {isConfigured ? (
         <Retryable>
           <LiveBoard />
@@ -36,17 +43,21 @@ export function PublicToolBoard() {
           />
         </>
       )}
+      </div>
     </section>
   );
 }
 
 function BoardHeading({ count }: { count?: number }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h2 id="board-heading" className="text-xl leading-7 font-semibold">
+    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+      <h2
+        id="board-heading"
+        className="font-display text-[1.75rem] leading-[2.125rem] font-bold tracking-[-0.02em] sm:text-[2.5rem] sm:leading-[2.75rem]"
+      >
         In the Loop Right Now
       </h2>
-      <p aria-live="polite" className="min-h-5 text-sm text-muted-foreground tabular-nums">
+      <p aria-live="polite" className="min-h-6 text-base text-muted-foreground tabular-nums">
         {count === undefined ? "" : `${plural(count, "tool")} ready to borrow`}
       </p>
     </div>
@@ -63,7 +74,7 @@ function LiveBoard() {
         <div className={BOARD}>
           <ul className={GRID} aria-busy="true" aria-label="Loading tools">
             {Array.from({ length: MOBILE_LIMIT }, (_, i) => (
-              <li key={i} className={STICKER}>
+              <li key={i} className={cn(STICKER, TILTS[i % TILTS.length], "max-sm:rotate-0")}>
                 <Skeleton className="size-12 rounded-[14px]" />
                 <div className="min-w-0 flex-1 space-y-2 py-0.5">
                   <Skeleton className="h-4 w-3/4" />
@@ -110,14 +121,19 @@ function LiveBoard() {
       <div className={BOARD}>
         <ul className={GRID}>
           {all.slice(0, PREVIEW_LIMIT).map((tool, i) => (
-            <PublicToolCard key={`${i}-${tool.name}`} tool={tool} tilt={i % 2 === 0 ? "left" : "right"} hideOnMobile={i >= MOBILE_LIMIT} />
+            <PublicToolCard
+              key={`${i}-${tool.name}`}
+              tool={tool}
+              tilt={TILTS[i % TILTS.length]}
+              hideOnMobile={i >= MOBILE_LIMIT}
+            />
           ))}
         </ul>
-        <div className="flex flex-col items-center gap-3 px-2 pt-1 pb-1 text-center sm:flex-row sm:justify-between sm:text-left">
-          <p className="text-sm text-pretty">
+        <div className={cn(styles.dashedRule, "flex flex-col items-center gap-4 pt-6 text-center sm:flex-row sm:justify-between sm:text-left")}>
+          <p className="text-base text-pretty">
             Sign in to see all {plural(all.length, "tool")}, who’s lending them and when they’re free.
           </p>
-          <SignInCta variant="outline" className="max-sm:w-full" />
+          <BrowseToolsLink className="max-sm:w-full" />
         </div>
       </div>
     </>
@@ -130,16 +146,12 @@ function PublicToolCard({
   hideOnMobile,
 }: {
   tool: PublicTool;
-  tilt: "left" | "right";
+  tilt: string;
   hideOnMobile: boolean;
 }) {
   return (
-    <li className={cn(STICKER, hideOnMobile && "max-sm:hidden")}>
-      <CategoryArt
-        category={tool.category}
-        size="thumb"
-        className={tilt === "left" ? "-rotate-3" : "rotate-2"}
-      />
+    <li className={cn(STICKER, styles.lift, tilt, hideOnMobile && "max-sm:hidden")}>
+      <CategoryArt category={tool.category} size="thumb" />
       <div className="min-w-0">
         <h3 className="line-clamp-2 text-sm leading-5 font-semibold break-words sm:text-base sm:leading-6">{tool.name}</h3>
         <p className="text-sm text-muted-foreground">{categoryLabel(tool.category)}</p>
