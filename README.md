@@ -17,8 +17,24 @@ A neighbourhood tool-lending app, built as the take-home for Fluence Internation
 <!-- VIDEO: replace this comment with the walkthrough link or embed -->
 *A short video of me walking through the product and the code goes here.*
 
+## Try it live
+
+**https://lendloop-nu.vercel.app**
+
+Sign up with any email you can read; Clerk sends a one-time code. Two test accounts are also seeded, one lender and one borrower, along with demo neighbours, tools and loans, so there is something to borrow straight away. I'm happy to share the test logins on request.
+
+**How this demo is hosted, honestly:**
+
+- **Website:** served by Vercel.
+- **Backend:** a Convex deployment. It is the same one I developed and tested against, not a separate production deployment.
+- **Sign-in:** Clerk is running in development mode, so you may see a small "Development mode" label on the sign-in screens.
+- **Notifications:** request alerts go through n8n, which runs in Docker on my Mac mini. A signed webhook gate and a free tunnel sit in front of it. If that machine sleeps or the tunnel drops, the app keeps working, but the Discord alerts stop until they reconnect. I keep the machine awake while the demo is being reviewed.
+
+[What I'd change for production](#what-id-change-for-production) covers the move to a production Clerk instance, a separate Convex production deployment and a hosted n8n with a stable URL.
+
 ## Contents
 
+- [Try it live](#try-it-live)
 - [In thirty seconds](#in-thirty-seconds)
 - [How to read this repo](#how-to-read-this-repo)
 - [The thinking behind the interface](#the-thinking-behind-the-interface)
@@ -324,6 +340,7 @@ An end-to-end run was done locally with an anonymous local Convex backend, n8n 3
 
 The short list is below; the reasoning is in [`docs/PRODUCTION.md`](./docs/PRODUCTION.md).
 
+- Move the live demo onto production infrastructure: a Clerk production instance on its own domain, a separate Convex production deployment (`convex deploy` as the Vercel build step), and a stable n8n URL in place of the tunnel to my machine.
 - Run n8n on managed infrastructure with Postgres and queue mode, put the webhook behind a WAF with rate limits, and keep the editor private.
 - Rotate HMAC secrets with a dual-key overlap and a key id in the signature header.
 - Claim a reminder before sending it, so a manual re-run after a lost write-back cannot double-send.
