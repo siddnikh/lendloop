@@ -21,11 +21,6 @@ A neighbourhood lending app for tools, appliances and party gear, with n8n handl
   <a href="#try-it-live"><b>Demo accounts</b></a>
 </p>
 
-## Walkthrough video
-
-<!-- VIDEO: replace this comment with the walkthrough link or embed -->
-*A short video of me walking through the product and the code goes here.*
-
 ## Screenshots
 
 <p align="center">
