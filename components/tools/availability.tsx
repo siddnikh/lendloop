@@ -13,7 +13,7 @@ export function availabilitySentence(detail: Detail): string {
   if (detail.status === "on_loan") {
     return detail.backOn
       ? `Out with a neighbour until ${formatDay(addDaysIso(detail.backOn, -1))}. You can ask for dates from ${formatDay(detail.backOn)}.`
-      : "Out on an overdue loan, so nobody knows yet when it’s back. Turn on an alert and we’ll tell you.";
+      : "Out with a neighbour and the return date isn’t set yet. Turn on an alert and we’ll tell you when it’s back.";
   }
   if (detail.status === "booked_soon" && detail.bookedFrom) {
     return `Free now. Booked from ${formatDay(detail.bookedFrom)}, so pick dates before then or after that booking.`;
@@ -24,7 +24,7 @@ export function availabilitySentence(detail: Detail): string {
 export function AvailabilitySticker({ detail, className }: { detail: Detail; className?: string }) {
   if (detail.status === "on_loan") {
     // backOn is the first free day, so the last day out is the day before it.
-    const label = detail.backOn ? `Out until ${formatDay(addDaysIso(detail.backOn, -1))}` : "Out · overdue";
+    const label = detail.backOn ? `Out until ${formatDay(addDaysIso(detail.backOn, -1))}` : "Out right now";
     return <StatusBadge status="on_loan" label={label} className={className} />;
   }
   if (detail.status === "booked_soon" && detail.bookedFrom) {

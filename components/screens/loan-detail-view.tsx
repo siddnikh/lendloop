@@ -16,7 +16,7 @@ import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { TrustedBadge } from "@/components/app/trusted-badge";
 import { InlineSvg } from "@/components/brand/inline-svg";
 import { stateIcons } from "@/components/brand/svg-assets";
-import { CategoryArt } from "@/components/brand/category-art";
+import { ToolPhoto } from "@/components/brand/tool-photo";
 import { journeyHints, loanStatusCopy, type StatusTone } from "@/components/screens/mine/loan-copy";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -98,7 +98,7 @@ function LoanReady({ loan }: { loan: LoanDetail }) {
       <BackLink href={backHref} label={backLabel} />
 
       <header className="flex items-start gap-4">
-        <CategoryArt category={loan.tool.category} size="thumb" />
+        <ToolPhoto photoUrl={loan.tool.photoUrl} category={loan.tool.category} name={loan.tool.name} className="size-16 rounded-2xl" priority />
         <div className="min-w-0 space-y-2">
           <h1 className="font-display text-[1.75rem] leading-[2.125rem] font-[650] tracking-[-0.02em] break-words text-balance">
             {loan.tool.removed ? (

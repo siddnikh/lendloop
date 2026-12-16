@@ -8,7 +8,7 @@ import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { TrustedBadge } from "@/components/app/trusted-badge";
 import { AvailabilityBadge } from "@/components/app/tool-card";
-import { CategoryArt } from "@/components/brand/category-art";
+import { ToolPhoto } from "@/components/brand/tool-photo";
 import { AdminFooterNote, failIfForbidden, RowsSkeleton } from "@/components/screens/admin/common";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, type ToolCard } from "@/lib/convex-api";
@@ -90,7 +90,7 @@ export function ListingsTab() {
         <ul className="space-y-3">
           {tools.data.map((tool) => (
             <li key={tool.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-card p-4 shadow-sm">
-              <CategoryArt category={tool.category} size="thumb" />
+              <ToolPhoto photoUrl={tool.photoUrl} category={tool.category} name={tool.name} className="size-12 rounded-[14px]" />
               <div className="min-w-0 flex-1 basis-48">
                 <Link href={`/tools/${tool.id}`} className="block truncate text-base font-semibold hover:underline">
                   {tool.name}

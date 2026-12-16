@@ -1,5 +1,6 @@
 "use client";
 
+import { NotificationsBell } from "@/components/app/notifications-bell";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { ArrowLeftRight, Inbox, LayoutGrid, Loader2, LogOut, Monitor, Moon, Package, Plus, ShieldCheck, Sun, UserRoundCog } from "lucide-react";
 import Link from "next/link";
@@ -128,6 +129,7 @@ function ShellFrame({ live, children }: { live: boolean; children: ReactNode }) 
           <Suspense fallback={<ListToolButton current={false} />}>
             <ActiveListToolButton />
           </Suspense>
+          {live ? <NotificationsBell /> : <Skeleton className="size-10 rounded-full" />}
           <div className="flex size-10 items-center justify-center">
             {live ? <AccountMenu /> : <Skeleton className="size-9 rounded-full" />}
           </div>

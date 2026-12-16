@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   CalendarCheck,
+  Camera,
   ClipboardCheck,
   type LucideIcon,
   PackagePlus,
@@ -21,6 +22,7 @@ const GUIDES: Record<GuideKind, { heading: string; numbered: boolean; items: Ite
     heading: "How to Get More Requests",
     numbered: false,
     items: [
+      { Icon: Camera, title: "Add a clear photo", body: "Neighbours ask for tools they can see. A quick daylight photo is enough." },
       { Icon: Tag, title: "Name it plainly", body: "“Cordless drill” is easier to find than a model number." },
       {
         Icon: ClipboardCheck,
@@ -52,6 +54,7 @@ const GUIDES: Record<GuideKind, { heading: string; numbered: boolean; items: Ite
     heading: "What Makes a Great Listing",
     numbered: false,
     items: [
+      { Icon: Camera, title: "A real photo", body: "Your own photo of the actual tool builds trust in a way an example picture can’t." },
       { Icon: Tag, title: "A name anyone would search for", body: "“Aluminium step ladder” beats “Ladder 2”." },
       { Icon: ClipboardCheck, title: "Honest condition", body: "Say if it’s well used or has a quirk. It saves awkward hand-overs." },
       { Icon: Wrench, title: "What comes with it", body: "Bits, a charger, a case: note the extras in the description." },

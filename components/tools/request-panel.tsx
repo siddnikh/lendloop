@@ -7,6 +7,7 @@ import { CancelRequestButton } from "@/components/app/loan-actions";
 import { LinkButton } from "@/components/app/states";
 import { StickyActionBar } from "@/components/app/sticky-action-bar";
 import { LoopRings } from "@/components/brand/loop-rings";
+import { RequestSentNotice } from "@/components/app/request-sent-notice";
 import { useInView } from "@/components/screens/discover/use-in-view";
 import { BorrowCalendar } from "@/components/tools/borrow-calendar";
 import { availabilitySentence } from "@/components/tools/availability";
@@ -57,17 +58,19 @@ export function PendingPanel({ tool }: { tool: ToolDetail }) {
   const approved = loan.status === "approved";
   return (
     <div className="space-y-5">
-      <div className="space-y-3">
-        <LoopRings state={approved ? "linked" : "half"} size={44} className="text-foreground" />
-        <h2 className="text-lg font-semibold text-balance">
-          {approved ? "You’re Booked" : named ? `Request Sent to ${owner}` : "Request Sent"}
-        </h2>
-        <p className="text-pretty tabular-nums">
-          {approved
-            ? `${named ? owner : "The lender"} approved ${range}. Arrange pickup with ${named ? owner : "them"}.`
-            : `You asked for ${range}. You’ll see ${named ? `${owner}’s` : "the lender’s"} answer in My Requests.`}
-        </p>
-      </div>
+      {approved ? (
+        <div className="space-y-3">
+          <LoopRings state="linked" size={44} className="text-foreground" />
+          <h2 className="text-lg font-semibold text-balance">You’re Booked</h2>
+          <p className="text-pretty tabular-nums">
+            {`${named ? owner : "The lender"} approved ${range}. Arrange pickup with ${named ? owner : "them"}.`}
+          </p>
+        </div>
+      ) : (
+        <RequestSentNotice counterpart={tool.owner}>
+          <p className="pt-1 text-sm text-pretty tabular-nums">You asked for {range}.</p>
+        </RequestSentNotice>
+      )}
       <div className="flex flex-col gap-2 sm:flex-row">
         <LinkButton href={`/loans/${loan.id}`} variant="outline" className="sm:flex-1">
           View Request

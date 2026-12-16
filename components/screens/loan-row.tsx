@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { LoanDates, LoanStatusBadge } from "@/components/app/loan-bits";
 import { LoanJourney } from "@/components/app/loan-journey";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
-import { CategoryArt } from "@/components/brand/category-art";
+import { ToolPhoto } from "@/components/brand/tool-photo";
 import { ROW_CARD, RowActions, RowLink, TrustedMark } from "@/components/screens/mine/row-bits";
 import type { LoanView } from "@/lib/convex-api";
 import { isActiveLoan, loanDisplayStatus } from "@/lib/labels";
@@ -44,7 +44,7 @@ export function LoanRow({
   return (
     <li className={cn(ROW_CARD, className)} {...rest}>
       <div className="flex gap-3 sm:gap-4">
-        <CategoryArt category={loan.tool.category} size="thumb" className="shrink-0" />
+        <ToolPhoto photoUrl={loan.tool.photoUrl} category={loan.tool.category} name={loan.tool.name} className="size-12 rounded-[14px]" />
         <div className="min-w-0 flex-1 space-y-1.5">
           <h2 className="text-base leading-6 font-semibold text-pretty">
             <RowLink href={`/loans/${loan.id}`} className="line-clamp-2 break-words">

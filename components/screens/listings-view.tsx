@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
 import { AvailabilityBadge } from "@/components/app/tool-card";
-import { CategoryArt } from "@/components/brand/category-art";
+import { ToolPhoto } from "@/components/brand/tool-photo";
 import { EmptyGuide } from "@/components/screens/mine/empty-guide";
 import { listingStats } from "@/components/screens/mine/loan-copy";
 import { ROW_CARD, RowLink } from "@/components/screens/mine/row-bits";
@@ -68,7 +68,7 @@ function ListingRow({ tool }: { tool: MyToolCard }) {
   const [deleting, setDeleting] = useState(false);
   return (
     <li className={cn(ROW_CARD, "flex items-start gap-3 sm:gap-4")}>
-      <CategoryArt category={tool.category} size="thumb" />
+      <ToolPhoto photoUrl={tool.photoUrl} category={tool.category} name={tool.name} className="size-12 rounded-[14px]" />
       <div className="min-w-0 flex-1 space-y-2">
         <div className="min-w-0">
           <h2 className="text-base leading-6 font-semibold">

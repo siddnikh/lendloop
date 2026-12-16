@@ -42,7 +42,7 @@ function heldMessage(range: BlockedRange, ctx: BlockContext): DayBlock {
   if (range.reason === "overdue") {
     return {
       kind: "overdue",
-      message: "Out on an overdue loan. The owner must mark it returned first. You can still ask for later dates.",
+      message: "Still out with a neighbour. It frees up once the owner marks it returned. You can still ask for later dates.",
     };
   }
   const mine = ctx.myBooking && ctx.myBooking.startDate <= range.end && ctx.myBooking.endDate >= range.start;
