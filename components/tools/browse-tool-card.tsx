@@ -15,7 +15,9 @@ import { conditionLabel } from "@/lib/labels";
 import { personName } from "@/lib/people";
 import { cn } from "@/lib/utils";
 
+// Browse with its sidebar: fewer, bigger cards (about 330px at lg and 290px at xl).
 export const BROWSE_GRID = "grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4";
+export const BROWSE_GRID_LARGE = "grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3";
 
 const CARD =
   "group/card relative flex h-full w-full min-w-0 flex-col rounded-2xl bg-card p-2 shadow-sm transition-shadow duration-200 hover:shadow-md has-[a:focus-visible]:shadow-md has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50";
@@ -42,10 +44,12 @@ export function BrowseToolCard({
   tool,
   onOpen,
   priority = false,
+  large = false,
 }: {
   tool: ToolCard;
   onOpen: (tool: ToolCard, intent: QuickViewIntent) => void;
   priority?: boolean;
+  large?: boolean;
 }) {
   const out = isOut(tool.availabilityDetail);
   return (
@@ -57,14 +61,18 @@ export function BrowseToolCard({
           name={tool.name}
           priority={priority}
           labelStock
-          sizes="(min-width: 1280px) 270px, (min-width: 1024px) 320px, (min-width: 480px) 50vw, 100vw"
+          sizes={
+            large
+              ? "(min-width: 1280px) 300px, (min-width: 1024px) 340px, (min-width: 640px) 50vw, 100vw"
+              : "(min-width: 1280px) 270px, (min-width: 1024px) 320px, (min-width: 480px) 50vw, 100vw"
+          }
           className={cn("aspect-[4/3] transition-[filter] duration-200", out && "saturate-[0.35]")}
         />
         <AvailabilitySticker detail={tool.availabilityDetail} className="absolute top-2 left-2" />
       </div>
       <div className={BODY}>
         <div className="min-w-0 space-y-0.5">
-          <h3 className="line-clamp-2 text-base leading-6 font-semibold break-words">
+          <h3 className={cn("line-clamp-2 font-semibold break-words", large ? "text-lg leading-7" : "text-base leading-6")}>
             {/* The title link covers the whole card; a plain click opens the quick view, while
                 cmd/ctrl/middle-click still opens the full page in a new tab. */}
             <Link

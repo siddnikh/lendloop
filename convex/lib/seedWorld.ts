@@ -180,3 +180,33 @@ export const SEED_NOTIFICATIONS: NotificationSeed[] = [
   { key: "alex-note-speaker", user: "alex", tool: "bo-speaker", createdDaysAgo: 1 },
   { key: "alex-note-airfryer", user: "alex", tool: "maya-airfryer", createdDaysAgo: 2 },
 ];
+
+// In-app notifications matching what the loan mutations would have written for the seeded
+// loans above, for the three accounts people actually sign in to.
+export type LoanNotificationSeed = {
+  key: string;
+  loan: string;
+  kind: "loan_requested" | "loan_approved" | "loan_declined" | "loan_returned";
+  // Timing comes from the loan row itself, so only whether it has been read is set here.
+  read: boolean;
+};
+
+export const SEED_LOAN_NOTIFICATIONS: LoanNotificationSeed[] = [
+  { key: "sid-note-drill-request", loan: "sid-drill-pending", kind: "loan_requested", read: false },
+  { key: "sid-note-lights-request", loan: "sid-lights-upcoming", kind: "loan_requested", read: true },
+  { key: "sid-note-roofbox-approved", loan: "sid-out-roofbox", kind: "loan_approved", read: false },
+  { key: "sid-note-bike-returned", loan: "sid-out-bike", kind: "loan_returned", read: true },
+  { key: "alex-note-saw-maya", loan: "alex-saw-pending-maya", kind: "loan_requested", read: false },
+  { key: "alex-note-saw-sam", loan: "alex-saw-pending-sam", kind: "loan_requested", read: false },
+  { key: "alex-note-mixer-request", loan: "alex-mixer-pending", kind: "loan_requested", read: false },
+  { key: "alex-note-rackets-request", loan: "alex-rackets-stale", kind: "loan_requested", read: true },
+  { key: "alex-note-ladder-approved", loan: "alex-out-ladder", kind: "loan_approved", read: true },
+  { key: "alex-note-hedge-approved", loan: "alex-out-hedge", kind: "loan_approved", read: true },
+  { key: "alex-note-paddleboard-declined", loan: "alex-out-paddleboard", kind: "loan_declined", read: true },
+  { key: "alex-note-chairs-returned", loan: "alex-out-chairs", kind: "loan_returned", read: true },
+  { key: "jordan-note-projector-request", loan: "jordan-projector-onloan", kind: "loan_requested", read: true },
+];
+
+// The brand-new reviewer account. It is kept out of SEED_PEOPLE on purpose: it gets no
+// seeded data, and a daily cron wipes whatever reviewers did with it.
+export const FRESH_USER_KEY = "fresh-user";

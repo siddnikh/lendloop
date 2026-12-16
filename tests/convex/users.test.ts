@@ -127,6 +127,7 @@ test("the users row stores no email", async () => {
     "role",
     "tokenIdentifier",
     "trustedLender",
+    "welcomedAt",
   ]);
   expect(JSON.stringify(doc)).not.toContain("alice@example.com");
 });

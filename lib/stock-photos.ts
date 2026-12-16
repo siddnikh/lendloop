@@ -20,7 +20,7 @@ export type NameMatch = { category: Category; photo: string };
 // First match wins, so multi-word and more specific names sit above the single words they
 // contain ("hand saw" before "saw", "cement mixer" before "mixer"). Patterns match word
 // starts, so "driller" and "drills" still find "drill".
-const RULES: { pattern: RegExp; category: Category; photo: string }[] = [
+export const RULES: { pattern: RegExp; category: Category; photo: string }[] = [
   { pattern: /\b(hand ?saw|hacksaw|screwdriver|allen key)/, category: "hand_tools", photo: stock("hand-tools") },
   { pattern: /\b(cement mixer|concrete mixer)/, category: "other", photo: stock("toolbox") },
   { pattern: /\b(pressure washer|power washer|jet ?wash)/, category: "cleaning", photo: stock("pressure-washer") },

@@ -48,7 +48,8 @@ Overdue reminders: n8n's schedule runs daily at 09:00 Asia/Kolkata. It calls `GE
 | `convex/users.ts`, `tools.ts`, `loans.ts`, `admin.ts`, `activity.ts`, `watches.ts`, `notifications.ts` | Public API |
 | `convex/outbox.ts` | Convex to n8n delivery: enqueue, claim, deliver, retry and sweep |
 | `convex/http.ts`, `convex/n8nEndpoints.ts` | n8n to Convex endpoints and the internal mutations behind them |
-| `convex/maintenance.ts`, `convex/crons.ts` | Missed-run check, retention, and the outbox sweeper schedule |
+| `convex/maintenance.ts`, `convex/crons.ts` | Missed-run check, retention, the outbox sweeper, daily loan reminders and the nightly reset of the fresh reviewer account |
+| `convex/seed.ts`, `convex/lib/seedWorld.ts` | Demo seed (internal only), `resetFresh` and `resetOnboarding`; see `docs/DEMO.md` |
 | `tests/convex/*.test.ts` | convex-test suites |
 | `n8n/` | docker-compose, the exported workflows, the secret check, the webhook gate (`scripts/webhook-gate.ts`) and the n8n README |
 
@@ -104,6 +105,26 @@ Photos use Convex file storage. `tools.generatePhotoUploadUrl` hands a signed-in
 `toolWatches` holds one row per user and tool (`watches.watch` and `watches.unwatch`, both idempotent; an owner can't watch their own tool; at most 100 active watches per user). `loans.markReturned`, and `loans.cancel` on an approved loan, schedule `internal.watches.notifyAvailable`. It runs as its own mutation so a popular tool can't push the loan transition past Convex's limits. It does nothing if the tool is removed or still out with someone else today (cancelling a future booking during another loan frees nothing). Otherwise it takes up to 50 watches whose `notifiedAt` is unset and, for each in one transaction, sets `notifiedAt`, inserts a `notifications` row (`kind: "tool_available"`) and enqueues a `tool.available` outbox event. It schedules itself again after a full batch. Because the watch is marked in the same transaction that notifies, a re-run or a second trigger reaches only watchers not yet told. Calling `watch` again on a fired watch re-arms it.
 
 `notifications` is per user: `listMine` (newest 30), `unreadCount` (capped at 100), `markRead` (NOT_FOUND for anyone else's) and `markAllRead` (200 per call). Notifications are not yet pruned by the retention cron.
+
+### 3.3 In-app notifications for loan events, and onboarding
+
+Every loan transition inserts one in-app notification in the same transaction as the state change and its outbox row (`notifications.notifyLoanEvent`), so it exists exactly when the transition committed. The outbox payload and n8n are unchanged.
+
+| Transition | Kind | Recipient |
+|---|---|---|
+| `loans.request` | `loan_requested` | lender |
+| `loans.approve` | `loan_approved` | borrower |
+| `loans.decline` | `loan_declined` (body quotes the reason, if any) | borrower only, so the reason never reaches anyone else |
+| `loans.cancel` | `loan_cancelled` | the other party (lender when the borrower cancels, borrower when the lender cancels a booking) |
+| `loans.markReturned` | `loan_returned` ("Loop closed") | borrower |
+
+Expired requests (closed by the midnight cron) and cancellations caused by an admin removing a listing get no in-app notification; the borrower still gets the Discord message for the latter.
+
+The daily cron `loan reminders` (08:00 UTC, `notifications.sendLoanReminders`) adds `loan_starts_tomorrow`, `loan_due_tomorrow` and `loan_overdue` to the borrower. Each carries a `dedupeKey` of `${kind}:${loanId}:${day}` (indexed), so a re-run on the same UTC day sends nothing new; an overdue loan gets one a day until it's returned. It is in-app only: overdue Discord reminders stay with the n8n workflow. It handles 200 per pass and schedules another pass while there are more.
+
+`users.ensureCurrent` sends a `welcome` notification once: to a row it creates, or to an existing row the seed marked `welcomePending`. Rows from before onboarding existed have no `welcomedAt`, so existing accounts never get a welcome or an automatic tour. `users.onboarding` derives the first steps checklist from real rows (a listing, a loan as borrower, a watch, a completed tour, and a first name other than "Neighbour"); `setChecklistDismissed`, `finishTour` and `setFirstName` store the rest on the user row (`checklistDismissedAt`, `tourCompletedAt`, `tourSkippedAt`).
+
+**Fresh reviewer account.** `seed:upsertUser` with `fresh: true` registers one users row under the seed key `fresh-user`. `seed:resetFresh` (daily cron at 03:00 UTC, or by hand) deletes that user's listings together with every loan on them, the watches on them and the notifications anyone received about them, the user's own loans as a borrower (with their notifications and automation events), watches, notifications, upload grants and listing photos, then resets onboarding so the welcome and tour run again. It refuses any other user id with FORBIDDEN and does nothing if no fresh account is registered. It deletes at most 2,000 rows per pass and schedules another pass if there is more. Outbox rows already queued for deleted loans are left alone. `seed:resetOnboarding({ userId })` replays the welcome, tour and checklist for any user without touching their data.
 
 ## 4. Integration with n8n
 
@@ -258,6 +279,9 @@ bun run check:n8n   # fails if any exported workflow contains a secret
 | `tests/node/webhook-gate.test.ts` | The webhook gate: 404 for every other path, 405 for other methods, 401 without signature headers, 413 by `Content-Length` and while streaming, only `Content-Type` and `X-LendLoop-*` forwarded to the fixed path, 504 on an upstream timeout and 502 when n8n is down, and non-ASCII bytes passed unchanged to a real HTTP upstream |
 | `tests/node/sanitize.test.ts` | Links, masked links, channel and role mentions and markdown are defanged; UUIDs survive redaction |
 | `photos.test.ts` | Upload URL auth and hourly cap, `photoUrl` on every signed-in tool and loan view (list, get, mine, loan, admin) and its absence from the public list, content-type and 5 MB checks, a missing file, no reuse of another listing's photo, replace and clear deleting the old file, owner-only, the internal seed mutations |
+| `onboarding.test.ts` | A notification per loan transition with the right recipient (lender for requests, borrower for answers and returns, the other party for cancellations), the decline reason reaching only the borrower and never the outbox, one outbox row per transition still; daily reminders (starts tomorrow, due tomorrow, overdue) sent once per loan per day and again the next day for an overdue loan, nothing to the lender, no outbox rows; the welcome sent once, also for a seeded fresh row, and never to pre-onboarding accounts; checklist progress from real data, the name step, tour skip vs complete, dismissal; `resetFresh` wiping the fresh account including other people's loans and notifications about it, refusing any other user, doing nothing when none is registered, and only one fresh account; `resetOnboarding`; seeded loan notifications going to the right people, and seeded automation history keyed `seed:*` with no outbox rows |
+| `tests/node/search.test.ts` | Browse search: case, accents, word forms ("driller" finds drills), related matches through the stock-photo keyword groups and a few links ("driller" also finds impact drivers and screwdriver sets, "washer" finds washing machines), category names, name matches ranked before description and related matches |
+| `tests/node/tour-steps.test.ts` | Tour steps for users and admins, optional steps dropping out, and where the step card is placed (below, above the phone tab bar, clamped to the screen, centred) |
 | `seed.test.ts` | The demo seed (`convex/seed.ts`, run by `scripts/seed-demo.ts`, see `docs/DEMO.md`): a second run creates nothing and resets nothing, no outbox rows or scheduled functions, `seed.*` audit rows with no actor, an upserted user is the row the first real sign-in finds, an issuer mismatch aborts, an owner's own same-named listing is left alone, every state reviewers need, and dates that obey the loan rules |
 | `watches.test.ts` | `availabilityDetail` and `blockedRanges` for free, booked, on-loan, back-to-back and overdue tools (the overdue range matches what `loans.request` refuses), no identity in ranges; watch and unwatch idempotency, own-tool and removed-tool refusals, the watch cap; notifying watchers once on return, overdue return and cancelled booking, not on a cancelled request or while the tool is out with someone else, re-arming, batching over 50 watchers, removed tools; watcher delivery records kept off the loan's activity; notification listing, unread cap, owner-only `markRead`, `markAllRead` |
 | `outbox.test.ts` | Retry clearing the dead-letter failure, and re-alerting when the retry dies; a late `failed` write-back after `sent` not flagging; dead-row retention and batch continuation. Also: the signed bytes equal the stored payload, 503/503/network/200 ending `delivered` at 4 attempts, 401 going `dead` after 1 attempt with exactly one failure event, 404 retried, `redirect: "error"`, the attempt cap, the sweeper's cap on stuck rows, double `deliver` sending once, admin retry and Retry All Failed, unconfirmed deliveries flagged once and resendable, ops alerts sent once without mentions, sweeper recovery, missed-run check, retention |
