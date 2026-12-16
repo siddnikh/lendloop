@@ -62,14 +62,15 @@ describe("lenderNextStep", () => {
   });
 });
 
-test("listingStats sums waiting requests and on-loan tools", () => {
-  expect(
-    listingStats([
-      { availability: "on_loan", pendingRequestCount: 0 },
-      { availability: "available", pendingRequestCount: 2 },
-      { availability: "booked", pendingRequestCount: 1 },
-    ]),
-  ).toEqual({ listed: 3, onLoan: 1, waiting: 3 });
+test("listingStats splits tools by state and sums waiting requests", () => {
+  const stats = listingStats([
+    { availability: "on_loan", pendingRequestCount: 0 },
+    { availability: "available", pendingRequestCount: 2 },
+    { availability: "booked", pendingRequestCount: 1 },
+    { availability: "available", pendingRequestCount: 0 },
+  ]);
+  expect(stats).toEqual({ listed: 4, freeNow: 2, bookedAhead: 1, onLoan: 1, waiting: 3 });
+  expect(stats.freeNow + stats.bookedAhead + stats.onLoan).toBe(stats.listed);
 });
 
 test("lentOutOrder puts overdue first, then the soonest start", () => {

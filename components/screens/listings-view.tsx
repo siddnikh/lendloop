@@ -119,16 +119,25 @@ function ListingRow({ tool }: { tool: MyToolCard }) {
   );
 }
 
-function StatStickers({ tools }: { tools: MyToolCard[] }) {
-  const { listed, onLoan, waiting } = listingStats(tools);
+const SEGMENTS = [
+  { key: "freeNow", label: "free now", swatch: "bg-status-available-foreground" },
+  {
+    key: "bookedAhead",
+    label: "booked ahead",
+    // Free today like the green segment, so it shares the colour, striped for the booking to come.
+    swatch:
+      "bg-[repeating-linear-gradient(135deg,var(--status-available-foreground)_0_2px,transparent_2px_5px)] ring-1 ring-inset ring-status-available-foreground",
+  },
+  { key: "onLoan", label: "on loan", swatch: "bg-status-on-loan ring-1 ring-inset ring-status-on-loan-foreground/25" },
+] as const;
+
+function ToolsBreakdown({ tools }: { tools: MyToolCard[] }) {
+  const stats = listingStats(tools);
   return (
-    <ul aria-label="Summary" className="mt-2 flex flex-wrap items-center gap-2">
-      <li className={cn(STICKER, "bg-secondary text-secondary-foreground")}>{listed} listed</li>
-      {onLoan > 0 ? (
-        <li className={cn(STICKER, "bg-status-on-loan text-status-on-loan-foreground")}>{onLoan} on loan</li>
-      ) : null}
-      {waiting > 0 ? (
-        <li>
+    <div className="mt-2 w-full max-w-md space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p className="text-base font-semibold text-foreground">{plural(stats.listed, "tool")} listed</p>
+        {stats.waiting > 0 ? (
           <Link
             href="/incoming"
             className={cn(
@@ -136,11 +145,33 @@ function StatStickers({ tools }: { tools: MyToolCard[] }) {
               "relative bg-primary text-primary-foreground transition-[scale,box-shadow] duration-[120ms] before:absolute before:-inset-1 before:content-[''] hover:shadow-sm active:scale-[0.96]",
             )}
           >
-            {plural(waiting, "request")} waiting
+            {plural(stats.waiting, "request")} waiting
           </Link>
-        </li>
-      ) : null}
-    </ul>
+        ) : null}
+      </div>
+      {/* The legend below carries the same numbers as text, so the bar is hidden from screen readers. */}
+      <div aria-hidden="true" className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted">
+        {SEGMENTS.map((s) =>
+          stats[s.key] > 0 ? (
+            <span
+              key={s.key}
+              className={cn("h-full first:rounded-l-full last:rounded-r-full", s.swatch)}
+              style={{ flexGrow: stats[s.key], flexBasis: 0 }}
+            />
+          ) : null,
+        )}
+      </div>
+      <ul aria-label="Your tools right now" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {SEGMENTS.map((s) => (
+          <li key={s.key} className={cn("inline-flex items-center gap-1.5", stats[s.key] === 0 && "opacity-60")}>
+            <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", s.swatch)} />
+            <span>
+              <span className="font-semibold text-foreground tabular-nums">{stats[s.key]}</span> {s.label}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -165,7 +196,7 @@ function ListingsContent() {
   const tools = result.data;
   return (
     <>
-      <PageHeader title="My tools" description={tools.length > 0 ? <StatStickers tools={tools} /> : undefined} />
+      <PageHeader title="My tools" description={tools.length > 0 ? <ToolsBreakdown tools={tools} /> : undefined} />
       {tools.length === 0 ? (
         <>
           <EmptyState

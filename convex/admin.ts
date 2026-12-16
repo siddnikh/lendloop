@@ -7,6 +7,7 @@ import { writeAudit } from "./lib/audit";
 import { daysBetween, todayUtc } from "./lib/dates";
 import { appError } from "./lib/errors";
 import { adminMutation, adminQuery } from "./lib/functions";
+import { memberSince, profilePhotoUrl } from "./lib/profile";
 import { cleanSingleLine, requireLength } from "./lib/sanitize";
 import { currentDay, toLoanView, toolPhotoUrl, toPublicPerson, type AdminLoanView } from "./lib/views";
 import { deadKey, unconfirmedKey } from "./outbox";
@@ -91,6 +92,8 @@ export const listLenders = adminQuery({
         return {
           id: user._id,
           firstName: user.firstName,
+          imageUrl: profilePhotoUrl(user.imageUrl),
+          memberSince: memberSince(user),
           activeListings,
           completedLoans: completed.length,
           trustedLender: user.trustedLender,
@@ -485,7 +488,7 @@ export const stats = adminQuery({
       capped,
       neighbours: {
         total: people.length,
-        newLast7Days: people.filter((u) => u.createdAt > now - WEEK_MS).length,
+        newLast7Days: people.filter((u) => memberSince(u) > now - WEEK_MS).length,
       },
       listings: {
         total: listings.length,

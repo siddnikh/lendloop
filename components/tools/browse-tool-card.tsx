@@ -3,6 +3,7 @@
 import { CalendarPlus } from "lucide-react";
 import Link from "next/link";
 import { ActionButton } from "@/components/app/action-button";
+import { MemberSince } from "@/components/app/member-since";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { TrustedBadge } from "@/components/app/trusted-badge";
 import { ToolPhoto } from "@/components/brand/tool-photo";
@@ -32,10 +33,15 @@ function Owner({ tool }: { tool: ToolCard }) {
     );
   }
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-      <NeighbourAvatar name={tool.owner.firstName} size="sm" />
-      <span className="truncate">{personName(tool.owner, "neighbour", { capitalize: true })}</span>
-      {tool.owner.trustedLender ? <TrustedBadge compact /> : null}
+    <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+      <NeighbourAvatar name={tool.owner.firstName} imageUrl={tool.owner.imageUrl} size="md" className="size-8 text-xs" />
+      <span className="flex min-w-0 flex-col">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-foreground">{personName(tool.owner, "neighbour", { capitalize: true })}</span>
+          {tool.owner.trustedLender ? <TrustedBadge compact /> : null}
+        </span>
+        <MemberSince ms={tool.owner.memberSince} compact className="leading-4" />
+      </span>
     </span>
   );
 }

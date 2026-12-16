@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { ActionButton } from "@/components/app/action-button";
 import { BackLink } from "@/components/app/back-link";
 import { DeleteToolDialog } from "@/components/app/delete-tool-dialog";
+import { MemberSince } from "@/components/app/member-since";
 import { NeighbourAvatar } from "@/components/app/neighbour-avatar";
 import { Retryable } from "@/components/app/retryable";
 import { EmptyState, ErrorState, LinkButton } from "@/components/app/states";
@@ -120,12 +121,15 @@ function ToolDetailReady({ tool }: { tool: ToolDetail }) {
               Lender
             </h2>
             <div className="flex items-center gap-3">
-              <NeighbourAvatar name={tool.owner.firstName} you={tool.isMine} size="md" />
+              <NeighbourAvatar name={tool.owner.firstName} you={tool.isMine} imageUrl={tool.owner.imageUrl} size="lg" />
               <div className="min-w-0">
                 <p className="truncate font-medium">
                   {tool.isMine ? "You" : personName(tool.owner, "neighbour", { capitalize: true })}
                 </p>
-                {tool.owner.trustedLender ? <TrustedBadge /> : null}
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  {tool.owner.trustedLender ? <TrustedBadge /> : null}
+                  <MemberSince ms={tool.owner.memberSince} />
+                </p>
               </div>
             </div>
           </section>

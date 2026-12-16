@@ -1,6 +1,6 @@
 "use client";
 
-import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
+import { RedirectToSignIn, useAuth, useUser } from "@clerk/nextjs";
 import { useConvexAuth, useMutation } from "convex/react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { ErrorState } from "@/components/app/states";
@@ -12,6 +12,13 @@ const MeContext = createContext<Me | null>(null);
 
 export function useMe(): Me | null {
   return useContext(MeContext);
+}
+
+/** Your own uploaded photo: what neighbours see, or Clerk's copy until the server has it. */
+export function useMyImageUrl(): string | null {
+  const me = useMe();
+  const { user } = useUser();
+  return me?.imageUrl ?? (user?.hasImage ? user.imageUrl : null);
 }
 
 type BootState = { status: "pending" } | { status: "ready" } | { status: "error"; message: string };

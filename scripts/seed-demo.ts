@@ -7,12 +7,18 @@
 // Safe to re-run: Clerk users are looked up before they are created, and the Convex seed skips
 // everything it has inserted before. It never changes Convex env vars and never prints secrets.
 //
+// It also copies each seeded person's uploaded Clerk photo (never Clerk's generated avatar)
+// into their users row, backdates "Member since" for demo neighbours, and adds a `picture`
+// claim to the Clerk JWT template named "convex" if it is missing, so photos stay in sync at
+// every sign-in. That is the only Clerk setting it changes; existing claims are kept.
+//
 // It also creates Riya (tester_new), a brand-new account with no data, so reviewers see the
 // welcome, the first steps checklist and the tour. A daily Convex cron (seed:resetFresh) wipes
 // whatever reviewers did with her account at 03:00 UTC.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SEED_MEMBER_SINCE, memberSinceMs } from "../convex/lib/seedWorld";
 
 const CLERK_API = "https://api.clerk.com/v1";
 const SIDDHARTH_EMAIL = "mailtosiddnikh@gmail.com";
@@ -62,6 +68,7 @@ const SLUG_FOR_ITEM: Record<string, string> = {
   "arjun-roofbox": "roof-box",
   "arjun-paddleboard": "paddleboard",
   "arjun-mitre": "circular-saw",
+  "arjun-impact": "cordless-drill",
   "arjun-vacuum": "vacuum",
   "sam-chairs": "folding-chairs",
   "sam-gazebo": "gazebo",
@@ -69,6 +76,7 @@ const SLUG_FOR_ITEM: Record<string, string> = {
   "lena-hedge": "hedge-trimmer",
   "lena-cooker": "kitchen",
   "lena-badminton": "sports",
+  "lena-screwdrivers": "hand-tools",
   "lena-carpet": "carpet-cleaner",
   "bo-speaker": "bluetooth-speaker",
   "bo-bike": "bicycle",
@@ -101,6 +109,8 @@ type ClerkUser = {
   id: string;
   username: string | null;
   first_name: string | null;
+  has_image: boolean;
+  image_url: string | null;
   email_addresses: { email_address: string; verification: { status: string } | null }[];
 };
 
@@ -215,6 +225,65 @@ async function upsertConvexUser(label: string, user: ClerkUser, fallbackName: st
   return res.id;
 }
 
+type JwtTemplate = {
+  id: string;
+  name: string;
+  claims: Record<string, unknown>;
+  lifetime: number | null;
+  allowed_clock_skew: number | null;
+  custom_signing_key: boolean;
+};
+
+const PICTURE_CLAIM = "{{user.image_url}}";
+
+// Adds `picture` to the "convex" template so Convex sees it as identity.pictureUrl. Every
+// other claim and setting is sent back as read. Only claim names are printed.
+async function ensurePictureClaim() {
+  const templates = await clerk<JwtTemplate[]>("GET", "/jwt_templates");
+  const template = templates.find((t) => t.name === "convex") ?? fail('Clerk JWT template "convex" was not found.');
+  console.log(`  claims: ${Object.keys(template.claims).join(", ")}`);
+  if (template.claims.picture === PICTURE_CLAIM) {
+    console.log("  picture claim already there");
+    return;
+  }
+  if (template.claims.picture !== undefined) {
+    console.warn("  ! picture claim exists with a different value; left as it is");
+    return;
+  }
+  if (template.custom_signing_key) {
+    console.warn("  ! the template uses a custom signing key, so add the picture claim in the Clerk dashboard:");
+    console.warn(`    "picture": "${PICTURE_CLAIM}"`);
+    return;
+  }
+  await clerk<JwtTemplate>("PATCH", `/jwt_templates/${template.id}`, {
+    name: template.name,
+    claims: { ...template.claims, picture: PICTURE_CLAIM },
+    ...(template.lifetime !== null && { lifetime: template.lifetime }),
+    ...(template.allowed_clock_skew !== null && { allowed_clock_skew: template.allowed_clock_skew }),
+  });
+  console.log("  picture claim added; photos update at each person's next sign-in");
+}
+
+async function setProfile(label: string, userId: string, user: ClerkUser, person?: Person) {
+  const since = person ? SEED_MEMBER_SINCE[person] : undefined;
+  // has_image is false for Clerk's generated initials avatar, which the app never shows.
+  const imageUrl = user.has_image && user.image_url ? user.image_url : undefined;
+  if (!imageUrl && !since) {
+    console.log(`  ${label}: no uploaded photo, real member-since date`);
+    return;
+  }
+  const res = convexRun<{ imageUrl: boolean; memberSince: boolean }>("seed:setProfile", {
+    userId,
+    ...(imageUrl && { imageUrl }),
+    ...(since && { memberSince: memberSinceMs(since) }),
+  });
+  const parts = [
+    imageUrl ? (res.imageUrl ? "photo set" : "photo unchanged") : "no uploaded photo",
+    since ? `member since ${since}${res.memberSince ? "" : " (unchanged)"}` : "real member-since date",
+  ];
+  console.log(`  ${label}: ${parts.join(", ")}`);
+}
+
 async function main() {
   console.log(`Target: ${convexFlags.length ? "production deployment" : "deployment in .env.local"}\n`);
 
@@ -240,6 +309,7 @@ async function main() {
   for (const n of neighbours) people[n.person] = await upsertConvexUser(n.person, n.user, "Neighbour");
   for (const t of testers) people[t.person] = await upsertConvexUser(t.person, t.user, t.firstName);
   const riyaId = await upsertConvexUser("riya (fresh)", riya, FRESH_TESTER.firstName, true);
+
 
   console.log("\nSeeding listings, loans, watches, notifications and delivery history");
   const summary = convexRun<{
@@ -277,6 +347,16 @@ async function main() {
   }
   console.log(`  attached ${uploaded} photos`);
   for (const m of missing) console.warn(`  ! no stock photo for ${m}; add it and re-run`);
+
+  // Last, so a Clerk hiccup here can't stop listings, loans or photos from being seeded.
+  console.log("\nProfiles");
+  await setProfile("siddharth", people.siddharth, sid);
+  for (const n of neighbours) await setProfile(n.person, people[n.person], n.user, n.person);
+  for (const t of testers) await setProfile(t.person, people[t.person], t.user, t.person);
+  await setProfile("riya (fresh)", riyaId, riya);
+
+  console.log("\nClerk JWT template");
+  await ensurePictureClaim();
 
   console.log("\nAdmin");
   const jordanIsAdmin = convexEnvHas("ADMIN_EMAILS", JORDAN_EMAIL);

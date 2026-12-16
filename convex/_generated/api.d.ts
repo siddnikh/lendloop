@@ -21,6 +21,7 @@ import type * as lib_errors from "../lib/errors.js";
 import type * as lib_functions from "../lib/functions.js";
 import type * as lib_hmac from "../lib/hmac.js";
 import type * as lib_photos from "../lib/photos.js";
+import type * as lib_profile from "../lib/profile.js";
 import type * as lib_sanitize from "../lib/sanitize.js";
 import type * as lib_seedWorld from "../lib/seedWorld.js";
 import type * as lib_views from "../lib/views.js";
@@ -54,6 +55,7 @@ declare const fullApi: ApiFromModules<{
   "lib/functions": typeof lib_functions;
   "lib/hmac": typeof lib_hmac;
   "lib/photos": typeof lib_photos;
+  "lib/profile": typeof lib_profile;
   "lib/sanitize": typeof lib_sanitize;
   "lib/seedWorld": typeof lib_seedWorld;
   "lib/views": typeof lib_views;

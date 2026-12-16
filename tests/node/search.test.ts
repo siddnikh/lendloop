@@ -125,3 +125,8 @@ describe("partly typed words and compounds", () => {
     expect(names("driller", demo)[0]).toBe("Cordless drill");
   });
 });
+
+test("the demo listings back the search tip: 'driller' finds drills, impact drivers and screwdriver sets", () => {
+  const found = names("driller", SEED_TOOLS);
+  expect(found).toEqual(expect.arrayContaining(["Cordless drill", "Impact driver", "Screwdriver set"]));
+});

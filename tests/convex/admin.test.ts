@@ -124,7 +124,15 @@ test("listLenders returns listing and completed-loan counts", async () => {
   await a.client.mutation(api.loans.markReturned, { loanId: loan });
   const lenders = await admin.client.query(api.admin.listLenders, {});
   expect(lenders).toEqual([
-    { id: a.id, firstName: "Alice", activeListings: 2, completedLoans: 1, trustedLender: false },
+    {
+      id: a.id,
+      firstName: "Alice",
+      imageUrl: null,
+      memberSince: expect.any(Number),
+      activeListings: 2,
+      completedLoans: 1,
+      trustedLender: false,
+    },
   ]);
 });
 

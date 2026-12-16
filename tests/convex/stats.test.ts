@@ -43,7 +43,8 @@ async function fixture(t: T, ownerId: Id<"users">, borrowerId: Id<"users">) {
     await loan(saw, { status: "requested", requestedAt: now - HOUR, startDate: "2027-01-10", endDate: "2027-01-11" });
     // A removed tool still counts as borrowed.
     await loan(ladder, { status: "returned", requestedAt: now - 50 * DAY, decidedAt: now - 50 * DAY + 4 * HOUR, startDate: "2026-10-20", endDate: "2026-10-21", returnedAt: Date.parse("2026-10-21T08:00:00Z") });
-    await ctx.db.patch(ownerId, { createdAt: now - 60 * DAY });
+    // Backdated the way the demo seed does it, so only the effective "member since" counts.
+    await ctx.db.patch(ownerId, { memberSince: now - 60 * DAY });
     return { drill, saw, ladder };
   });
 }

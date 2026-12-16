@@ -4,6 +4,7 @@ import { mutation, query } from "./_generated/server";
 import { writeAudit } from "./lib/audit";
 import { findStoredUser, findUser, requireIdentity, roleForIdentity } from "./lib/auth";
 import { userMutation, userQuery } from "./lib/functions";
+import { profilePhotoUrl } from "./lib/profile";
 import { cleanSingleLine, requireLength } from "./lib/sanitize";
 import { toMe, type Me } from "./lib/views";
 import { sendWelcome } from "./notifications";
@@ -17,6 +18,7 @@ export const ensureCurrent = mutation({
     const now = Date.now();
     const givenName = cleanSingleLine(identity.givenName ?? "").slice(0, 40);
     const role = roleForIdentity(identity);
+    const photo = profilePhotoUrl(identity.pictureUrl);
 
     const existing = await findStoredUser(ctx);
     if (!existing) {
@@ -29,6 +31,7 @@ export const ensureCurrent = mutation({
         createdAt: now,
         lastSeenAt: now,
         welcomedAt: now,
+        ...(photo && { imageUrl: photo }),
       });
       await sendWelcome(ctx, (await ctx.db.get(id))!);
       await writeAudit(ctx, {
@@ -43,11 +46,15 @@ export const ensureCurrent = mutation({
 
     // A token without a given name must not wipe the name we already have.
     const firstName = givenName || existing.firstName;
+    // Same for the photo: a token from before the `picture` claim existed keeps the stored one.
+    // A claim that is present but points at Clerk's generated avatar means the photo was removed.
+    const imageUrl = identity.pictureUrl === undefined ? existing.imageUrl : (photo ?? undefined);
     const welcomeNow = existing.welcomePending === true;
     await ctx.db.patch(existing._id, {
       firstName,
       role,
       lastSeenAt: now,
+      ...(imageUrl !== existing.imageUrl && { imageUrl }),
       ...(welcomeNow && { welcomePending: undefined, welcomedAt: now }),
     });
     if (welcomeNow) await sendWelcome(ctx, { ...existing, firstName });
@@ -60,7 +67,7 @@ export const ensureCurrent = mutation({
         details: { from: existing.role, to: role },
       });
     }
-    return toMe({ ...existing, firstName, role });
+    return toMe({ ...existing, firstName, role, imageUrl });
   },
 });
 

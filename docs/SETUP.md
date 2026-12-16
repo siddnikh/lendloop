@@ -16,10 +16,11 @@ You need bun, Docker, and free accounts for Clerk, Convex and a Discord server (
 
    ```json
    { "aud": "convex", "name": "{{user.full_name}}", "given_name": "{{user.first_name}}",
-     "email": "{{user.primary_email_address}}", "email_verified": "{{user.email_verified}}" }
+     "email": "{{user.primary_email_address}}", "email_verified": "{{user.email_verified}}",
+     "picture": "{{user.image_url}}" }
    ```
 
-   The app always asks Clerk for this template (`components/providers/convex-client-provider.tsx`). The plain session token from Clerk's built-in Convex integration carries no email or name, so admin checks and display names would silently fail with it.
+   The app always asks Clerk for this template (`components/providers/convex-client-provider.tsx`). The plain session token from Clerk's built-in Convex integration carries no email or name, so admin checks and display names would silently fail with it. `picture` carries the profile photo; the server ignores Clerk's generated initials avatar, and `scripts/seed-demo.ts` adds the claim to an existing template if it's missing.
 
 3. Create the Convex deployment and write the Next.js env file.
 

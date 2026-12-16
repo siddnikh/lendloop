@@ -5,6 +5,7 @@ import { env, internalMutation, internalQuery, type MutationCtx, type QueryCtx }
 import { writeAudit } from "./lib/audit";
 import { addDays, todayUtc } from "./lib/dates";
 import { appError } from "./lib/errors";
+import { profilePhotoUrl } from "./lib/profile";
 import { cleanSingleLine } from "./lib/sanitize";
 import {
   FRESH_USER_KEY,
@@ -102,6 +103,34 @@ export const upsertUser = internalMutation({
     await claim(ctx, `user:${clerkUserId}`, "users", id);
     if (fresh) await registerFresh(ctx, id);
     return { id, created: true, firstName: name };
+  },
+});
+
+// Profile details Clerk or the demo story own: an uploaded photo copied from Clerk, and a
+// backdated "Member since" for demo neighbours. Re-running with the same values changes nothing.
+export const setProfile = internalMutation({
+  args: { userId: v.id("users"), imageUrl: v.optional(v.string()), memberSince: v.optional(v.number()) },
+  handler: async (ctx, args): Promise<{ imageUrl: boolean; memberSince: boolean }> => {
+    const user = await ctx.db.get(args.userId);
+    if (!user) throw appError("NOT_FOUND", "No user with that id.");
+    const imageUrl = args.imageUrl === undefined ? undefined : profilePhotoUrl(args.imageUrl);
+    if (args.imageUrl !== undefined && !imageUrl) {
+      throw appError("INVALID_INPUT", "Only an uploaded Clerk photo (img.clerk.com) can be used.");
+    }
+    const patch: Partial<Doc<"users">> = {};
+    if (imageUrl && imageUrl !== user.imageUrl) patch.imageUrl = imageUrl;
+    if (args.memberSince !== undefined && args.memberSince !== user.memberSince) patch.memberSince = args.memberSince;
+    if (Object.keys(patch).length > 0) {
+      await ctx.db.patch(user._id, patch);
+      await writeAudit(ctx, {
+        actorId: null,
+        action: "seed.profile",
+        targetTable: "users",
+        targetId: user._id,
+        details: { imageUrl: "imageUrl" in patch, memberSince: "memberSince" in patch },
+      });
+    }
+    return { imageUrl: "imageUrl" in patch, memberSince: "memberSince" in patch };
   },
 });
 

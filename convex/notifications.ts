@@ -1,17 +1,33 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { MAX_LOAN_DAYS, addDays, daysBetween, todayUtc } from "./lib/dates";
 import { appError } from "./lib/errors";
 import { userMutation, userQuery } from "./lib/functions";
-import type { NotificationKind, NotificationView } from "./lib/views";
+import { profilePhotoUrl } from "./lib/profile";
+import type { NotificationKind, NotificationPerson, NotificationView } from "./lib/views";
 
 const LIST_LIMIT = 30;
 export const UNREAD_COUNT_CAP = 100;
 const MARK_ALL_BATCH = 200;
 
-function toNotificationView(n: Doc<"notifications">): NotificationView {
+// The other person the notification is about: the other party on a loan, or the lender of a
+// tool that is free again. Welcome notifications have none.
+async function notificationPerson(ctx: QueryCtx, n: Doc<"notifications">): Promise<NotificationPerson | null> {
+  let personId: Id<"users"> | null = null;
+  if (n.loanId) {
+    const loan = await ctx.db.get(n.loanId);
+    if (loan) personId = loan.ownerId === n.userId ? loan.borrowerId : loan.ownerId;
+  } else if (n.toolId) {
+    personId = (await ctx.db.get(n.toolId))?.ownerId ?? null;
+  }
+  if (!personId || personId === n.userId) return null;
+  const user = await ctx.db.get(personId);
+  return user ? { firstName: user.firstName, imageUrl: profilePhotoUrl(user.imageUrl) } : null;
+}
+
+async function toNotificationView(ctx: QueryCtx, n: Doc<"notifications">): Promise<NotificationView> {
   return {
     id: n._id,
     kind: n.kind,
@@ -22,6 +38,7 @@ function toNotificationView(n: Doc<"notifications">): NotificationView {
     link: n.link,
     createdAt: n.createdAt,
     readAt: n.readAt ?? null,
+    person: await notificationPerson(ctx, n),
   };
 }
 
@@ -33,7 +50,7 @@ export const listMine = userQuery({
       .withIndex("by_user", (q) => q.eq("userId", ctx.user._id))
       .order("desc")
       .take(LIST_LIMIT);
-    return rows.map(toNotificationView);
+    return Promise.all(rows.map((n) => toNotificationView(ctx, n)));
   },
 });
 
