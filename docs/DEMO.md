@@ -25,7 +25,7 @@ Several reviewers may use the same accounts, so something on the list may alread
 
 - [ ] **Admin dashboard:** there are overdue loans, requests nobody has answered for more than two days, and a recently removed listing (a petrol chainsaw).
 - [ ] Remove a listing, or mark a lender as Trusted.
-- [ ] **Use the app as a neighbour too.** Jordan has his own listings and a pending request for Alex's tennis rackets.
+- [ ] **Use the app as a neighbour too.** Jordan has their own listings and a pending request for Alex's tennis rackets.
 
 ## A note on hosting
 

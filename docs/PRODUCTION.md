@@ -32,3 +32,31 @@ The take-home runs n8n in Docker on one machine and posts to a shared Discord ch
 - **CI.** `.github/workflows/ci.yml` already runs `typecheck`, `lint`, `test`, `check:n8n` and `build` on every push and pull request. Make it a required check through branch protection so merges are blocked when it fails, including the secret check.
 - **Deploy.** Configure the Vercel build to deploy Convex functions with the deploy key, with separate dev and production deployments and separate n8n workflow copies and secrets for each.
 - **Real end-to-end test.** The full path has only been exercised against a mock Discord, local Convex and local n8n. Run it against real Clerk, a cloud Convex deployment and the public webhook route before launch.
+
+## For the people using it
+
+These come from what I've built or planned in my other consumer apps.
+
+- **Personal notifications.** Email or push per person, with per-type switches and quiet hours, replacing the shared Discord channel.
+- **Trust and safety.** Block and report users and listings, with an admin review queue.
+- **Verified accounts.** Require a verified email before borrowing, with lower limits for brand-new accounts.
+- **Your data, your call.** In-app account and data deletion, a public deletion page, and a privacy policy and terms.
+- **Learning from use.** Privacy-safe product analytics (events only, no personal details or item text) to see where requests stall, plus an in-app "report a problem" and a staged rollout.
+- **Accessibility pass.** Screen-reader labels, focus handling, 200% text size and touch targets checked on real devices.
+
+## Where AWS fits
+
+Each line says whether it replaces something in the current setup or adds to it.
+
+| Need | AWS service | Replaces or adds |
+|---|---|---|
+| Host n8n reliably | ECS Fargate (n8n in queue mode) with RDS Postgres and ElastiCache Redis | Replaces the single Docker container and the tunnel |
+| Expose only the webhook | Application Load Balancer with WAF: one path, body limit, rate rule | Adds a layer in front of the HMAC check |
+| Personal email | SES, with bounces and complaints through SNS setting opt-outs | Replaces the shared Discord channel for reminders |
+| Push notifications | SNS mobile push, only if a mobile app is built | Adds |
+| Photos at scale | Private S3 behind CloudFront, presigned uploads, a sweep for abandoned files | Replaces Convex file storage |
+| Retries while n8n is down | SQS with a dead-letter queue between the outbox and n8n | Adds to the Convex outbox |
+| The daily job | EventBridge Scheduler calling a signed Convex endpoint | Replaces the n8n schedule trigger |
+| Secret rotation | Secrets Manager with KMS, two active keys and a key id in the header | Adds |
+| Logs and alerts | CloudWatch logs and alarms through SNS to a paging tool, plus Sentry | Adds to the ops Discord alerts |
+| Backups | AWS Backup for RDS, versioned S3 for Convex exports, a quarterly restore drill | Adds |
