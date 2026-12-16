@@ -9,6 +9,9 @@ export const CATEGORY_STOCK: Record<Category, string> = {
   kitchen: stock("kitchen"),
   camping: stock("tent"),
   cleaning: stock("cleaning"),
+  appliances: stock("toolbox"),
+  events: stock("toolbox"),
+  sports: stock("toolbox"),
   other: stock("toolbox"),
 };
 

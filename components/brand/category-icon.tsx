@@ -10,6 +10,9 @@ const ASSET_FOR: Record<Exclude<Category, "hand_tools">, keyof typeof categoryIc
   kitchen: "kitchen",
   camping: "camping",
   cleaning: "cleaning",
+  appliances: "other",
+  events: "other",
+  sports: "other",
   other: "other",
 };
 

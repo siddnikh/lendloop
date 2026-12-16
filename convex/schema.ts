@@ -8,6 +8,9 @@ export const categoryValidator = v.union(
   v.literal("kitchen"),
   v.literal("camping"),
   v.literal("cleaning"),
+  v.literal("appliances"),
+  v.literal("events"),
+  v.literal("sports"),
   v.literal("other"),
 );
 
@@ -228,6 +231,15 @@ export default defineSchema({
     key: v.literal("day"),
     day: v.string(),
     tickedAt: v.number(),
+  }).index("by_key", ["key"]),
+
+  // One row per row the demo seed inserted. The seed skips any key already here, even if
+  // reviewers have since changed or deleted the row, so a re-run never duplicates or resets.
+  seedRecords: defineTable({
+    key: v.string(),
+    targetTable: v.string(),
+    targetId: v.string(),
+    createdAt: v.number(),
   }).index("by_key", ["key"]),
 
   integrationState: defineTable({
